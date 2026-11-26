@@ -1,0 +1,399 @@
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
+import '../../../core/constants/app_colors.dart';
+import '../../../core/constants/app_dimensions.dart';
+import '../../../core/constants/app_strings.dart';
+import '../../../core/theme/text_styles.dart';
+import '../../../core/utils/file_size_formatter.dart';
+import '../../../data/models/processed_file_item.dart';
+import '../../../services/pdf/pdf_converter_service.dart';
+import '../../../services/pdf/pdf_models.dart';
+import '../../../services/storage/file_saver_service.dart';
+import '../../../services/storage/file_sharing_service.dart';
+import '../../shared_widgets/custom_app_bar.dart';
+import '../../shared_widgets/preset_selector_chip.dart';
+import '../../shared_widgets/result_summary_card.dart';
+import '../../shared_widgets/rounded_card.dart';
+
+class ImageToPdfScreen extends StatefulWidget {
+  const ImageToPdfScreen({super.key});
+
+  @override
+  State<ImageToPdfScreen> createState() => _ImageToPdfScreenState();
+}
+
+class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
+  final PdfConverterService _converterService = PdfConverterService();
+  final List<PlatformFile> _selectedFiles = [];
+
+  PdfPageSizeOption _pageSize = PdfPageSizeOption.a4;
+  PdfOrientationOption _orientation = PdfOrientationOption.auto;
+  bool _isProcessing = false;
+  File? _generatedPdfFile;
+
+  Future<void> _pickImages() async {
+    try {
+      final files = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['jpg', 'jpeg', 'png', 'webp'],
+      );
+
+      if (files.isNotEmpty) {
+        setState(() {
+          _selectedFiles.addAll(files);
+          _generatedPdfFile = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal memilih gambar: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _generatePdf() async {
+    if (_selectedFiles.isEmpty) return;
+
+    setState(() {
+      _isProcessing = true;
+      _generatedPdfFile = null;
+    });
+
+    try {
+      final tempDir = await getTemporaryDirectory();
+      final outputPath = '${tempDir.path}/dokumen_foto_${DateTime.now().millisecondsSinceEpoch}.pdf';
+
+      final validPaths = _selectedFiles
+          .map((f) => f.path)
+          .where((p) => p != null)
+          .cast<String>()
+          .toList();
+
+      final totalOriginalBytes = _selectedFiles.fold<int>(
+        0,
+        (sum, f) => sum + (f.lengthSync() ?? (f.path != null && File(f.path!).existsSync() ? File(f.path!).lengthSync() : 0)),
+      );
+
+      final outputFile = await _converterService.imagesToPdf(
+        imagePaths: validPaths,
+        outputPath: outputPath,
+        config: ImageToPdfConfig(
+          pageSize: _pageSize,
+          orientation: _orientation,
+        ),
+      );
+
+      final savedItem = await FileSaverService().saveProcessedFile(
+        tempSourcePath: outputFile.path,
+        originalFileName: 'dokumen_foto_${DateTime.now().millisecondsSinceEpoch}.pdf',
+        fileType: ProcessedFileType.imageToPdf,
+        originalBytes: totalOriginalBytes,
+      );
+
+      setState(() {
+        _generatedPdfFile = File(savedItem.outputPath);
+        _isProcessing = false;
+      });
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('PDF berhasil dibuat dari kumpulan foto!'),
+            backgroundColor: AppColors.deepMauve,
+          ),
+        );
+      }
+    } catch (e) {
+      setState(() {
+        _isProcessing = false;
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal membuat PDF: $e')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.blushWhite,
+      appBar: CustomAppBar(
+        title: AppStrings.imageToPdfTitle,
+        showBackButton: true,
+        actions: [
+          if (_selectedFiles.isNotEmpty && !_isProcessing)
+            IconButton(
+              icon: const Icon(Icons.delete_sweep_outlined, color: AppColors.deepMauve),
+              tooltip: 'Kosongkan',
+              onPressed: () {
+                setState(() {
+                  _selectedFiles.clear();
+                  _generatedPdfFile = null;
+                });
+              },
+            ),
+        ],
+      ),
+      body: CustomScrollView(
+        physics: const BouncingScrollPhysics(),
+        slivers: [
+          // 1. Pemilih Gambar
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.all(AppDimensions.spaceL),
+              child: RoundedCard(
+                onTap: _isProcessing ? null : _pickImages,
+                backgroundColor: AppColors.lavender.withValues(alpha: 0.4),
+                padding: const EdgeInsets.all(AppDimensions.spaceXL),
+                child: Column(
+                  children: [
+                    Container(
+                      width: 58.0,
+                      height: 58.0,
+                      decoration: const BoxDecoration(
+                        color: AppColors.white,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.collections_bookmark_outlined,
+                        size: AppDimensions.iconL,
+                        color: AppColors.deepMauve,
+                      ),
+                    ),
+                    const SizedBox(height: AppDimensions.spaceM),
+                    Text(
+                      'Pilih Foto untuk PDF',
+                      style: AppTextStyles.title.copyWith(fontSize: 16.0),
+                    ),
+                    const SizedBox(height: AppDimensions.spaceXS),
+                    Text(
+                      'Pilih beberapa foto, atur urutan halaman, dan ekspor menjadi satu berkas PDF.',
+                      style: AppTextStyles.bodySmall,
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          // 2. Konfigurasi Ukuran & Orientasi Kertas
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spaceL),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Ukuran Kertas', style: AppTextStyles.title.copyWith(fontSize: 15.0)),
+                  const SizedBox(height: AppDimensions.spaceS),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: PresetSelectorChip(
+                          value: PdfPageSizeOption.a4,
+                          groupValue: _pageSize,
+                          title: 'A4 Standar',
+                          onSelected: (val) => setState(() => _pageSize = val),
+                        ),
+                      ),
+                      const SizedBox(width: AppDimensions.spaceS),
+                      Expanded(
+                        child: PresetSelectorChip(
+                          value: PdfPageSizeOption.fitImage,
+                          groupValue: _pageSize,
+                          title: 'Sesuai Foto',
+                          onSelected: (val) => setState(() => _pageSize = val),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppDimensions.spaceM),
+                  Text('Orientasi Halaman', style: AppTextStyles.title.copyWith(fontSize: 15.0)),
+                  const SizedBox(height: AppDimensions.spaceS),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: PresetSelectorChip(
+                          value: PdfOrientationOption.auto,
+                          groupValue: _orientation,
+                          title: 'Otomatis',
+                          onSelected: (val) => setState(() => _orientation = val),
+                        ),
+                      ),
+                      const SizedBox(width: AppDimensions.spaceS),
+                      Expanded(
+                        child: PresetSelectorChip(
+                          value: PdfOrientationOption.portrait,
+                          groupValue: _orientation,
+                          title: 'Tegak',
+                          onSelected: (val) => setState(() => _orientation = val),
+                        ),
+                      ),
+                      const SizedBox(width: AppDimensions.spaceS),
+                      Expanded(
+                        child: PresetSelectorChip(
+                          value: PdfOrientationOption.landscape,
+                          groupValue: _orientation,
+                          title: 'Mendatar',
+                          onSelected: (val) => setState(() => _orientation = val),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppDimensions.spaceL),
+                ],
+              ),
+            ),
+          ),
+
+          // 3. Hasil PDF
+          if (_generatedPdfFile != null)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.all(AppDimensions.spaceL),
+                child: ResultSummaryCard(
+                  fileName: _generatedPdfFile!.uri.pathSegments.last,
+                  originalBytes: _selectedFiles.fold<int>(
+                    0,
+                    (sum, f) => sum + (f.lengthSync() ?? (f.path != null && File(f.path!).existsSync() ? File(f.path!).lengthSync() : 0)),
+                  ),
+                  resultBytes: _generatedPdfFile!.lengthSync(),
+                  onOpen: () async {
+                    final ok = await FileSharingService.openFile(_generatedPdfFile!.path);
+                    if (!ok && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Tidak dapat membuka dokumen PDF')),
+                      );
+                    }
+                  },
+                  onShare: () async {
+                    await FileSharingService.shareFile(
+                      _generatedPdfFile!.path,
+                      text: 'Dokumen PDF dibuat dengan Nih Kompress',
+                    );
+                  },
+                ),
+              ),
+            ),
+
+          // 4. Daftar Urutan Gambar (Dapat Diubah Urutannya)
+          if (_selectedFiles.isNotEmpty) ...[
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spaceL),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Urutan Halaman (${_selectedFiles.length})',
+                      style: AppTextStyles.headline.copyWith(fontSize: 16.0),
+                    ),
+                    Text(
+                      'Geser untuk mengubah urutan',
+                      style: AppTextStyles.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppDimensions.spaceL,
+                vertical: AppDimensions.spaceS,
+              ),
+              sliver: SliverReorderableList(
+                itemCount: _selectedFiles.length,
+                onReorderItem: (oldIndex, newIndex) {
+                  setState(() {
+                    final item = _selectedFiles.removeAt(oldIndex);
+                    _selectedFiles.insert(newIndex, item);
+                  });
+                },
+                itemBuilder: (context, index) {
+                  final file = _selectedFiles[index];
+                  final fileSize = file.lengthSync() ?? (file.path != null && File(file.path!).existsSync() ? File(file.path!).lengthSync() : 0);
+                  return Padding(
+                    key: ValueKey(file.path ?? index),
+                    padding: const EdgeInsets.symmetric(vertical: AppDimensions.spaceXS),
+                    child: RoundedCard(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppDimensions.spaceM,
+                        vertical: AppDimensions.spaceS,
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 26.0,
+                            height: 26.0,
+                            decoration: const BoxDecoration(
+                              color: AppColors.lavender,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Center(
+                              child: Text(
+                                '${index + 1}',
+                                style: AppTextStyles.badge,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: AppDimensions.spaceM),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(file.name, style: AppTextStyles.title.copyWith(fontSize: 13.5)),
+                                Text(FileSizeFormatter.formatBytes(fileSize), style: AppTextStyles.bodySmall),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.drag_handle_rounded, color: AppColors.textMuted),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+
+          const SliverToBoxAdapter(child: SizedBox(height: 100.0)),
+        ],
+      ),
+      bottomSheet: _selectedFiles.isNotEmpty && !_isProcessing
+          ? Container(
+              padding: const EdgeInsets.all(AppDimensions.spaceM),
+              decoration: BoxDecoration(
+                color: AppColors.white,
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.cardShadow.withValues(alpha: 0.1),
+                    blurRadius: 16.0,
+                    offset: const Offset(0, -4),
+                  ),
+                ],
+              ),
+              child: SafeArea(
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 52.0,
+                  child: ElevatedButton.icon(
+                    onPressed: _generatePdf,
+                    icon: const Icon(Icons.picture_as_pdf_rounded, color: AppColors.white),
+                    label: Text(
+                      'Buat PDF (${_selectedFiles.length} Halaman)',
+                      style: AppTextStyles.button.copyWith(color: AppColors.white),
+                    ),
+                  ),
+                ),
+              ),
+            )
+          : null,
+    );
+  }
+}

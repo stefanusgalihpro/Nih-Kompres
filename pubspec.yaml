@@ -1,0 +1,30 @@
+name: nih_kompress
+description: "Nih Kompress - Premium Minimalist Android App for Image & PDF Compression and Conversion"
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^2.6.1
+  image: ^4.13.0
+  pdf: ^3.13.1
+  file_picker: ^13.4.1
+  path_provider: ^2.1.6
+  shared_preferences: ^2.3.2
+  hive: ^2.2.3
+  hive_flutter: ^1.1.0
+  share_plus: ^13.3.0
+  open_filex: ^4.7.0
+  intl: ^0.19.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true

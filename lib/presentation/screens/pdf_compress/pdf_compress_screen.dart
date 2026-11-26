@@ -1,0 +1,359 @@
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
+import '../../../core/constants/app_colors.dart';
+import '../../../core/constants/app_dimensions.dart';
+import '../../../core/constants/app_strings.dart';
+import '../../../core/theme/text_styles.dart';
+import '../../../core/utils/file_size_formatter.dart';
+import '../../../data/models/processed_file_item.dart';
+import '../../../services/pdf/pdf_compressor_service.dart';
+import '../../../services/pdf/pdf_models.dart';
+import '../../../services/storage/file_saver_service.dart';
+import '../../../services/storage/file_sharing_service.dart';
+import '../../shared_widgets/custom_app_bar.dart';
+import '../../shared_widgets/preset_selector_chip.dart';
+import '../../shared_widgets/result_summary_card.dart';
+import '../../shared_widgets/rounded_card.dart';
+
+class PdfCompressScreen extends StatefulWidget {
+  const PdfCompressScreen({super.key});
+
+  @override
+  State<PdfCompressScreen> createState() => _PdfCompressScreenState();
+}
+
+class _PdfCompressScreenState extends State<PdfCompressScreen> {
+  final PdfCompressorService _compressorService = PdfCompressorService();
+  String? _selectedFilePath;
+  String? _selectedFileName;
+  int _selectedFileSize = 0;
+  PdfInspectionResult? _inspectionResult;
+
+  String _selectedPreset = 'medium';
+  bool _isProcessing = false;
+  PdfCompressionResult? _compressionResult;
+
+  Future<void> _pickPdf() async {
+    try {
+      final file = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: ['pdf'],
+      );
+
+      if (file != null && file.path != null) {
+        final fileObj = File(file.path!);
+        final size = fileObj.existsSync() ? fileObj.lengthSync() : (file.lengthSync() ?? 0);
+
+        setState(() {
+          _selectedFilePath = file.path!;
+          _selectedFileName = file.name;
+          _selectedFileSize = size;
+          _compressionResult = null;
+          _inspectionResult = null;
+        });
+
+        // Otomatis jalankan inspeksi dokumen PDF
+        _inspectDocument(file.path!);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal memilih PDF: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _inspectDocument(String path) async {
+    try {
+      final inspection = await _compressorService.inspectPdf(path);
+      setState(() {
+        _inspectionResult = inspection;
+      });
+    } catch (_) {
+      // Abaikan jika simulasi fallback aktif
+    }
+  }
+
+  Future<void> _startCompression() async {
+    if (_selectedFilePath == null) return;
+
+    setState(() {
+      _isProcessing = true;
+      _compressionResult = null;
+    });
+
+    try {
+      final tempDir = await getTemporaryDirectory();
+      final targetFileName = 'nihkompress_${_selectedPreset}_$_selectedFileName';
+      final outputPath = '${tempDir.path}/$targetFileName';
+
+      final result = await _compressorService.compressPdf(
+        inputPath: _selectedFilePath!,
+        outputPath: outputPath,
+        preset: _selectedPreset,
+      );
+
+      // Simpan ke Scoped Storage
+      String finalOutputPath = result.outputPath;
+      try {
+        final savedItem = await FileSaverService().saveProcessedFile(
+          tempSourcePath: result.outputPath,
+          originalFileName: _selectedFileName ?? 'dokumen.pdf',
+          fileType: ProcessedFileType.compressedPdf,
+          originalBytes: result.originalBytes,
+        );
+        finalOutputPath = savedItem.outputPath;
+      } catch (_) {}
+
+      final finalResult = PdfCompressionResult(
+        originalPath: result.originalPath,
+        outputPath: finalOutputPath,
+        originalBytes: result.originalBytes,
+        resultBytes: result.resultBytes,
+        reductionPercentage: result.reductionPercentage,
+        pageCount: result.pageCount,
+        hasSearchableText: result.hasSearchableText,
+        alreadyOptimal: result.alreadyOptimal,
+        message: result.message,
+      );
+
+      setState(() {
+        _compressionResult = finalResult;
+        _isProcessing = false;
+      });
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              result.alreadyOptimal
+                  ? 'Dokumen sudah optimal.'
+                  : 'Berhasil mengompres dokumen PDF!',
+            ),
+            backgroundColor: AppColors.deepMauve,
+          ),
+        );
+      }
+    } catch (e) {
+      setState(() {
+        _isProcessing = false;
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal mengompres PDF: $e')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.blushWhite,
+      appBar: const CustomAppBar(
+        title: AppStrings.compressPdfTitle,
+        showBackButton: true,
+      ),
+      body: ListView(
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.all(AppDimensions.spaceL),
+        children: [
+          // 1. Pemilih Berkas PDF
+          RoundedCard(
+            onTap: _isProcessing ? null : _pickPdf,
+            backgroundColor: AppColors.softPink.withValues(alpha: 0.4),
+            padding: const EdgeInsets.all(AppDimensions.spaceXL),
+            child: Column(
+              children: [
+                Container(
+                  width: 58.0,
+                  height: 58.0,
+                  decoration: const BoxDecoration(
+                    color: AppColors.white,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.picture_as_pdf_outlined,
+                    size: AppDimensions.iconL,
+                    color: AppColors.deepMauve,
+                  ),
+                ),
+                const SizedBox(height: AppDimensions.spaceM),
+                Text(
+                  _selectedFileName ?? AppStrings.compressPdfAction,
+                  style: AppTextStyles.title.copyWith(fontSize: 16.0),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: AppDimensions.spaceXS),
+                Text(
+                  _selectedFileName != null
+                      ? FileSizeFormatter.formatBytes(_selectedFileSize)
+                      : 'Pilih berkas dokumen PDF yang ingin diringankan ukurannya',
+                  style: AppTextStyles.bodySmall,
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppDimensions.spaceL),
+
+          // 2. Info Hasil Inspeksi Dokumen (Jika Ada)
+          if (_inspectionResult != null) ...[
+            RoundedCard(
+              backgroundColor: AppColors.surfaceLavender,
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.verified_outlined,
+                    color: AppColors.deepMauve,
+                    size: AppDimensions.iconM,
+                  ),
+                  const SizedBox(width: AppDimensions.spaceM),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${_inspectionResult!.pageCount} Halaman • ${_inspectionResult!.embeddedImageCount} Stream Gambar',
+                          style: AppTextStyles.title.copyWith(fontSize: 13.5),
+                        ),
+                        const SizedBox(height: 2.0),
+                        Text(
+                          _inspectionResult!.hasSearchableText
+                              ? 'Teks dokumen searchable (dijamin tetap utuh 100%)'
+                              : 'Dokumen pindaian gambar raster',
+                          style: AppTextStyles.bodySmall.copyWith(fontSize: 11.5),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppDimensions.spaceL),
+          ],
+
+          // 3. Pilihan Preset Kompresi
+          Text(
+            'Tingkat Kompresi',
+            style: AppTextStyles.title.copyWith(fontSize: 15.0),
+          ),
+          const SizedBox(height: AppDimensions.spaceS),
+          Wrap(
+            spacing: AppDimensions.spaceS,
+            runSpacing: AppDimensions.spaceS,
+            children: [
+              PresetSelectorChip(
+                value: 'small',
+                groupValue: _selectedPreset,
+                title: 'Maksimal (Kecil)',
+                subtitle: 'Target resolusi 1000px, JPEG 60%',
+                onSelected: (val) => setState(() => _selectedPreset = val),
+              ),
+              PresetSelectorChip(
+                value: 'medium',
+                groupValue: _selectedPreset,
+                title: 'Standar (Sedang)',
+                subtitle: 'Target resolusi 1400px, JPEG 75%',
+                onSelected: (val) => setState(() => _selectedPreset = val),
+              ),
+              PresetSelectorChip(
+                value: 'large',
+                groupValue: _selectedPreset,
+                title: 'Ringan (Besar)',
+                subtitle: 'Target resolusi 1800px, JPEG 85%',
+                onSelected: (val) => setState(() => _selectedPreset = val),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppDimensions.spaceL),
+
+          // 4. Loading Indicator
+          if (_isProcessing) ...[
+            const Center(
+              child: Padding(
+                padding: EdgeInsets.all(AppDimensions.spaceL),
+                child: Column(
+                  children: [
+                    CircularProgressIndicator(color: AppColors.deepMauve),
+                    SizedBox(height: AppDimensions.spaceM),
+                    Text(
+                      'Mengompresi stream dokumen PDF tanpa rasterisasi...',
+                      style: AppTextStyles.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+
+          // 5. Kartu Hasil Kompresi
+          if (_compressionResult != null) ...[
+            Text(
+              'Hasil Kompresi PDF',
+              style: AppTextStyles.headline.copyWith(fontSize: 17.0),
+            ),
+            const SizedBox(height: AppDimensions.spaceS),
+            ResultSummaryCard(
+              fileName: _selectedFileName ?? 'dokumen.pdf',
+              originalBytes: _compressionResult!.originalBytes,
+              resultBytes: _compressionResult!.resultBytes,
+              qualityNotice: _compressionResult!.alreadyOptimal
+                  ? AppStrings.alreadyOptimal
+                  : _compressionResult!.message,
+              onOpen: () async {
+                final ok = await FileSharingService.openFile(_compressionResult!.outputPath);
+                if (!ok && context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Tidak dapat membuka berkas PDF')),
+                  );
+                }
+              },
+              onShare: () async {
+                await FileSharingService.shareFile(
+                  _compressionResult!.outputPath,
+                  text: 'Dokumen PDF dikompresi dengan Nih Kompress',
+                );
+              },
+            ),
+          ],
+
+          const SizedBox(height: 80.0),
+        ],
+      ),
+      bottomSheet: _selectedFilePath != null && !_isProcessing
+          ? Container(
+              padding: const EdgeInsets.all(AppDimensions.spaceM),
+              decoration: BoxDecoration(
+                color: AppColors.white,
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.cardShadow.withValues(alpha: 0.1),
+                    blurRadius: 16.0,
+                    offset: const Offset(0, -4),
+                  ),
+                ],
+              ),
+              child: SafeArea(
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 52.0,
+                  child: ElevatedButton.icon(
+                    onPressed: _startCompression,
+                    icon: const Icon(Icons.picture_as_pdf_rounded, color: AppColors.white),
+                    label: Text(
+                      AppStrings.processNow,
+                      style: AppTextStyles.button.copyWith(color: AppColors.white),
+                    ),
+                  ),
+                ),
+              ),
+            )
+          : null,
+    );
+  }
+}

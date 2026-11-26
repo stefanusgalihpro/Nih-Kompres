@@ -1,0 +1,470 @@
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
+import '../../../core/constants/app_colors.dart';
+import '../../../core/constants/app_dimensions.dart';
+import '../../../core/constants/app_strings.dart';
+import '../../../core/theme/text_styles.dart';
+import '../../../core/utils/file_size_formatter.dart';
+import '../../../data/models/conversion_format.dart';
+import '../../../data/models/processed_file_item.dart';
+import '../../../services/image/image_batch_processor.dart';
+import '../../../services/image/image_models.dart';
+import '../../../services/storage/file_saver_service.dart';
+import '../../../services/storage/file_sharing_service.dart';
+import '../../shared_widgets/custom_app_bar.dart';
+import '../../shared_widgets/preset_selector_chip.dart';
+import '../../shared_widgets/result_summary_card.dart';
+import '../../shared_widgets/rounded_card.dart';
+
+class ImageConvertScreen extends StatefulWidget {
+  const ImageConvertScreen({super.key});
+
+  @override
+  State<ImageConvertScreen> createState() => _ImageConvertScreenState();
+}
+
+class _ImageConvertScreenState extends State<ImageConvertScreen> {
+  final ImageBatchProcessor _batchProcessor = ImageBatchProcessor();
+  final List<ImageProcessingItem> _selectedItems = [];
+  final List<ImageProcessingItem> _completedItems = [];
+
+  ConversionFormat _targetFormat = ConversionFormat.png;
+  double _quality = 90.0;
+  bool _isProcessing = false;
+  BatchProgress? _currentProgress;
+  CancellationToken? _cancellationToken;
+
+  Future<void> _pickImages() async {
+    try {
+      final files = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['jpg', 'jpeg', 'png', 'webp'],
+      );
+
+      if (files.isNotEmpty) {
+        setState(() {
+          _completedItems.clear();
+          for (final file in files) {
+            final path = file.path;
+            if (path != null) {
+              final originalFile = File(path);
+              final bytes = originalFile.existsSync() ? originalFile.lengthSync() : (file.lengthSync() ?? 0);
+
+              _selectedItems.add(
+                ImageProcessingItem(
+                  id: DateTime.now().microsecondsSinceEpoch.toString(),
+                  originalPath: path,
+                  fileName: file.name,
+                  originalBytes: bytes,
+                ),
+              );
+            }
+          }
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal memilih gambar: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _startConversion() async {
+    if (_selectedItems.isEmpty) return;
+
+    setState(() {
+      _isProcessing = true;
+      _completedItems.clear();
+      _cancellationToken = CancellationToken();
+    });
+
+    try {
+      final tempDir = await getTemporaryDirectory();
+      final outputDir = Directory('${tempDir.path}/converted_images');
+      if (!outputDir.existsSync()) {
+        outputDir.createSync(recursive: true);
+      }
+
+      final options = ImageConversionOptions(
+        targetFormat: _targetFormat,
+        quality: _quality.round(),
+        whiteBackgroundForAlpha: true,
+      );
+
+      final results = await _batchProcessor.processConversionBatch(
+        items: List.from(_selectedItems),
+        outputDirectory: outputDir.path,
+        options: options,
+        onProgress: (progress) {
+          setState(() {
+            _currentProgress = progress;
+          });
+        },
+        cancellationToken: _cancellationToken,
+      );
+
+      final fileSaver = FileSaverService();
+      final savedCompleted = <ImageProcessingItem>[];
+      for (final item in results.where((r) => r.status == ImageProcessingStatus.success)) {
+        if (item.resultPath != null) {
+          try {
+            final savedItem = await fileSaver.saveProcessedFile(
+              tempSourcePath: item.resultPath!,
+              originalFileName: item.fileName,
+              fileType: ProcessedFileType.convertedImage,
+              originalBytes: item.originalBytes,
+            );
+            item.resultPath = savedItem.outputPath;
+            item.resultBytes = savedItem.resultBytes;
+          } catch (_) {}
+        }
+        savedCompleted.add(item);
+      }
+
+      setState(() {
+        _completedItems.addAll(savedCompleted);
+        _isProcessing = false;
+        _currentProgress = null;
+      });
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Konversi format selesai! ${_completedItems.length} gambar berhasil diubah ke ${_targetFormat.label}.',
+            ),
+            backgroundColor: AppColors.deepMauve,
+          ),
+        );
+      }
+    } catch (e) {
+      setState(() {
+        _isProcessing = false;
+        _currentProgress = null;
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Terjadi kesalahan: $e')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.blushWhite,
+      appBar: CustomAppBar(
+        title: AppStrings.convertImageTitle,
+        showBackButton: true,
+        actions: [
+          if (_selectedItems.isNotEmpty && !_isProcessing)
+            IconButton(
+              icon: const Icon(Icons.delete_sweep_outlined, color: AppColors.deepMauve),
+              tooltip: 'Kosongkan',
+              onPressed: () {
+                setState(() {
+                  _selectedItems.clear();
+                  _completedItems.clear();
+                });
+              },
+            ),
+        ],
+      ),
+      body: CustomScrollView(
+        physics: const BouncingScrollPhysics(),
+        slivers: [
+          // 1. Tombol Pilih Gambar
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.all(AppDimensions.spaceL),
+              child: RoundedCard(
+                onTap: _isProcessing ? null : _pickImages,
+                backgroundColor: AppColors.lilac.withValues(alpha: 0.35),
+                padding: const EdgeInsets.all(AppDimensions.spaceXL),
+                child: Column(
+                  children: [
+                    Container(
+                      width: 58.0,
+                      height: 58.0,
+                      decoration: const BoxDecoration(
+                        color: AppColors.white,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.transform_rounded,
+                        size: AppDimensions.iconL,
+                        color: AppColors.deepMauve,
+                      ),
+                    ),
+                    const SizedBox(height: AppDimensions.spaceM),
+                    Text(
+                      AppStrings.selectFiles,
+                      style: AppTextStyles.title.copyWith(fontSize: 16.0),
+                    ),
+                    const SizedBox(height: AppDimensions.spaceXS),
+                    Text(
+                      'Pilih foto JPG, PNG, atau WebP yang ingin dikonversi',
+                      style: AppTextStyles.bodySmall,
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          // 2. Pilihan Format Tujuan
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spaceL),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Ubah Menjadi Format:',
+                    style: AppTextStyles.title.copyWith(fontSize: 15.0),
+                  ),
+                  const SizedBox(height: AppDimensions.spaceS),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: PresetSelectorChip(
+                          value: ConversionFormat.png,
+                          groupValue: _targetFormat,
+                          title: 'PNG',
+                          subtitle: 'Lossless & Transparan',
+                          onSelected: (val) => setState(() => _targetFormat = val),
+                        ),
+                      ),
+                      const SizedBox(width: AppDimensions.spaceS),
+                      Expanded(
+                        child: PresetSelectorChip(
+                          value: ConversionFormat.jpg,
+                          groupValue: _targetFormat,
+                          title: 'JPG',
+                          subtitle: 'Foto Standar Ringan',
+                          onSelected: (val) => setState(() => _targetFormat = val),
+                        ),
+                      ),
+                      const SizedBox(width: AppDimensions.spaceS),
+                      Expanded(
+                        child: PresetSelectorChip(
+                          value: ConversionFormat.webp,
+                          groupValue: _targetFormat,
+                          title: 'WebP',
+                          subtitle: 'Modern & Super Ringan',
+                          onSelected: (val) => setState(() => _targetFormat = val),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_targetFormat != ConversionFormat.png) ...[
+                    const SizedBox(height: AppDimensions.spaceM),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('Kualitas Output', style: AppTextStyles.title.copyWith(fontSize: 14.0)),
+                        Text('${_quality.round()}%', style: AppTextStyles.badge),
+                      ],
+                    ),
+                    Slider(
+                      value: _quality,
+                      min: 30.0,
+                      max: 100.0,
+                      activeColor: AppColors.deepMauve,
+                      inactiveColor: AppColors.lavender,
+                      onChanged: (val) => setState(() => _quality = val),
+                    ),
+                  ],
+                  const SizedBox(height: AppDimensions.spaceM),
+                ],
+              ),
+            ),
+          ),
+
+          // 3. Progres Bar
+          if (_isProcessing)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spaceL),
+                child: RoundedCard(
+                  backgroundColor: AppColors.surfaceLavender,
+                  child: Column(
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Mengonversi ${_currentProgress?.currentIndex ?? 1} dari ${_currentProgress?.totalCount ?? _selectedItems.length}',
+                            style: AppTextStyles.title.copyWith(fontSize: 14.0),
+                          ),
+                          TextButton(
+                            onPressed: () => _cancellationToken?.cancel(),
+                            child: const Text('Batal', style: TextStyle(color: AppColors.error)),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppDimensions.spaceS),
+                      LinearProgressIndicator(
+                        value: _currentProgress?.percentage,
+                        backgroundColor: AppColors.white,
+                        color: AppColors.deepMauve,
+                        borderRadius: BorderRadius.circular(4.0),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+
+          // 4. Daftar Hasil
+          if (_completedItems.isNotEmpty) ...[
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppDimensions.spaceL,
+                  AppDimensions.spaceM,
+                  AppDimensions.spaceL,
+                  AppDimensions.spaceS,
+                ),
+                child: Text(
+                  'Hasil Konversi (${_completedItems.length})',
+                  style: AppTextStyles.headline.copyWith(fontSize: 17.0),
+                ),
+              ),
+            ),
+            SliverList(
+              delegate: SliverChildBuilderDelegate(
+                (context, index) {
+                  final item = _completedItems[index];
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppDimensions.spaceL,
+                      vertical: AppDimensions.spaceS,
+                    ),
+                    child: ResultSummaryCard(
+                      fileName: item.fileName,
+                      originalBytes: item.originalBytes,
+                      resultBytes: item.resultBytes ?? 0,
+                      onOpen: () async {
+                        if (item.resultPath != null) {
+                          final ok = await FileSharingService.openFile(item.resultPath!);
+                          if (!ok && context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Tidak dapat membuka berkas')),
+                            );
+                          }
+                        }
+                      },
+                      onShare: () async {
+                        if (item.resultPath != null) {
+                          await FileSharingService.shareFile(
+                            item.resultPath!,
+                            text: 'Gambar hasil konversi Nih Kompress',
+                          );
+                        }
+                      },
+                    ),
+                  );
+                },
+                childCount: _completedItems.length,
+              ),
+            ),
+          ] else if (_selectedItems.isNotEmpty) ...[
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppDimensions.spaceL,
+                  AppDimensions.spaceM,
+                  AppDimensions.spaceL,
+                  AppDimensions.spaceS,
+                ),
+                child: Text(
+                  'Berkas Terpilih (${_selectedItems.length})',
+                  style: AppTextStyles.headline.copyWith(fontSize: 17.0),
+                ),
+              ),
+            ),
+            SliverList(
+              delegate: SliverChildBuilderDelegate(
+                (context, index) {
+                  final item = _selectedItems[index];
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppDimensions.spaceL,
+                      vertical: AppDimensions.spaceXS,
+                    ),
+                    child: RoundedCard(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppDimensions.spaceM,
+                        vertical: AppDimensions.spaceS,
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.image_outlined, color: AppColors.mediumPurple),
+                          const SizedBox(width: AppDimensions.spaceM),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(item.fileName, style: AppTextStyles.title.copyWith(fontSize: 13.5)),
+                                Text(FileSizeFormatter.formatBytes(item.originalBytes), style: AppTextStyles.bodySmall),
+                              ],
+                            ),
+                          ),
+                          if (!_isProcessing)
+                            IconButton(
+                              icon: const Icon(Icons.close_rounded, size: 18.0),
+                              color: AppColors.textMuted,
+                              onPressed: () => setState(() => _selectedItems.removeAt(index)),
+                            ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+                childCount: _selectedItems.length,
+              ),
+            ),
+          ],
+
+          const SliverToBoxAdapter(child: SizedBox(height: 100.0)),
+        ],
+      ),
+      bottomSheet: _selectedItems.isNotEmpty && !_isProcessing
+          ? Container(
+              padding: const EdgeInsets.all(AppDimensions.spaceM),
+              decoration: BoxDecoration(
+                color: AppColors.white,
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.cardShadow.withValues(alpha: 0.1),
+                    blurRadius: 16.0,
+                    offset: const Offset(0, -4),
+                  ),
+                ],
+              ),
+              child: SafeArea(
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 52.0,
+                  child: ElevatedButton.icon(
+                    onPressed: _startConversion,
+                    icon: const Icon(Icons.check_circle_outline_rounded, color: AppColors.white),
+                    label: Text(
+                      'Ubah ke ${_targetFormat.label} (${_selectedItems.length})',
+                      style: AppTextStyles.button.copyWith(color: AppColors.white),
+                    ),
+                  ),
+                ),
+              ),
+            )
+          : null,
+    );
+  }
+}

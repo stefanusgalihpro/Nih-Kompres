@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nih_kompress/app.dart';
 import 'package:nih_kompress/core/constants/app_strings.dart';
@@ -35,24 +36,24 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    await tester.pumpWidget(const NihKompressApp());
+    await tester.pumpWidget(const ProviderScope(child: NihKompressApp()));
 
     // 1. Verifikasi Branding & Header
     expect(find.text(AppStrings.appName), findsOneWidget);
-    expect(find.text(AppStrings.welcomeGreeting), findsOneWidget);
 
-    // 2. Verifikasi 2 Hero Cards di Quick Compress
+    // 2. Verifikasi 2 Hero Cards di Utama
     expect(find.text(AppStrings.sectionQuickCompress), findsOneWidget);
     expect(find.text(AppStrings.compressImageTitle), findsOneWidget);
     expect(find.text(AppStrings.compressPdfTitle), findsOneWidget);
     expect(find.byType(QuickCompressCard), findsNWidgets(2));
 
-    // 3. Verifikasi 3 Soft Tool Tiles
-    expect(find.text(AppStrings.sectionMoreTools), findsOneWidget);
+    // 3. Verifikasi Alat Gambar & Alat Dokumen PDF
+    expect(find.text(AppStrings.sectionImageTools), findsOneWidget);
+    expect(find.text(AppStrings.sectionPdfTools), findsOneWidget);
     expect(find.text(AppStrings.convertImageTitle), findsOneWidget);
     expect(find.text(AppStrings.imageToPdfTitle), findsOneWidget);
     expect(find.text(AppStrings.mergePdfTitle), findsOneWidget);
-    expect(find.byType(SoftToolTile), findsNWidgets(3));
+    expect(find.byType(SoftToolTile), findsNWidgets(7));
 
     // 4. Verifikasi Navigasi Bottom Navigation
     expect(find.text(AppStrings.navHome), findsOneWidget);

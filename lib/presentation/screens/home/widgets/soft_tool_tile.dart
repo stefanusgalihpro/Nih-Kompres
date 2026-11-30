@@ -7,7 +7,8 @@ class SoftToolTile extends StatelessWidget {
   final String title;
   final String description;
   final IconData icon;
-  final Color pastelColor;
+  final Color lightTint;
+  final Color darkTint;
   final VoidCallback onTap;
 
   const SoftToolTile({
@@ -15,87 +16,79 @@ class SoftToolTile extends StatelessWidget {
     required this.title,
     required this.description,
     required this.icon,
-    required this.pastelColor,
+    required this.lightTint,
+    required this.darkTint,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
+    final tint = isDark ? darkTint : lightTint;
+    final textColor = AppColors.textPrimary(context);
+    final subColor = AppColors.textSub(context);
+
     return Material(
       color: Colors.transparent,
       borderRadius: AppDimensions.roundedLarge,
       child: InkWell(
         onTap: onTap,
         borderRadius: AppDimensions.roundedLarge,
-        splashColor: AppColors.deepMauve.withValues(alpha: 0.06),
-        highlightColor: AppColors.deepMauve.withValues(alpha: 0.03),
         child: Ink(
           decoration: BoxDecoration(
-            color: pastelColor.withValues(alpha: 0.45),
+            color: AppColors.card(context),
             borderRadius: AppDimensions.roundedLarge,
-            border: Border.all(
-              color: pastelColor.withValues(alpha: 0.9),
-              width: 1.0,
-            ),
-            boxShadow: const [
-              BoxShadow(
-                color: AppColors.cardShadow,
-                blurRadius: 10.0,
-                offset: Offset(0, 3),
-              ),
-            ],
+            border: Border.all(color: AppColors.border(context), width: 1.0),
+            boxShadow: isDark
+                ? null
+                : const [
+                    BoxShadow(
+                      color: AppColors.cardShadow,
+                      blurRadius: 10.0,
+                      offset: Offset(0, 3),
+                    ),
+                  ],
           ),
           padding: const EdgeInsets.all(AppDimensions.spaceM),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          child: Row(
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Container(
-                    width: 38.0,
-                    height: 38.0,
-                    decoration: BoxDecoration(
-                      color: AppColors.white,
-                      borderRadius: AppDimensions.roundedSmall,
-                    ),
-                    child: Icon(
-                      icon,
-                      size: AppDimensions.iconM,
-                      color: AppColors.deepMauve,
-                    ),
-                  ),
-                  const Icon(
-                    Icons.arrow_outward_rounded,
-                    size: 16.0,
-                    color: AppColors.deepMauve,
-                  ),
-                ],
+              Container(
+                width: 42.0,
+                height: 42.0,
+                decoration: BoxDecoration(
+                  color: tint,
+                  borderRadius: AppDimensions.roundedSmall,
+                ),
+                child: Icon(icon, size: 22.0, color: textColor),
               ),
-              const SizedBox(height: AppDimensions.spaceM),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: AppTextStyles.title.copyWith(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w700,
+              const SizedBox(width: AppDimensions.spaceM),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      title,
+                      style: AppTextStyles.title.copyWith(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: textColor,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ),
-                  const SizedBox(height: 2.0),
-                  Text(
-                    description,
-                    style: AppTextStyles.bodySmall.copyWith(
-                      fontSize: 11.5,
-                      color: AppColors.textSecondary,
-                      height: 1.25,
+                    const SizedBox(height: 2.0),
+                    Text(
+                      description,
+                      style: AppTextStyles.bodySmall.copyWith(
+                        fontSize: 11.0,
+                        color: subColor,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
           ),

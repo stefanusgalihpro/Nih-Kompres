@@ -2,6 +2,9 @@
     <!-- Zero network permissions - 100% offline-first application -->
     <!-- Storage Access: Modern Android uses Scoped Storage (MediaStore & SAF), no dangerous permissions -->
     
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
     <application
         android:label="Nih Kompress"
         android:name="${applicationName}"

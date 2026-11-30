@@ -5,15 +5,18 @@ import '../../../core/constants/app_strings.dart';
 import '../../../core/theme/text_styles.dart';
 import 'widgets/quick_compress_card.dart';
 import 'widgets/soft_tool_tile.dart';
-import 'widgets/welcome_banner.dart';
 
 class HomeScreen extends StatelessWidget {
   final VoidCallback? onSettingsTap;
   final VoidCallback? onCompressImageTap;
   final VoidCallback? onCompressPdfTap;
   final VoidCallback? onConvertImageTap;
+  final VoidCallback? onCropRotateTap;
+  final VoidCallback? onExifCleanerTap;
+  final VoidCallback? onScanDocumentTap;
   final VoidCallback? onImageToPdfTap;
   final VoidCallback? onMergePdfTap;
+  final VoidCallback? onSplitPdfTap;
 
   const HomeScreen({
     super.key,
@@ -21,19 +24,26 @@ class HomeScreen extends StatelessWidget {
     this.onCompressImageTap,
     this.onCompressPdfTap,
     this.onConvertImageTap,
+    this.onCropRotateTap,
+    this.onExifCleanerTap,
+    this.onScanDocumentTap,
     this.onImageToPdfTap,
     this.onMergePdfTap,
+    this.onSplitPdfTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    final textColor = AppColors.textPrimary(context);
+    final subColor = AppColors.textSub(context);
+
     return Scaffold(
-      backgroundColor: AppColors.blushWhite,
+      backgroundColor: AppColors.bg(context),
       body: SafeArea(
         child: CustomScrollView(
           physics: const BouncingScrollPhysics(),
           slivers: [
-            // Header Bar
+            // Compact Brand Header with Custom Logo
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(
@@ -43,51 +53,64 @@ class HomeScreen extends StatelessWidget {
                   AppDimensions.spaceS,
                 ),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          AppStrings.appName,
-                          style: AppTextStyles.display.copyWith(
-                            fontSize: 24.0,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.6,
-                          ),
-                        ),
-                        const SizedBox(height: 2.0),
-                        Text(
-                          AppStrings.appTagline,
-                          style: AppTextStyles.bodySmall.copyWith(
-                            color: AppColors.mediumPurple,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Material(
-                      color: Colors.transparent,
-                      shape: const CircleBorder(),
-                      child: IconButton(
-                        icon: Container(
-                          padding: const EdgeInsets.all(AppDimensions.spaceS),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(12.0),
+                      child: Image.asset(
+                        'assets/icon/app_logo.png',
+                        width: 40.0,
+                        height: 40.0,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => Container(
+                          width: 40.0,
+                          height: 40.0,
                           decoration: BoxDecoration(
-                            color: AppColors.white,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: AppColors.divider,
-                              width: 1.0,
+                            color: AppColors.accentLavender(context),
+                            borderRadius: BorderRadius.circular(12.0),
+                          ),
+                          child: Icon(Icons.compress_rounded, color: textColor),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppDimensions.spaceM),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            AppStrings.appName,
+                            style: AppTextStyles.headline.copyWith(
+                              fontSize: 20.0,
+                              fontWeight: FontWeight.w800,
+                              color: textColor,
                             ),
                           ),
-                          child: const Icon(
-                            Icons.settings_outlined,
-                            color: AppColors.deepMauve,
-                            size: AppDimensions.iconM,
+                          Text(
+                            AppStrings.appTagline,
+                            style: AppTextStyles.bodySmall.copyWith(
+                              fontSize: 11.5,
+                              color: subColor,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: onSettingsTap,
+                      tooltip: AppStrings.settingsTitle,
+                      icon: Container(
+                        padding: const EdgeInsets.all(8.0),
+                        decoration: BoxDecoration(
+                          color: AppColors.card(context),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: AppColors.border(context)),
                         ),
-                        onPressed: onSettingsTap,
-                        tooltip: AppStrings.settingsTitle,
+                        child: Icon(
+                          Icons.tune_rounded,
+                          size: 20.0,
+                          color: textColor,
+                        ),
                       ),
                     ),
                   ],
@@ -95,117 +118,130 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
 
-            // Welcome Section
-            const SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  AppDimensions.spaceL,
-                  AppDimensions.spaceM,
-                  AppDimensions.spaceL,
-                  AppDimensions.spaceM,
-                ),
-                child: WelcomeBanner(),
-              ),
-            ),
-
-            // Section: Quick Compress Header
+            // Section: Utama (2-Column Side-by-Side Hero Cards)
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(
                   AppDimensions.spaceL,
-                  AppDimensions.spaceL,
-                  AppDimensions.spaceL,
                   AppDimensions.spaceM,
+                  AppDimensions.spaceL,
+                  AppDimensions.spaceS,
                 ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 4.0,
-                      height: 18.0,
-                      decoration: BoxDecoration(
-                        color: AppColors.deepMauve,
-                        borderRadius: BorderRadius.circular(2.0),
-                      ),
-                    ),
-                    const SizedBox(width: AppDimensions.spaceS),
-                    Text(
-                      AppStrings.sectionQuickCompress,
-                      style: AppTextStyles.headline.copyWith(
-                        fontSize: 18.0,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  AppStrings.sectionQuickCompress,
+                  style: AppTextStyles.title.copyWith(
+                    fontSize: 15.0,
+                    fontWeight: FontWeight.w700,
+                    color: textColor,
+                  ),
                 ),
               ),
             ),
-
-            // Quick Compress Action Cards (2 Prominent Hero Cards)
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spaceL),
-                child: Column(
+                child: Row(
                   children: [
-                    // 1. COMPRESS IMAGE (Lavender)
-                    QuickCompressCard(
-                      title: AppStrings.compressImageTitle,
-                      description: AppStrings.compressImageDesc,
-                      actionLabel: AppStrings.compressImageAction,
-                      icon: Icons.photo_library_outlined,
-                      backgroundColor: AppColors.lavender,
-                      iconBadgeColor: AppColors.white,
-                      onTap: onCompressImageTap ?? () {},
+                    Expanded(
+                      child: QuickCompressCard(
+                        title: AppStrings.compressImageTitle,
+                        description: AppStrings.compressImageDesc,
+                        icon: Icons.photo_size_select_small_rounded,
+                        lightBackgroundColor: AppColors.lavender,
+                        darkBackgroundColor: AppColors.darkLavender,
+                        onTap: onCompressImageTap ?? () {},
+                      ),
                     ),
-                    const SizedBox(height: AppDimensions.spaceM),
-
-                    // 2. COMPRESS PDF (Soft Pink)
-                    QuickCompressCard(
-                      title: AppStrings.compressPdfTitle,
-                      description: AppStrings.compressPdfDesc,
-                      actionLabel: AppStrings.compressPdfAction,
-                      icon: Icons.picture_as_pdf_outlined,
-                      backgroundColor: AppColors.softPink,
-                      iconBadgeColor: AppColors.white,
-                      onTap: onCompressPdfTap ?? () {},
+                    const SizedBox(width: AppDimensions.spaceM),
+                    Expanded(
+                      child: QuickCompressCard(
+                        title: AppStrings.compressPdfTitle,
+                        description: AppStrings.compressPdfDesc,
+                        icon: Icons.picture_as_pdf_rounded,
+                        lightBackgroundColor: AppColors.softPink,
+                        darkBackgroundColor: AppColors.darkPink,
+                        onTap: onCompressPdfTap ?? () {},
+                      ),
                     ),
                   ],
                 ),
               ),
             ),
 
-            // Section: More Tools Header
+            // Section: Alat Gambar
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(
                   AppDimensions.spaceL,
-                  AppDimensions.spaceXL,
                   AppDimensions.spaceL,
-                  AppDimensions.spaceM,
+                  AppDimensions.spaceL,
+                  AppDimensions.spaceS,
                 ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 4.0,
-                      height: 18.0,
-                      decoration: BoxDecoration(
-                        color: AppColors.mediumPurple,
-                        borderRadius: BorderRadius.circular(2.0),
-                      ),
-                    ),
-                    const SizedBox(width: AppDimensions.spaceS),
-                    Text(
-                      AppStrings.sectionMoreTools,
-                      style: AppTextStyles.headline.copyWith(
-                        fontSize: 18.0,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  AppStrings.sectionImageTools,
+                  style: AppTextStyles.title.copyWith(
+                    fontSize: 15.0,
+                    fontWeight: FontWeight.w700,
+                    color: textColor,
+                  ),
                 ),
               ),
             ),
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spaceL),
+              sliver: SliverGrid.count(
+                crossAxisCount: 2,
+                mainAxisSpacing: AppDimensions.spaceS + 2,
+                crossAxisSpacing: AppDimensions.spaceS + 2,
+                childAspectRatio: 2.15,
+                children: [
+                  SoftToolTile(
+                    title: AppStrings.convertImageTitle,
+                    description: AppStrings.convertImageDesc,
+                    icon: Icons.transform_rounded,
+                    lightTint: AppColors.lilac.withValues(alpha: 0.6),
+                    darkTint: AppColors.darkLilac,
+                    onTap: onConvertImageTap ?? () {},
+                  ),
+                  SoftToolTile(
+                    title: AppStrings.cropRotateTitle,
+                    description: AppStrings.cropRotateDesc,
+                    icon: Icons.crop_rotate_rounded,
+                    lightTint: AppColors.lavender,
+                    darkTint: AppColors.darkLavender,
+                    onTap: onCropRotateTap ?? () {},
+                  ),
+                  SoftToolTile(
+                    title: AppStrings.exifCleanerTitle,
+                    description: AppStrings.exifCleanerDesc,
+                    icon: Icons.privacy_tip_outlined,
+                    lightTint: AppColors.softPink,
+                    darkTint: AppColors.darkPink,
+                    onTap: onExifCleanerTap ?? () {},
+                  ),
+                ],
+              ),
+            ),
 
-            // More Tools: 2-Column Grid of Soft Pastel Tiles
+            // Section: Alat Dokumen PDF
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppDimensions.spaceL,
+                  AppDimensions.spaceL,
+                  AppDimensions.spaceL,
+                  AppDimensions.spaceS,
+                ),
+                child: Text(
+                  AppStrings.sectionPdfTools,
+                  style: AppTextStyles.title.copyWith(
+                    fontSize: 15.0,
+                    fontWeight: FontWeight.w700,
+                    color: textColor,
+                  ),
+                ),
+              ),
+            ),
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(
                 AppDimensions.spaceL,
@@ -215,38 +251,44 @@ class HomeScreen extends StatelessWidget {
               ),
               sliver: SliverGrid.count(
                 crossAxisCount: 2,
-                mainAxisSpacing: AppDimensions.spaceM,
-                crossAxisSpacing: AppDimensions.spaceM,
-                childAspectRatio: 1.25,
+                mainAxisSpacing: AppDimensions.spaceS + 2,
+                crossAxisSpacing: AppDimensions.spaceS + 2,
+                childAspectRatio: 2.15,
                 children: [
                   SoftToolTile(
-                    title: AppStrings.convertImageTitle,
-                    description: AppStrings.convertImageDesc,
-                    icon: Icons.transform_rounded,
-                    pastelColor: AppColors.lilac,
-                    onTap: onConvertImageTap ?? () {},
+                    title: AppStrings.scanDocumentTitle,
+                    description: AppStrings.scanDocumentDesc,
+                    icon: Icons.document_scanner_outlined,
+                    lightTint: AppColors.lavender,
+                    darkTint: AppColors.darkLavender,
+                    onTap: onScanDocumentTap ?? () {},
                   ),
                   SoftToolTile(
                     title: AppStrings.imageToPdfTitle,
                     description: AppStrings.imageToPdfDesc,
                     icon: Icons.collections_bookmark_outlined,
-                    pastelColor: AppColors.lavender,
+                    lightTint: AppColors.softPink,
+                    darkTint: AppColors.darkPink,
                     onTap: onImageToPdfTap ?? () {},
                   ),
                   SoftToolTile(
                     title: AppStrings.mergePdfTitle,
                     description: AppStrings.mergePdfDesc,
                     icon: Icons.call_merge_rounded,
-                    pastelColor: AppColors.softPink,
+                    lightTint: AppColors.lilac.withValues(alpha: 0.6),
+                    darkTint: AppColors.darkLilac,
                     onTap: onMergePdfTap ?? () {},
+                  ),
+                  SoftToolTile(
+                    title: AppStrings.splitPdfTitle,
+                    description: AppStrings.splitPdfDesc,
+                    icon: Icons.content_cut_rounded,
+                    lightTint: AppColors.lavender,
+                    darkTint: AppColors.darkLavender,
+                    onTap: onSplitPdfTap ?? () {},
                   ),
                 ],
               ),
-            ),
-
-            // Bottom Spacing
-            const SliverToBoxAdapter(
-              child: SizedBox(height: AppDimensions.spaceL),
             ),
           ],
         ),

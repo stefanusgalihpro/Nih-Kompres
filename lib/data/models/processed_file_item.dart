@@ -4,6 +4,10 @@ enum ProcessedFileType {
   compressedPdf,
   imageToPdf,
   mergedPdf,
+  croppedImage,
+  exifCleanedImage,
+  scannedPdf,
+  splitPdf,
 }
 
 class ProcessedFileItem {
@@ -38,11 +42,12 @@ class ProcessedFileItem {
   }
 
   factory ProcessedFileItem.fromMap(Map<String, dynamic> map) {
+    final typeIdx = (map['fileType'] as int).clamp(0, ProcessedFileType.values.length - 1);
     return ProcessedFileItem(
       id: map['id'] as String,
       originalName: map['originalName'] as String,
       outputPath: map['outputPath'] as String,
-      fileType: ProcessedFileType.values[map['fileType'] as int],
+      fileType: ProcessedFileType.values[typeIdx],
       originalBytes: map['originalBytes'] as int,
       resultBytes: map['resultBytes'] as int,
       processedAt: DateTime.parse(map['processedAt'] as String),

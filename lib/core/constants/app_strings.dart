@@ -2,7 +2,7 @@
 abstract final class AppStrings {
   // Brand
   static const String appName = 'Nih Kompress';
-  static const String appTagline = 'Kompres & Konversi Mudah Tanpa Ribet';
+  static const String appTagline = 'Offline • Tanpa Iklan • 100% Lokal';
 
   // Navigation
   static const String navHome = 'Beranda';
@@ -10,32 +10,40 @@ abstract final class AppStrings {
   static const String navSettings = 'Pengaturan';
 
   // Home Screen
-  static const String welcomeGreeting = 'Halo, Teman!';
-  static const String welcomeMessage =
-      'Kompres foto dan dokumen PDF kamu dengan cepat, rapi, dan tetap aman di HP.';
-  static const String sectionQuickCompress = 'Kompres Cepat';
-  static const String sectionMoreTools = 'Alat Lainnya';
+  static const String sectionQuickCompress = 'Utama';
+  static const String sectionImageTools = 'Alat Gambar';
+  static const String sectionPdfTools = 'Alat Dokumen PDF';
 
   // Quick Action Cards
-  static const String compressImageTitle = 'Kompres Gambar';
-  static const String compressImageDesc =
-      'Kecilkan ukuran foto JPG, PNG, atau WebP dengan kualitas tetap jernih.';
-  static const String compressImageAction = 'Mulai Kompres';
+  static const String compressImageTitle = 'Kompres Foto';
+  static const String compressImageDesc = 'Perkecil ukuran JPG, PNG, WebP';
+  static const String compressImageAction = 'Pilih Foto';
 
   static const String compressPdfTitle = 'Kompres PDF';
-  static const String compressPdfDesc =
-      'Ringankan ukuran dokumen PDF tanpa merusak teks dan format penting.';
-  static const String compressPdfAction = 'Pilih Dokumen';
+  static const String compressPdfDesc = 'Ringankan PDF tanpa merusak teks';
+  static const String compressPdfAction = 'Pilih PDF';
 
-  // More Tools Tiles
+  // Tools
   static const String convertImageTitle = 'Ubah Format';
-  static const String convertImageDesc = 'Konversi antar JPG, PNG, dan WebP.';
+  static const String convertImageDesc = 'JPG, PNG, WebP';
+
+  static const String cropRotateTitle = 'Potong & Putar';
+  static const String cropRotateDesc = 'Crop rasio & rotasi';
+
+  static const String exifCleanerTitle = 'Hapus EXIF';
+  static const String exifCleanerDesc = 'Bersihkan lokasi & info HP';
+
+  static const String scanDocumentTitle = 'Scan Dokumen';
+  static const String scanDocumentDesc = 'Kamera ke PDF B&W';
 
   static const String imageToPdfTitle = 'Foto ke PDF';
-  static const String imageToPdfDesc = 'Gabungkan beberapa foto jadi satu PDF.';
+  static const String imageToPdfDesc = 'Susun foto jadi PDF';
 
   static const String mergePdfTitle = 'Gabung PDF';
-  static const String mergePdfDesc = 'Satukan dua atau lebih berkas PDF.';
+  static const String mergePdfDesc = 'Satukan banyak PDF';
+
+  static const String splitPdfTitle = 'Pisah PDF';
+  static const String splitPdfDesc = 'Ekstrak halaman PDF';
 
   // General Actions
   static const String selectFiles = 'Pilih Berkas';
@@ -44,7 +52,7 @@ abstract final class AppStrings {
   static const String saveAll = 'Simpan Semua';
   static const String share = 'Bagikan';
   static const String delete = 'Hapus';
-  static const String open = 'Buka Berkas';
+  static const String open = 'Buka';
   static const String processNow = 'Proses Sekarang';
 
   // Presets
@@ -54,20 +62,19 @@ abstract final class AppStrings {
   static const String presetCustom = 'Kustom';
 
   // Result Labels
-  static const String originalSize = 'Ukuran Asli';
-  static const String resultSize = 'Hasil Kompresi';
+  static const String originalSize = 'Asli';
+  static const String resultSize = 'Hasil';
   static const String savedSpace = 'Hemat';
   static const String alreadyOptimal =
-      'Dokumen ini sudah teroptimasi dengan sangat baik. Kompresi lebih lanjut tidak dapat dilakukan tanpa mengurangi keterbacaan teks.';
+      'Dokumen sudah optimal. Kompresi lanjutan tidak dilakukan agar teks tetap tajam.';
 
-  // History & Settings Placeholders
+  // History & Settings
   static const String historyEmptyTitle = 'Belum Ada Riwayat';
   static const String historyEmptyDesc =
-      'Berkas yang sudah kamu proses akan tersimpan di sini.';
+      'Berkas yang selesai diproses akan muncul di sini.';
   static const String settingsTitle = 'Pengaturan';
-  static const String settingsAbout = 'Tentang Nih Kompress';
-  static const String settingsPrivacy = 'Privasi & Keamanan Lokal';
+  static const String settingsPrivacy = 'Privasi 100% Lokal';
   static const String settingsPrivacyDesc =
-      '100% diproses secara lokal di perangkatmu. Tidak ada berkas yang diunggah ke internet.';
-  static const String settingsVersion = 'Versi 1.0.0';
+      'Semua proses berjalan offline di perangkat. Tidak ada berkas yang diunggah.';
+  static const String settingsVersion = 'v1.1.0';
 }

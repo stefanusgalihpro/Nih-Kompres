@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_strings.dart';
+import '../screens/crop_rotate/crop_rotate_screen.dart';
+import '../screens/document_scan/document_scan_screen.dart';
+import '../screens/exif_cleaner/exif_cleaner_screen.dart';
 import '../screens/history/history_screen.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/image_compress/image_compress_screen.dart';
@@ -8,6 +11,7 @@ import '../screens/image_convert/image_convert_screen.dart';
 import '../screens/image_to_pdf/image_to_pdf_screen.dart';
 import '../screens/merge_pdf/merge_pdf_screen.dart';
 import '../screens/pdf_compress/pdf_compress_screen.dart';
+import '../screens/pdf_split/pdf_split_screen.dart';
 import '../screens/settings/settings_screen.dart';
 
 class MainNavigationScreen extends StatefulWidget {
@@ -38,14 +42,19 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
     final screens = [
       HomeScreen(
         onSettingsTap: _openSettings,
         onCompressImageTap: () => _navigateTo(const ImageCompressScreen()),
         onCompressPdfTap: () => _navigateTo(const PdfCompressScreen()),
         onConvertImageTap: () => _navigateTo(const ImageConvertScreen()),
+        onCropRotateTap: () => _navigateTo(const CropRotateScreen()),
+        onExifCleanerTap: () => _navigateTo(const ExifCleanerScreen()),
+        onScanDocumentTap: () => _navigateTo(const DocumentScanScreen()),
         onImageToPdfTap: () => _navigateTo(const ImageToPdfScreen()),
         onMergePdfTap: () => _navigateTo(const MergePdfScreen()),
+        onSplitPdfTap: () => _navigateTo(const PdfSplitScreen()),
       ),
       const HistoryScreen(),
       const SettingsScreen(),
@@ -58,14 +67,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
-          color: AppColors.white,
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.cardShadow.withValues(alpha: 0.08),
-              blurRadius: 20,
-              offset: const Offset(0, -4),
-            ),
-          ],
+          color: isDark ? AppColors.darkSurface : AppColors.white,
+          border: Border(top: BorderSide(color: AppColors.border(context), width: 1.0)),
         ),
         child: BottomNavigationBar(
           currentIndex: _currentIndex,

@@ -23,6 +23,11 @@ class PresetSelectorChip<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textColor = AppColors.textPrimary(context);
+    final subColor = AppColors.textSub(context);
+    final selectedBg = AppColors.accentLavender(context);
+    final unselectedBg = AppColors.card(context);
+
     return Material(
       color: Colors.transparent,
       borderRadius: AppDimensions.roundedMedium,
@@ -36,21 +41,12 @@ class PresetSelectorChip<T> extends StatelessWidget {
             vertical: AppDimensions.spaceS + 2,
           ),
           decoration: BoxDecoration(
-            color: _isSelected ? AppColors.lavender : AppColors.white,
+            color: _isSelected ? selectedBg : unselectedBg,
             borderRadius: AppDimensions.roundedMedium,
             border: Border.all(
-              color: _isSelected ? AppColors.mediumPurple : AppColors.divider,
+              color: _isSelected ? AppColors.mediumPurple : AppColors.border(context),
               width: _isSelected ? 1.5 : 1.0,
             ),
-            boxShadow: _isSelected
-                ? [
-                    BoxShadow(
-                      color: AppColors.mediumPurple.withValues(alpha: 0.15),
-                      blurRadius: 8.0,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                : null,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -65,27 +61,32 @@ class PresetSelectorChip<T> extends StatelessWidget {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: _isSelected ? AppColors.deepMauve : AppColors.textMuted,
+                        color: _isSelected ? textColor : AppColors.textHint(context),
                         width: 1.5,
                       ),
-                      color: _isSelected ? AppColors.deepMauve : Colors.transparent,
+                      color: _isSelected ? textColor : Colors.transparent,
                     ),
                     child: _isSelected
-                        ? const Center(
+                        ? Center(
                             child: Icon(
                               Icons.check,
                               size: 10.0,
-                              color: AppColors.white,
+                              color: AppColors.isDark(context)
+                                  ? AppColors.darkBackground
+                                  : AppColors.white,
                             ),
                           )
                         : null,
                   ),
                   const SizedBox(width: AppDimensions.spaceS),
-                  Text(
-                    title,
-                    style: AppTextStyles.chip.copyWith(
-                      fontWeight: _isSelected ? FontWeight.w700 : FontWeight.w500,
-                      color: AppColors.deepMauve,
+                  Flexible(
+                    child: Text(
+                      title,
+                      style: AppTextStyles.chip.copyWith(
+                        fontWeight: _isSelected ? FontWeight.w700 : FontWeight.w500,
+                        color: textColor,
+                      ),
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ],
@@ -96,7 +97,10 @@ class PresetSelectorChip<T> extends StatelessWidget {
                   padding: const EdgeInsets.only(left: 22.0),
                   child: Text(
                     subtitle!,
-                    style: AppTextStyles.bodySmall.copyWith(fontSize: 11.0),
+                    style: AppTextStyles.bodySmall.copyWith(
+                      fontSize: 11.0,
+                      color: subColor,
+                    ),
                   ),
                 ),
               ],

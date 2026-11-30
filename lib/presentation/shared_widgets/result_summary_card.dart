@@ -30,10 +30,11 @@ class ResultSummaryCard extends StatelessWidget {
       originalBytes,
       resultBytes,
     );
+    final textColor = AppColors.textPrimary(context);
+    final subColor = AppColors.textSub(context);
 
     return RoundedCard(
       padding: const EdgeInsets.all(AppDimensions.spaceL),
-      backgroundColor: AppColors.white,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -43,7 +44,10 @@ class ResultSummaryCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   fileName,
-                  style: AppTextStyles.title.copyWith(fontSize: 15.0),
+                  style: AppTextStyles.title.copyWith(
+                    fontSize: 15.0,
+                    color: textColor,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -55,14 +59,16 @@ class ResultSummaryCard extends StatelessWidget {
                     vertical: AppDimensions.spaceXS,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.softPink,
+                    color: AppColors.accentPink(context),
                     borderRadius: AppDimensions.roundedSmall,
-                    border: Border.all(color: AppColors.mediumPurple.withValues(alpha: 0.3)),
+                    border: Border.all(
+                      color: AppColors.mediumPurple.withValues(alpha: 0.3),
+                    ),
                   ),
                   child: Text(
                     '${AppStrings.savedSpace} ${reduction.toStringAsFixed(0)}%',
                     style: AppTextStyles.badge.copyWith(
-                      color: AppColors.deepMauve,
+                      color: textColor,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -73,9 +79,9 @@ class ResultSummaryCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(AppDimensions.spaceM),
             decoration: BoxDecoration(
-              color: AppColors.blushWhite,
+              color: AppColors.bg(context),
               borderRadius: AppDimensions.roundedMedium,
-              border: Border.all(color: AppColors.divider),
+              border: Border.all(color: AppColors.border(context)),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -84,14 +90,14 @@ class ResultSummaryCard extends StatelessWidget {
                   children: [
                     Text(
                       AppStrings.originalSize,
-                      style: AppTextStyles.bodySmall,
+                      style: AppTextStyles.bodySmall.copyWith(color: subColor),
                     ),
                     const SizedBox(height: 2.0),
                     Text(
                       FileSizeFormatter.formatBytes(originalBytes),
                       style: AppTextStyles.title.copyWith(
                         fontSize: 14.5,
-                        color: AppColors.textSecondary,
+                        color: subColor,
                       ),
                     ),
                   ],
@@ -107,7 +113,7 @@ class ResultSummaryCard extends StatelessWidget {
                       AppStrings.resultSize,
                       style: AppTextStyles.bodySmall.copyWith(
                         fontWeight: FontWeight.w600,
-                        color: AppColors.deepMauve,
+                        color: textColor,
                       ),
                     ),
                     const SizedBox(height: 2.0),
@@ -115,7 +121,7 @@ class ResultSummaryCard extends StatelessWidget {
                       FileSizeFormatter.formatBytes(resultBytes),
                       style: AppTextStyles.headline.copyWith(
                         fontSize: 15.5,
-                        color: AppColors.deepMauve,
+                        color: textColor,
                       ),
                     ),
                   ],
@@ -137,7 +143,10 @@ class ResultSummaryCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     qualityNotice!,
-                    style: AppTextStyles.bodySmall.copyWith(fontSize: 11.0),
+                    style: AppTextStyles.bodySmall.copyWith(
+                      fontSize: 11.0,
+                      color: subColor,
+                    ),
                   ),
                 ),
               ],
@@ -153,7 +162,7 @@ class ResultSummaryCard extends StatelessWidget {
                     icon: const Icon(Icons.visibility_outlined, size: 16.0),
                     label: const Text(AppStrings.open),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.deepMauve,
+                      foregroundColor: textColor,
                       side: const BorderSide(color: AppColors.mediumPurple),
                       shape: RoundedRectangleBorder(
                         borderRadius: AppDimensions.roundedSmall,
@@ -170,8 +179,6 @@ class ResultSummaryCard extends StatelessWidget {
                     icon: const Icon(Icons.share_outlined, size: 16.0),
                     label: const Text(AppStrings.share),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.deepMauve,
-                      foregroundColor: AppColors.white,
                       shape: RoundedRectangleBorder(
                         borderRadius: AppDimensions.roundedSmall,
                       ),

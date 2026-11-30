@@ -89,6 +89,26 @@ class MainActivity : FlutterActivity() {
                     }
                 }
 
+                "splitPdf" -> {
+                    val filePath = call.argument<String>("filePath")
+                    val outputPath = call.argument<String>("outputPath")
+                    val pages = call.argument<List<Int>>("pages")
+
+                    if (filePath == null || outputPath == null || pages == null || pages.isEmpty()) {
+                        result.error("INVALID_ARGUMENT", "Argumen splitPdf tidak valid", null)
+                        return@setMethodCallHandler
+                    }
+
+                    thread {
+                        try {
+                            val splitResult = splitPdfDocument(filePath, outputPath, pages)
+                            runOnUiThread { result.success(splitResult) }
+                        } catch (e: Exception) {
+                            runOnUiThread { result.error("SPLIT_ERROR", e.localizedMessage, null) }
+                        }
+                    }
+                }
+
                 else -> result.notImplemented()
             }
         }
@@ -299,5 +319,29 @@ class MainActivity : FlutterActivity() {
             "pageCount" to actualPages,
             "resultBytes" to outputFile.length()
         )
+    }
+
+    private fun splitPdfDocument(filePath: String, outputPath: String, pages: List<Int>): Map<String, Any> {
+        val sourceDoc = PDDocument.load(File(filePath))
+        val targetDoc = PDDocument()
+        try {
+            val totalPages = sourceDoc.numberOfPages
+            for (pageNum in pages) {
+                if (pageNum in 1..totalPages) {
+                    targetDoc.addPage(sourceDoc.getPage(pageNum - 1))
+                }
+            }
+            val outputFile = File(outputPath)
+            outputFile.parentFile?.mkdirs()
+            targetDoc.save(outputFile)
+            return mapOf(
+                "outputPath" to outputPath,
+                "pageCount" to targetDoc.numberOfPages,
+                "resultBytes" to outputFile.length()
+            )
+        } finally {
+            targetDoc.close()
+            sourceDoc.close()
+        }
     }
 }

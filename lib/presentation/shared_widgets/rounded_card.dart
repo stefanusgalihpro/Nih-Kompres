@@ -24,39 +24,42 @@ class RoundedCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cardContent = Container(
+    final isDark = AppColors.isDark(context);
+    final bgColor = backgroundColor ?? AppColors.card(context);
+
+    return Container(
       width: width,
       height: height,
-      padding: padding,
       decoration: BoxDecoration(
-        color: backgroundColor ?? AppColors.white,
         borderRadius: AppDimensions.roundedLarge,
-        border: border ?? Border.all(color: AppColors.divider, width: 1.0),
-        boxShadow: const [
-          BoxShadow(
-            color: AppColors.cardShadow,
-            blurRadius: 16.0,
-            offset: Offset(0, 4),
-          ),
-        ],
+        boxShadow: isDark
+            ? null
+            : const [
+                BoxShadow(
+                  color: AppColors.cardShadow,
+                  blurRadius: 16.0,
+                  offset: Offset(0, 4),
+                ),
+              ],
       ),
-      child: child,
-    );
-
-    if (onTap != null) {
-      return Material(
-        color: Colors.transparent,
-        borderRadius: AppDimensions.roundedLarge,
-        child: InkWell(
-          onTap: onTap,
+      child: Material(
+        color: bgColor,
+        shape: RoundedRectangleBorder(
           borderRadius: AppDimensions.roundedLarge,
-          splashColor: AppColors.lavender.withValues(alpha: 0.4),
-          highlightColor: AppColors.softPink.withValues(alpha: 0.2),
-          child: cardContent,
+          side: border != null
+              ? border!.top
+              : BorderSide(color: AppColors.border(context), width: 1.0),
         ),
-      );
-    }
-
-    return cardContent;
+        clipBehavior: Clip.antiAlias,
+        child: onTap != null
+            ? InkWell(
+                onTap: onTap,
+                splashColor: AppColors.accentLavender(context).withValues(alpha: 0.4),
+                highlightColor: AppColors.accentPink(context).withValues(alpha: 0.2),
+                child: Padding(padding: padding, child: child),
+              )
+            : Padding(padding: padding, child: child),
+      ),
+    );
   }
 }

@@ -53,7 +53,10 @@ class FileSaverService {
     Directory baseDir;
     try {
       if (Platform.isAndroid) {
-        if (fileType == ProcessedFileType.compressedImage || fileType == ProcessedFileType.convertedImage) {
+        if (fileType == ProcessedFileType.compressedImage ||
+            fileType == ProcessedFileType.convertedImage ||
+            fileType == ProcessedFileType.croppedImage ||
+            fileType == ProcessedFileType.exifCleanedImage) {
           // Folder Gambar Android: /storage/emulated/0/Pictures/NihKompress
           baseDir = Directory('/storage/emulated/0/Pictures/NihKompress');
           if (!baseDir.existsSync()) {
@@ -99,6 +102,10 @@ class FileSaverService {
       ProcessedFileType.compressedPdf => '_kompres',
       ProcessedFileType.imageToPdf => '_pdf',
       ProcessedFileType.mergedPdf => '_gabung',
+      ProcessedFileType.croppedImage => '_crop',
+      ProcessedFileType.exifCleanedImage => '_bersih',
+      ProcessedFileType.scannedPdf => '_scan',
+      ProcessedFileType.splitPdf => '_ekstrak',
     };
 
     var candidateName = '${baseName}_nihkompress$tag$ext';

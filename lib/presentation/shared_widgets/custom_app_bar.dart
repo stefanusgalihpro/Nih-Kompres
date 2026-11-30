@@ -19,6 +19,7 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textColor = AppColors.textPrimary(context);
     return SafeArea(
       child: Container(
         height: preferredSize.height,
@@ -27,10 +28,10 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
           children: [
             if (showBackButton)
               IconButton(
-                icon: const Icon(
+                icon: Icon(
                   Icons.arrow_back_ios_new_rounded,
-                  size: AppDimensions.iconM,
-                  color: AppColors.deepMauve,
+                  size: 20.0,
+                  color: textColor,
                 ),
                 onPressed: onBackTap ?? () => Navigator.of(context).maybePop(),
               )
@@ -39,7 +40,7 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
             Expanded(
               child: Text(
                 title,
-                style: AppTextStyles.headline,
+                style: AppTextStyles.headline.copyWith(color: textColor),
                 overflow: TextOverflow.ellipsis,
               ),
             ),

@@ -193,7 +193,7 @@ class HomeScreen extends StatelessWidget {
                 crossAxisCount: 2,
                 mainAxisSpacing: AppDimensions.spaceS + 2,
                 crossAxisSpacing: AppDimensions.spaceS + 2,
-                childAspectRatio: 2.15,
+                childAspectRatio: 1.85,
                 children: [
                   SoftToolTile(
                     title: AppStrings.convertImageTitle,
@@ -253,7 +253,7 @@ class HomeScreen extends StatelessWidget {
                 crossAxisCount: 2,
                 mainAxisSpacing: AppDimensions.spaceS + 2,
                 crossAxisSpacing: AppDimensions.spaceS + 2,
-                childAspectRatio: 2.15,
+                childAspectRatio: 1.85,
                 children: [
                   SoftToolTile(
                     title: AppStrings.scanDocumentTitle,

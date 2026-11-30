@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/theme/text_styles.dart';
@@ -32,7 +33,10 @@ class SoftToolTile extends StatelessWidget {
       color: Colors.transparent,
       borderRadius: AppDimensions.roundedLarge,
       child: InkWell(
-        onTap: onTap,
+        onTap: () {
+          HapticFeedback.lightImpact();
+          onTap();
+        },
         borderRadius: AppDimensions.roundedLarge,
         child: Ink(
           decoration: BoxDecoration(
@@ -44,24 +48,25 @@ class SoftToolTile extends StatelessWidget {
                 : const [
                     BoxShadow(
                       color: AppColors.cardShadow,
-                      blurRadius: 10.0,
-                      offset: Offset(0, 3),
+                      blurRadius: 8.0,
+                      offset: Offset(0, 2),
                     ),
                   ],
           ),
-          padding: const EdgeInsets.all(AppDimensions.spaceM),
+          padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 10.0),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Container(
-                width: 42.0,
-                height: 42.0,
+                width: 40.0,
+                height: 40.0,
                 decoration: BoxDecoration(
                   color: tint,
                   borderRadius: AppDimensions.roundedSmall,
                 ),
-                child: Icon(icon, size: 22.0, color: textColor),
+                child: Icon(icon, size: 21.0, color: textColor),
               ),
-              const SizedBox(width: AppDimensions.spaceM),
+              const SizedBox(width: 10.0),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -70,19 +75,21 @@ class SoftToolTile extends StatelessWidget {
                     Text(
                       title,
                       style: AppTextStyles.title.copyWith(
-                        fontSize: 13.5,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w700,
                         color: textColor,
+                        height: 1.2,
                       ),
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 2.0),
                     Text(
                       description,
                       style: AppTextStyles.bodySmall.copyWith(
-                        fontSize: 11.0,
+                        fontSize: 10.5,
                         color: subColor,
+                        height: 1.15,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

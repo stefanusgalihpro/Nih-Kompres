@@ -164,8 +164,10 @@ class _CropRotateScreenState extends State<CropRotateScreen> {
 
         final x = (rect.left * current.width).round().clamp(0, current.width - 1);
         final y = (rect.top * current.height).round().clamp(0, current.height - 1);
-        final w = (rect.width * current.width).round().clamp(1, current.width - x);
-        final h = (rect.height * current.height).round().clamp(1, current.height - y);
+        final maxW = current.width - x;
+        final maxH = current.height - y;
+        final w = (rect.width * current.width).round().clamp(1, maxW > 0 ? maxW : 1);
+        final h = (rect.height * current.height).round().clamp(1, maxH > 0 ? maxH : 1);
 
         final cropped = img.copyCrop(current, x: x, y: y, width: w, height: h);
         final outBytes = img.encodeJpg(cropped, quality: 92);

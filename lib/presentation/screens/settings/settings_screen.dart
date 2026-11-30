@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:open_filex/open_filex.dart';
@@ -22,25 +21,31 @@ class SettingsScreen extends ConsumerStatefulWidget {
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final FileSaverService _saverService = FileSaverService();
   int _cacheSizeBytes = 0;
+  int _outputFilesSizeBytes = 0;
   bool _isCleaningCache = false;
+  bool _isClearingOutput = false;
 
   @override
   void initState() {
     super.initState();
-    _calculateCacheSize();
+    _refreshStorageSizes();
   }
 
-  Future<void> _calculateCacheSize() async {
-    final bytes = await _saverService.getTemporaryCacheSize();
+  Future<void> _refreshStorageSizes() async {
+    final cacheBytes = await _saverService.getTemporaryCacheSize();
+    final outputBytes = await _saverService.getTotalOutputFilesSize();
     if (mounted) {
-      setState(() => _cacheSizeBytes = bytes);
+      setState(() {
+        _cacheSizeBytes = cacheBytes;
+        _outputFilesSizeBytes = outputBytes;
+      });
     }
   }
 
   Future<void> _clearCache() async {
     setState(() => _isCleaningCache = true);
     await _saverService.clearTemporaryCache();
-    await _calculateCacheSize();
+    await _refreshStorageSizes();
     if (mounted) {
       setState(() => _isCleaningCache = false);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -52,30 +57,126 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
-  Future<void> _openOutputFolder() async {
-    try {
-      String path = '/storage/emulated/0/Download/NihKompress';
-      if (Platform.isAndroid) {
-        final dDir = Directory(path);
-        if (!dDir.existsSync()) {
-          dDir.createSync(recursive: true);
-        }
-      } else {
-        path = Directory.current.path;
-      }
-      final result = await OpenFilex.open(path);
-      if (result.type != ResultType.done && mounted) {
+  Future<void> _confirmClearOutputFiles() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.card(context),
+        shape: RoundedRectangleBorder(borderRadius: AppDimensions.roundedLarge),
+        title: Text(
+          'Kosongkan Folder Output?',
+          style: AppTextStyles.title.copyWith(color: AppColors.textPrimary(context)),
+        ),
+        content: Text(
+          'Semua berkas hasil kompresi, konversi, potong, dan scan di folder NihKompress (${FileSizeFormatter.formatBytes(_outputFilesSizeBytes)}) akan dihapus permanen dari penyimpanan perangkat.',
+          style: AppTextStyles.body.copyWith(color: AppColors.textSub(context)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.redAccent,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Hapus Semua'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && mounted) {
+      setState(() => _isClearingOutput = true);
+      final count = await _saverService.clearAllOutputFiles();
+      await _refreshStorageSizes();
+      if (mounted) {
+        setState(() => _isClearingOutput = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Lokasi tersimpan di: $path'),
+            content: Text('$count berkas hasil output berhasil dihapus.'),
             backgroundColor: AppColors.deepMauve,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _openOutputFolder() async {
+    try {
+      final dirs = await _saverService.getAllOutputDirectories();
+      final targetPath = dirs.isNotEmpty ? dirs.first.path : '/storage/emulated/0/Download/NihKompress';
+      
+      final result = await OpenFilex.open(targetPath);
+      if (result.type != ResultType.done && mounted) {
+        // Tampilkan info path yang jelas jika OS tidak memiliki viewer direktori bawaan
+        showModalBottomSheet(
+          context: context,
+          backgroundColor: AppColors.card(context),
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(20.0)),
+          ),
+          builder: (ctx) => Padding(
+            padding: const EdgeInsets.all(AppDimensions.spaceL),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.folder_special_rounded, color: AppColors.deepMauve, size: 28.0),
+                    const SizedBox(width: AppDimensions.spaceM),
+                    Text(
+                      'Lokasi Berkas Nih Kompress',
+                      style: AppTextStyles.title.copyWith(
+                        fontSize: 16.0,
+                        color: AppColors.textPrimary(context),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppDimensions.spaceM),
+                Text(
+                  'Berkas hasil olahan disimpan rapi di:',
+                  style: AppTextStyles.body.copyWith(color: AppColors.textSub(context)),
+                ),
+                const SizedBox(height: AppDimensions.spaceS),
+                for (final d in dirs)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 6.0),
+                    padding: const EdgeInsets.all(10.0),
+                    decoration: BoxDecoration(
+                      color: AppColors.bg(context),
+                      borderRadius: AppDimensions.roundedSmall,
+                      border: Border.all(color: AppColors.border(context)),
+                    ),
+                    child: SelectableText(
+                      d.path,
+                      style: AppTextStyles.bodySmall.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary(context),
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: AppDimensions.spaceM),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    child: const Text('Tutup'),
+                  ),
+                ),
+              ],
+            ),
           ),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Tidak dapat membuka folder: $e')),
+          SnackBar(content: Text('Lokasi folder: $e')),
         );
       }
     }
@@ -193,6 +294,33 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       : TextButton(
                           onPressed: _cacheSizeBytes > 0 ? _clearCache : null,
                           child: const Text('Bersihkan'),
+                        ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: Icon(Icons.delete_outline_rounded, color: Colors.redAccent.shade200),
+                  title: Text(
+                    'Kosongkan Folder Output',
+                    style: AppTextStyles.title.copyWith(fontSize: 14.0, color: textColor),
+                  ),
+                  subtitle: Text(
+                    'Total berkas hasil: ${FileSizeFormatter.formatBytes(_outputFilesSizeBytes)}',
+                    style: AppTextStyles.bodySmall.copyWith(color: subColor),
+                  ),
+                  trailing: _isClearingOutput
+                      ? const SizedBox(
+                          width: 20.0,
+                          height: 20.0,
+                          child: CircularProgressIndicator(strokeWidth: 2.0),
+                        )
+                      : TextButton(
+                          onPressed: _outputFilesSizeBytes > 0 ? _confirmClearOutputFiles : null,
+                          child: Text(
+                            'Kosongkan',
+                            style: TextStyle(
+                              color: _outputFilesSizeBytes > 0 ? Colors.redAccent : subColor,
+                            ),
+                          ),
                         ),
                 ),
                 const Divider(height: 1),

@@ -10,7 +10,10 @@ class FileSaverService {
       : _historyRepository = historyRepository ?? HistoryRepository();
 
   /// Menyimpan berkas hasil pemrosesan ke folder output yang aman dan ramah pengguna
-  /// Format penamaan non-destructive menjamin berkas asli tidak pernah ditimpa.
+  /// Memiliki multi-stage fallback:
+  /// 1. Coba folder publik (Pictures/NihKompress atau Download/NihKompress)
+  /// 2. Jika gagal karena batasan Scoped Storage OS (OS Error: Permission denied),
+  ///    otomatis simpan ke External Storage App / Documents Directory.
   Future<ProcessedFileItem> saveProcessedFile({
     required String tempSourcePath,
     required String originalFileName,
@@ -30,13 +33,22 @@ class FileSaverService {
     );
 
     final finalPath = '${targetDirectory.path}${Platform.pathSeparator}$targetFileName';
-    final savedFile = await sourceFile.copy(finalPath);
+    File savedFile;
+    try {
+      savedFile = await sourceFile.copy(finalPath);
+    } catch (_) {
+      // Fallback mutlak: Gunakan App Documents Directory jika public directory ditolak
+      final fallbackDir = await _getSafeAppDirectory();
+      final safeFallbackPath = '${fallbackDir.path}${Platform.pathSeparator}$targetFileName';
+      savedFile = await sourceFile.copy(safeFallbackPath);
+    }
+
     final resultBytes = savedFile.lengthSync();
 
     final historyItem = ProcessedFileItem(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
       originalName: originalFileName,
-      outputPath: finalPath,
+      outputPath: savedFile.path,
       fileType: fileType,
       originalBytes: originalBytes,
       resultBytes: resultBytes,
@@ -48,37 +60,47 @@ class FileSaverService {
     return historyItem;
   }
 
-  /// Menentukan direktori output ramah pengguna (Pictures/NihKompress atau Download/NihKompress)
+  /// Menentukan direktori output ramah pengguna
   Future<Directory> _resolveOutputDirectory(ProcessedFileType fileType) async {
-    Directory baseDir;
     try {
       if (Platform.isAndroid) {
+        Directory candidateDir;
         if (fileType == ProcessedFileType.compressedImage ||
             fileType == ProcessedFileType.convertedImage ||
             fileType == ProcessedFileType.croppedImage ||
             fileType == ProcessedFileType.exifCleanedImage) {
-          // Folder Gambar Android: /storage/emulated/0/Pictures/NihKompress
-          baseDir = Directory('/storage/emulated/0/Pictures/NihKompress');
-          if (!baseDir.existsSync()) {
-            baseDir.createSync(recursive: true);
-          }
-          return baseDir;
+          candidateDir = Directory('/storage/emulated/0/Pictures/NihKompress');
         } else {
-          // Folder Dokumen Android: /storage/emulated/0/Download/NihKompress
-          baseDir = Directory('/storage/emulated/0/Download/NihKompress');
-          if (!baseDir.existsSync()) {
-            baseDir.createSync(recursive: true);
-          }
-          return baseDir;
+          candidateDir = Directory('/storage/emulated/0/Download/NihKompress');
         }
-      } else {
-        baseDir = await getApplicationDocumentsDirectory();
+
+        // Cek izin tulis langsung
+        if (!candidateDir.existsSync()) {
+          candidateDir.createSync(recursive: true);
+        }
+        // Uji coba tulis berkas test dummy untuk memverifikasi write-permission
+        final testFile = File('${candidateDir.path}${Platform.pathSeparator}.test_perm');
+        testFile.writeAsStringSync('ok');
+        testFile.deleteSync();
+        return candidateDir;
       }
     } catch (_) {
-      // Fallback jika Scoped Storage membatasi path langsung
-      baseDir = await getApplicationDocumentsDirectory();
+      // Jika public dir dibatasi Android Scoped Storage, gunakan App Documents
     }
 
+    return await _getSafeAppDirectory();
+  }
+
+  /// Folder penyimpanan aplikasi internal/eksternal yang 100% aman tanpa izin root
+  Future<Directory> _getSafeAppDirectory() async {
+    Directory? baseDir;
+    try {
+      if (Platform.isAndroid) {
+        baseDir = await getExternalStorageDirectory();
+      }
+    } catch (_) {}
+
+    baseDir ??= await getApplicationDocumentsDirectory();
     final outputDir = Directory('${baseDir.path}${Platform.pathSeparator}NihKompress');
     if (!outputDir.existsSync()) {
       outputDir.createSync(recursive: true);
@@ -119,6 +141,63 @@ class FileSaverService {
     }
 
     return candidateName;
+  }
+
+  /// Mengambil semua direktori output tempat berkas disimpan
+  Future<List<Directory>> getAllOutputDirectories() async {
+    final dirs = <Directory>[];
+    if (Platform.isAndroid) {
+      final picDir = Directory('/storage/emulated/0/Pictures/NihKompress');
+      if (picDir.existsSync()) dirs.add(picDir);
+      final dlDir = Directory('/storage/emulated/0/Download/NihKompress');
+      if (dlDir.existsSync()) dirs.add(dlDir);
+    }
+    final safeDir = await _getSafeAppDirectory();
+    if (safeDir.existsSync() && !dirs.any((d) => d.path == safeDir.path)) {
+      dirs.add(safeDir);
+    }
+    return dirs;
+  }
+
+  /// Menghitung total ukuran semua berkas hasil output di folder NihKompress
+  Future<int> getTotalOutputFilesSize() async {
+    int total = 0;
+    try {
+      final dirs = await getAllOutputDirectories();
+      for (final dir in dirs) {
+        if (dir.existsSync()) {
+          final entities = dir.listSync(recursive: true, followLinks: false);
+          for (final e in entities) {
+            if (e is File) {
+              total += e.lengthSync();
+            }
+          }
+        }
+      }
+    } catch (_) {}
+    return total;
+  }
+
+  /// Mengosongkan semua berkas di seluruh folder output NihKompress
+  Future<int> clearAllOutputFiles() async {
+    int deletedCount = 0;
+    try {
+      final dirs = await getAllOutputDirectories();
+      for (final dir in dirs) {
+        if (dir.existsSync()) {
+          final entities = dir.listSync(recursive: false);
+          for (final e in entities) {
+            try {
+              e.deleteSync(recursive: true);
+              deletedCount++;
+            } catch (_) {}
+          }
+        }
+      }
+      // Bersihkan juga history database
+      await _historyRepository.clearAll();
+    } catch (_) {}
+    return deletedCount;
   }
 
   /// Menghitung total ukuran cache berkas sementara (Temporary Directory)

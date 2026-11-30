@@ -109,28 +109,43 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
 
         final outImgPath = '${tempDir.path}/scan_page_${i}_${DateTime.now().millisecondsSinceEpoch}.jpg';
         final mode = _filterMode;
-        await Isolate.run(() {
-          final decoded = img.decodeImage(bytes);
-          if (decoded == null) return;
-          var current = img.bakeOrientation(decoded);
+        try {
+          await Isolate.run(() {
+            final decoded = img.decodeImage(bytes);
+            if (decoded == null) return;
+            var current = img.bakeOrientation(decoded);
 
-          switch (mode) {
-            case ScanFilterMode.bwDocument:
-              current = img.grayscale(current);
-              current = img.contrast(current, contrast: 165);
-              break;
-            case ScanFilterMode.grayscale:
-              current = img.grayscale(current);
-              break;
-            case ScanFilterMode.enhanced:
-              current = img.adjustColor(current, contrast: 1.25, brightness: 1.05);
-              break;
-            case ScanFilterMode.original:
-              break;
-          }
+            // Batasi resolusi maksimal untuk menjaga stabilitas memori jika foto dari kamera sangat besar
+            if (current.width > 2400 || current.height > 2400) {
+              current = img.copyResize(
+                current,
+                width: current.width > current.height ? 2400 : null,
+                height: current.height >= current.width ? 2400 : null,
+              );
+            }
 
-          File(outImgPath).writeAsBytesSync(img.encodeJpg(current, quality: 88));
-        });
+            switch (mode) {
+              case ScanFilterMode.bwDocument:
+                current = img.grayscale(current);
+                current = img.contrast(current, contrast: 160);
+                break;
+              case ScanFilterMode.grayscale:
+                current = img.grayscale(current);
+                break;
+              case ScanFilterMode.enhanced:
+                current = img.adjustColor(current, contrast: 1.25, brightness: 1.05);
+                break;
+              case ScanFilterMode.original:
+                break;
+            }
+
+            File(outImgPath).writeAsBytesSync(img.encodeJpg(current, quality: 88));
+          });
+        } catch (_) {
+          // Fallback jika pemrosesan filter gagal, gunakan file asli
+          processedPaths.add(srcPath);
+          continue;
+        }
 
         if (File(outImgPath).existsSync()) {
           processedPaths.add(outImgPath);

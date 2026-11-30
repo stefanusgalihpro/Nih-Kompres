@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_dimensions.dart';
 import '../../core/constants/app_strings.dart';
@@ -158,7 +159,10 @@ class ResultSummaryCard extends StatelessWidget {
               if (onOpen != null)
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: onOpen,
+                    onPressed: () {
+                      HapticFeedback.lightImpact();
+                      onOpen!();
+                    },
                     icon: const Icon(Icons.visibility_outlined, size: 16.0),
                     label: const Text(AppStrings.open),
                     style: OutlinedButton.styleFrom(
@@ -175,7 +179,10 @@ class ResultSummaryCard extends StatelessWidget {
               if (onShare != null)
                 Expanded(
                   child: ElevatedButton.icon(
-                    onPressed: onShare,
+                    onPressed: () {
+                      HapticFeedback.mediumImpact();
+                      onShare!();
+                    },
                     icon: const Icon(Icons.share_outlined, size: 16.0),
                     label: const Text(AppStrings.share),
                     style: ElevatedButton.styleFrom(

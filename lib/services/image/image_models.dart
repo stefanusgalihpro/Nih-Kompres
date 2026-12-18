@@ -24,14 +24,26 @@ class ImageCompressionOptions {
   final int defaultQuality;
   final int? maxDimension;
 
+  /// Bila diisi, foto dipotong di tengah lalu diubah tepat ke ukuran ini
+  /// (misalnya pas foto 3×4), dan ukurannya tidak diperkecil lagi.
+  final int? exactWidth;
+  final int? exactHeight;
+
+  /// Batas ukuran yang menggantikan preset (misalnya maks. 200 KB untuk pas foto).
+  final int? overrideTargetBytes;
+
   const ImageCompressionOptions({
     this.preset = CompressionPresetType.medium,
     this.customTargetBytes,
     this.defaultQuality = 80,
     this.maxDimension,
+    this.exactWidth,
+    this.exactHeight,
+    this.overrideTargetBytes,
   });
 
   int get effectiveTargetBytes {
+    if (overrideTargetBytes != null && overrideTargetBytes! > 0) return overrideTargetBytes!;
     if (preset == CompressionPresetType.custom && customTargetBytes != null && customTargetBytes! > 0) {
       return customTargetBytes!;
     }

@@ -37,6 +37,8 @@ class ImageCompressorService {
       // Android, supaya decoder Dart tidak memakan ratusan MB RAM.
       final workingBytes = await _downscaler.downscaleIfHuge(originalBytes);
       final targetBytes = options.effectiveTargetBytes;
+      final exactWidth = options.exactWidth;
+      final exactHeight = options.exactHeight;
 
       final result = await Isolate.run(() {
         return compressBytes(
@@ -46,6 +48,8 @@ class ImageCompressorService {
           targetBytes: targetBytes,
           defaultQuality: options.defaultQuality,
           maxDimension: options.maxDimension,
+          exactWidth: exactWidth,
+          exactHeight: exactHeight,
         );
       });
 
@@ -71,6 +75,8 @@ class ImageCompressorService {
     required int targetBytes,
     required int defaultQuality,
     int? maxDimension,
+    int? exactWidth,
+    int? exactHeight,
   }) {
     final decoded = img.decodeImage(inputBytes);
     if (decoded == null) {
@@ -80,7 +86,10 @@ class ImageCompressorService {
     // Normalisasi EXIF Orientation (menghindari foto portrait berubah posisi)
     var currentImage = img.bakeOrientation(decoded);
 
-    if (maxDimension != null && maxDimension > 0) {
+    final lockSize = exactWidth != null && exactHeight != null && exactWidth > 0 && exactHeight > 0;
+    if (lockSize) {
+      currentImage = cropToSize(currentImage, exactWidth, exactHeight);
+    } else if (maxDimension != null && maxDimension > 0) {
       currentImage = _limitLongestSide(currentImage, maxDimension);
     }
 
@@ -88,8 +97,8 @@ class ImageCompressorService {
     // sehingga latar transparan akan berubah menjadi hitam.
     final keepAlpha = _hasTransparentPixels(currentImage);
     final encoded = keepAlpha
-        ? _compressAsPng(currentImage, targetBytes)
-        : _compressAsJpeg(currentImage, targetBytes, defaultQuality);
+        ? _compressAsPng(currentImage, targetBytes, lockSize: lockSize)
+        : _compressAsJpeg(currentImage, targetBytes, defaultQuality, lockSize: lockSize);
 
     final outputPath = '$outputPathWithoutExtension.${keepAlpha ? 'png' : 'jpg'}';
     final outputFile = File(outputPath);
@@ -111,15 +120,37 @@ class ImageCompressorService {
     );
   }
 
-  static _Encoded _compressAsJpeg(img.Image image, int targetBytes, int defaultQuality) {
+  /// Potong bagian tengah sesuai rasio target, lalu ubah ke ukuran tepat.
+  static img.Image cropToSize(img.Image image, int width, int height) {
+    final targetRatio = width / height;
+    var cropW = image.width;
+    var cropH = (image.width / targetRatio).round();
+    if (cropH > image.height) {
+      cropH = image.height;
+      cropW = (image.height * targetRatio).round();
+    }
+    final cropped = img.copyCrop(
+      image,
+      x: (image.width - cropW) ~/ 2,
+      y: (image.height - cropH) ~/ 2,
+      width: cropW,
+      height: cropH,
+    );
+    return img.copyResize(cropped, width: width, height: height, interpolation: img.Interpolation.cubic);
+  }
+
+  static _Encoded _compressAsJpeg(img.Image image, int targetBytes, int defaultQuality, {bool lockSize = false}) {
     var current = image;
     var bytes = img.encodeJpg(current, quality: defaultQuality);
     if (targetBytes <= 0 || bytes.length <= targetBytes) {
       return _Encoded(bytes, missedTarget: false);
     }
 
-    // Step A: Turunkan resolusi jika gambar masih sangat besar (> 1600px)
-    current = _limitLongestSide(current, targetBytes < 150 * 1024 ? 1280 : 1600);
+    // Step A: Turunkan resolusi jika gambar masih sangat besar (> 1600px),
+    // kecuali ukurannya dikunci (pas foto / ukuran kustom).
+    if (!lockSize) {
+      current = _limitLongestSide(current, targetBytes < 150 * 1024 ? 1280 : 1600);
+    }
 
     // Step B: Penyesuaian kualitas secara adaptif
     for (final q in const [70, 55, 40, 30]) {
@@ -131,14 +162,16 @@ class ImageCompressorService {
     return _Encoded(bytes, missedTarget: true);
   }
 
-  static _Encoded _compressAsPng(img.Image image, int targetBytes) {
+  static _Encoded _compressAsPng(img.Image image, int targetBytes, {bool lockSize = false}) {
     var current = image;
     var bytes = img.encodePng(current, level: 9);
     if (targetBytes <= 0 || bytes.length <= targetBytes) {
       return _Encoded(bytes, missedTarget: false);
     }
 
-    current = _limitLongestSide(current, targetBytes < 150 * 1024 ? 1280 : 1600);
+    if (!lockSize) {
+      current = _limitLongestSide(current, targetBytes < 150 * 1024 ? 1280 : 1600);
+    }
     bytes = img.encodePng(current, level: 9);
     if (bytes.length <= targetBytes) {
       return _Encoded(bytes, missedTarget: false);

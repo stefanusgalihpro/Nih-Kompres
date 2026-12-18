@@ -8,6 +8,7 @@ import '../../../core/constants/app_strings.dart';
 import '../../../core/theme/text_styles.dart';
 import '../../../core/utils/file_size_formatter.dart';
 import '../../../data/models/compression_preset.dart';
+import '../../../data/models/photo_size_preset.dart';
 import '../../../data/models/processed_file_item.dart';
 import '../../../services/image/image_batch_processor.dart';
 import '../../../services/image/image_models.dart';
@@ -36,6 +37,11 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
 
   CompressionPresetType _selectedPreset = CompressionPresetType.medium;
   final TextEditingController _customSizeController = TextEditingController(text: '200');
+
+  PhotoSizePreset _sizePreset = PhotoSizePreset.original;
+  SizeUnit _sizeUnit = SizeUnit.px;
+  final TextEditingController _widthController = TextEditingController(text: '800');
+  final TextEditingController _heightController = TextEditingController(text: '600');
 
   bool _isProcessing = false;
   BatchProgress? _currentProgress;
@@ -66,6 +72,8 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
   @override
   void dispose() {
     _customSizeController.dispose();
+    _widthController.dispose();
+    _heightController.dispose();
     super.dispose();
   }
 
@@ -112,6 +120,109 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
     });
   }
 
+  /// Menggabungkan pilihan "Ukuran Foto" dan "Target Ukuran" jadi satu opsi.
+  ImageCompressionOptions _buildOptions(int? customTarget) {
+    int? exactW, exactH, maxSide;
+    final exact = _sizePreset.exactSize;
+    if (exact != null) {
+      exactW = exact.width;
+      exactH = exact.height;
+    } else if (_sizePreset == PhotoSizePreset.custom) {
+      double parse(TextEditingController c) => double.tryParse(c.text.trim().replaceAll(',', '.')) ?? 0;
+      final w = parse(_widthController), h = parse(_heightController);
+      if (w > 0 && h > 0) {
+        exactW = _sizeUnit == SizeUnit.cm ? PhotoSizePreset.cmToPx(w) : w.round();
+        exactH = _sizeUnit == SizeUnit.cm ? PhotoSizePreset.cmToPx(h) : h.round();
+      }
+    } else {
+      maxSide = _sizePreset.maxSidePx;
+    }
+    return ImageCompressionOptions(
+      preset: _selectedPreset,
+      customTargetBytes: customTarget,
+      maxDimension: maxSide,
+      exactWidth: exactW,
+      exactHeight: exactH,
+      overrideTargetBytes: _sizePreset.maxKb == null ? null : _sizePreset.maxKb! * 1024,
+    );
+  }
+
+  Widget _buildSizeSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Ukuran Foto', style: context.text.title.copyWith(fontSize: 15.0)),
+        const SizedBox(height: 2.0),
+        Text('Untuk pas foto dan berkas pendaftaran', style: context.text.bodySmall),
+        const SizedBox(height: AppDimensions.spaceS),
+        Wrap(
+          spacing: AppDimensions.spaceS,
+          runSpacing: AppDimensions.spaceS,
+          children: [
+            for (final preset in PhotoSizePreset.values)
+              PresetSelectorChip(
+                value: preset,
+                groupValue: _sizePreset,
+                title: preset.label,
+                subtitle: preset == _sizePreset ? preset.description : null,
+                onSelected: (val) => setState(() => _sizePreset = val),
+              ),
+          ],
+        ),
+        if (_sizePreset == PhotoSizePreset.custom) ...[
+          const SizedBox(height: AppDimensions.spaceM),
+          Row(
+            children: [
+              Expanded(child: _numberField(_widthController, 'Lebar')),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: AppDimensions.spaceS),
+                child: Text('×'),
+              ),
+              Expanded(child: _numberField(_heightController, 'Tinggi')),
+              const SizedBox(width: AppDimensions.spaceS),
+              SegmentedButton<SizeUnit>(
+                segments: const [
+                  ButtonSegment(value: SizeUnit.px, label: Text('px')),
+                  ButtonSegment(value: SizeUnit.cm, label: Text('cm')),
+                ],
+                selected: {_sizeUnit},
+                showSelectedIcon: false,
+                onSelectionChanged: (v) => setState(() => _sizeUnit = v.first),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppDimensions.spaceXS),
+          Text(
+            'Foto dipotong di bagian tengah agar pas. Ukuran cm memakai 300 DPI.',
+            style: context.text.bodySmall,
+          ),
+        ],
+        if (_sizePreset.exactSize != null) ...[
+          const SizedBox(height: AppDimensions.spaceXS),
+          Text(
+            'Foto dipotong di bagian tengah. Pastikan wajah berada di tengah foto.',
+            style: context.text.bodySmall,
+          ),
+        ],
+        const SizedBox(height: AppDimensions.spaceL),
+      ],
+    );
+  }
+
+  Widget _numberField(TextEditingController controller, String label) {
+    return TextField(
+      controller: controller,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      decoration: InputDecoration(
+        labelText: label,
+        isDense: true,
+        filled: true,
+        fillColor: AppColors.card(context),
+        border: OutlineInputBorder(borderRadius: AppDimensions.roundedMedium),
+      ),
+    );
+  }
+
   Future<void> _startCompression() async {
     if (_selectedItems.isEmpty) return;
 
@@ -134,10 +245,7 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
         customTarget = kb * 1024;
       }
 
-      final options = ImageCompressionOptions(
-        preset: _selectedPreset,
-        customTargetBytes: customTarget,
-      );
+      final options = _buildOptions(customTarget);
 
       final results = await _batchProcessor.processCompressionBatch(
         items: List.from(_selectedItems),
@@ -277,63 +385,72 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Pilih Target Ukuran',
-                    style: context.text.title.copyWith(fontSize: 15.0),
-                  ),
-                  const SizedBox(height: AppDimensions.spaceS),
-                  Wrap(
-                    spacing: AppDimensions.spaceS,
-                    runSpacing: AppDimensions.spaceS,
-                    children: [
-                      PresetSelectorChip(
-                        value: CompressionPresetType.small,
-                        groupValue: _selectedPreset,
-                        title: AppStrings.presetSmall,
-                        onSelected: (val) => setState(() => _selectedPreset = val),
-                      ),
-                      PresetSelectorChip(
-                        value: CompressionPresetType.medium,
-                        groupValue: _selectedPreset,
-                        title: AppStrings.presetMedium,
-                        onSelected: (val) => setState(() => _selectedPreset = val),
-                      ),
-                      PresetSelectorChip(
-                        value: CompressionPresetType.large,
-                        groupValue: _selectedPreset,
-                        title: AppStrings.presetLarge,
-                        onSelected: (val) => setState(() => _selectedPreset = val),
-                      ),
-                      PresetSelectorChip(
-                        value: CompressionPresetType.custom,
-                        groupValue: _selectedPreset,
-                        title: AppStrings.presetCustom,
-                        onSelected: (val) => setState(() => _selectedPreset = val),
-                      ),
-                    ],
-                  ),
-                  if (_selectedPreset == CompressionPresetType.custom) ...[
+                  _buildSizeSection(),
+                  if (_sizePreset.maxKb != null) ...[
+                    Text(
+                      'Batas ukuran file otomatis: maks. ${_sizePreset.maxKb} KB',
+                      style: context.text.bodySmall,
+                    ),
                     const SizedBox(height: AppDimensions.spaceM),
-                    Row(
+                  ] else ...[
+                    Text(
+                      'Pilih Target Ukuran',
+                      style: context.text.title.copyWith(fontSize: 15.0),
+                    ),
+                    const SizedBox(height: AppDimensions.spaceS),
+                    Wrap(
+                      spacing: AppDimensions.spaceS,
+                      runSpacing: AppDimensions.spaceS,
                       children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _customSizeController,
-                            keyboardType: TextInputType.number,
-                            decoration: InputDecoration(
-                              labelText: 'Target Ukuran (KB)',
-                              suffixText: 'KB',
-                              filled: true,
-                              fillColor: AppColors.card(context),
-                              border: OutlineInputBorder(
-                                borderRadius: AppDimensions.roundedMedium,
-                                borderSide: const BorderSide(color: AppColors.divider),
-                              ),
-                            ),
-                          ),
+                        PresetSelectorChip(
+                          value: CompressionPresetType.small,
+                          groupValue: _selectedPreset,
+                          title: AppStrings.presetSmall,
+                          onSelected: (val) => setState(() => _selectedPreset = val),
+                        ),
+                        PresetSelectorChip(
+                          value: CompressionPresetType.medium,
+                          groupValue: _selectedPreset,
+                          title: AppStrings.presetMedium,
+                          onSelected: (val) => setState(() => _selectedPreset = val),
+                        ),
+                        PresetSelectorChip(
+                          value: CompressionPresetType.large,
+                          groupValue: _selectedPreset,
+                          title: AppStrings.presetLarge,
+                          onSelected: (val) => setState(() => _selectedPreset = val),
+                        ),
+                        PresetSelectorChip(
+                          value: CompressionPresetType.custom,
+                          groupValue: _selectedPreset,
+                          title: AppStrings.presetCustom,
+                          onSelected: (val) => setState(() => _selectedPreset = val),
                         ),
                       ],
                     ),
+                    if (_selectedPreset == CompressionPresetType.custom) ...[
+                      const SizedBox(height: AppDimensions.spaceM),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _customSizeController,
+                              keyboardType: TextInputType.number,
+                              decoration: InputDecoration(
+                                labelText: 'Target Ukuran (KB)',
+                                suffixText: 'KB',
+                                filled: true,
+                                fillColor: AppColors.card(context),
+                                border: OutlineInputBorder(
+                                  borderRadius: AppDimensions.roundedMedium,
+                                  borderSide: const BorderSide(color: AppColors.divider),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                   const SizedBox(height: AppDimensions.spaceM),
                 ],

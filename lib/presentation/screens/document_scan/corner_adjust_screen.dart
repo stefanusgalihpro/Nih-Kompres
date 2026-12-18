@@ -38,6 +38,7 @@ class _CornerAdjustScreenState extends State<CornerAdjustScreen> {
   Widget build(BuildContext context) {
     final subColor = AppColors.textSub(context);
     return Scaffold(
+      backgroundColor: AppColors.bg(context),
       appBar: const CustomAppBar(title: 'Atur Tepi Kertas', showBackButton: true),
       body: Column(
         children: [

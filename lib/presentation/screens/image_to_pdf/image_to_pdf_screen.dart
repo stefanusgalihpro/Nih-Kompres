@@ -122,14 +122,14 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.blushWhite,
+      backgroundColor: AppColors.bg(context),
       appBar: CustomAppBar(
         title: AppStrings.imageToPdfTitle,
         showBackButton: true,
         actions: [
           if (_selectedFiles.isNotEmpty && !_isProcessing)
             IconButton(
-              icon: const Icon(Icons.delete_sweep_outlined, color: AppColors.deepMauve),
+              icon: Icon(Icons.delete_sweep_outlined, color: AppColors.textPrimary(context)),
               tooltip: 'Kosongkan',
               onPressed: () {
                 setState(() {
@@ -149,32 +149,32 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
               padding: const EdgeInsets.all(AppDimensions.spaceL),
               child: RoundedCard(
                 onTap: _isProcessing ? null : _pickImages,
-                backgroundColor: AppColors.lavender.withValues(alpha: 0.4),
+                backgroundColor: AppColors.accentLavender(context).withValues(alpha: 0.4),
                 padding: const EdgeInsets.all(AppDimensions.spaceXL),
                 child: Column(
                   children: [
                     Container(
                       width: 58.0,
                       height: 58.0,
-                      decoration: const BoxDecoration(
-                        color: AppColors.white,
+                      decoration: BoxDecoration(
+                        color: AppColors.card(context),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.collections_bookmark_outlined,
                         size: AppDimensions.iconL,
-                        color: AppColors.deepMauve,
+                        color: AppColors.textPrimary(context),
                       ),
                     ),
                     const SizedBox(height: AppDimensions.spaceM),
                     Text(
                       'Pilih Foto untuk PDF',
-                      style: AppTextStyles.title.copyWith(fontSize: 16.0),
+                      style: context.text.title.copyWith(fontSize: 16.0),
                     ),
                     const SizedBox(height: AppDimensions.spaceXS),
                     Text(
                       'Pilih beberapa foto, atur urutan halaman, dan ekspor menjadi satu berkas PDF.',
-                      style: AppTextStyles.bodySmall,
+                      style: context.text.bodySmall,
                       textAlign: TextAlign.center,
                     ),
                   ],
@@ -190,7 +190,7 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Ukuran Kertas', style: AppTextStyles.title.copyWith(fontSize: 15.0)),
+                  Text('Ukuran Kertas', style: context.text.title.copyWith(fontSize: 15.0)),
                   const SizedBox(height: AppDimensions.spaceS),
                   Row(
                     children: [
@@ -214,7 +214,7 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
                     ],
                   ),
                   const SizedBox(height: AppDimensions.spaceM),
-                  Text('Orientasi Halaman', style: AppTextStyles.title.copyWith(fontSize: 15.0)),
+                  Text('Orientasi Halaman', style: context.text.title.copyWith(fontSize: 15.0)),
                   const SizedBox(height: AppDimensions.spaceS),
                   Row(
                     children: [
@@ -292,11 +292,11 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
                   children: [
                     Text(
                       'Urutan Halaman (${_selectedFiles.length})',
-                      style: AppTextStyles.headline.copyWith(fontSize: 16.0),
+                      style: context.text.headline.copyWith(fontSize: 16.0),
                     ),
                     Text(
                       'Geser untuk mengubah urutan',
-                      style: AppTextStyles.bodySmall,
+                      style: context.text.bodySmall,
                     ),
                   ],
                 ),
@@ -331,14 +331,14 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
                           Container(
                             width: 26.0,
                             height: 26.0,
-                            decoration: const BoxDecoration(
-                              color: AppColors.lavender,
+                            decoration: BoxDecoration(
+                              color: AppColors.accentLavender(context),
                               shape: BoxShape.circle,
                             ),
                             child: Center(
                               child: Text(
                                 '${index + 1}',
-                                style: AppTextStyles.badge,
+                                style: context.text.badge,
                               ),
                             ),
                           ),
@@ -347,12 +347,12 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(file.name, style: AppTextStyles.title.copyWith(fontSize: 13.5)),
-                                Text(FileSizeFormatter.formatBytes(fileSize), style: AppTextStyles.bodySmall),
+                                Text(file.name, style: context.text.title.copyWith(fontSize: 13.5)),
+                                Text(FileSizeFormatter.formatBytes(fileSize), style: context.text.bodySmall),
                               ],
                             ),
                           ),
-                          const Icon(Icons.drag_handle_rounded, color: AppColors.textMuted),
+                          Icon(Icons.drag_handle_rounded, color: AppColors.textSub(context)),
                         ],
                       ),
                     ),
@@ -369,7 +369,7 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
           ? Container(
               padding: const EdgeInsets.all(AppDimensions.spaceM),
               decoration: BoxDecoration(
-                color: AppColors.white,
+                color: AppColors.card(context),
                 boxShadow: [
                   BoxShadow(
                     color: AppColors.cardShadow.withValues(alpha: 0.1),
@@ -384,10 +384,10 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
                   height: 52.0,
                   child: ElevatedButton.icon(
                     onPressed: _generatePdf,
-                    icon: const Icon(Icons.picture_as_pdf_rounded, color: AppColors.white),
+                    icon: Icon(Icons.picture_as_pdf_rounded, color: AppColors.card(context)),
                     label: Text(
                       'Buat PDF (${_selectedFiles.length} Halaman)',
-                      style: AppTextStyles.button.copyWith(color: AppColors.white),
+                      style: context.text.button.copyWith(color: AppColors.card(context)),
                     ),
                   ),
                 ),

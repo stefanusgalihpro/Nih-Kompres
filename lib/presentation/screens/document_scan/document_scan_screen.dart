@@ -279,7 +279,7 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
                       const SizedBox(height: AppDimensions.spaceS),
                       Text(
                         'Buka Kamera',
-                        style: AppTextStyles.title.copyWith(fontSize: 14.0, color: textColor),
+                        style: context.text.title.copyWith(fontSize: 14.0, color: textColor),
                       ),
                     ],
                   ),
@@ -297,7 +297,7 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
                       const SizedBox(height: AppDimensions.spaceS),
                       Text(
                         'Dari Galeri',
-                        style: AppTextStyles.title.copyWith(fontSize: 14.0, color: textColor),
+                        style: context.text.title.copyWith(fontSize: 14.0, color: textColor),
                       ),
                     ],
                   ),
@@ -308,7 +308,7 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
           const SizedBox(height: AppDimensions.spaceL),
           Text(
             'Filter Dokumen',
-            style: AppTextStyles.title.copyWith(fontSize: 15.0, color: textColor),
+            style: context.text.title.copyWith(fontSize: 15.0, color: textColor),
           ),
           const SizedBox(height: AppDimensions.spaceS),
           Wrap(
@@ -347,7 +347,7 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
           if (_scannedPaths.isNotEmpty) ...[
             Text(
               'Halaman Terpindai (${_scannedPaths.length})',
-              style: AppTextStyles.title.copyWith(fontSize: 15.0, color: textColor),
+              style: context.text.title.copyWith(fontSize: 15.0, color: textColor),
             ),
             const SizedBox(height: AppDimensions.spaceS),
             GridView.builder(
@@ -427,7 +427,7 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
               padding: const EdgeInsets.symmetric(vertical: AppDimensions.spaceXL),
               child: Text(
                 'Ambil foto dokumen atau struk. Tepi kertas dideteksi otomatis, ketuk halaman untuk mengaturnya.',
-                style: AppTextStyles.bodySmall.copyWith(color: subColor),
+                style: context.text.bodySmall.copyWith(color: subColor),
                 textAlign: TextAlign.center,
               ),
             ),

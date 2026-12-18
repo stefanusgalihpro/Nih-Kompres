@@ -61,12 +61,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final shouldDelete = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.white,
+        backgroundColor: AppColors.card(context),
         shape: RoundedRectangleBorder(borderRadius: AppDimensions.roundedLarge),
-        title: Text('Hapus Riwayat?', style: AppTextStyles.title),
+        title: Text('Hapus Riwayat?', style: context.text.title),
         content: Text(
           'Hapus "${item.originalName}" dari riwayat pemrosesan?',
-          style: AppTextStyles.body,
+          style: context.text.body,
         ),
         actions: [
           TextButton(
@@ -76,7 +76,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Hapus', style: TextStyle(color: AppColors.white)),
+            child: Text('Hapus', style: TextStyle(color: AppColors.card(context))),
           ),
         ],
       ),
@@ -97,9 +97,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.white,
+        backgroundColor: AppColors.card(context),
         shape: RoundedRectangleBorder(borderRadius: AppDimensions.roundedLarge),
-        title: Text('Kosongkan Semua Riwayat?', style: AppTextStyles.title),
+        title: Text('Kosongkan Semua Riwayat?', style: context.text.title),
         content: const Text(
           'Semua catatan riwayat pemrosesan akan dihapus. Berkas yang sudah kamu simpan tetap aman di HP.',
         ),
@@ -111,7 +111,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Kosongkan', style: TextStyle(color: AppColors.white)),
+            child: Text('Kosongkan', style: TextStyle(color: AppColors.card(context))),
           ),
         ],
       ),
@@ -126,20 +126,20 @@ class _HistoryScreenState extends State<HistoryScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.blushWhite,
+      backgroundColor: AppColors.bg(context),
       appBar: CustomAppBar(
         title: AppStrings.navHistory,
         actions: [
           if (_items.isNotEmpty)
             IconButton(
-              icon: const Icon(Icons.delete_sweep_outlined, color: AppColors.deepMauve),
+              icon: Icon(Icons.delete_sweep_outlined, color: AppColors.textPrimary(context)),
               tooltip: 'Kosongkan Riwayat',
               onPressed: _clearAllHistory,
             ),
         ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.deepMauve))
+          ? Center(child: CircularProgressIndicator(color: AppColors.textPrimary(context)))
           : Column(
               children: [
                 // Filter Tabs (Semua, Gambar, PDF)
@@ -171,7 +171,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   child: _filteredItems.isEmpty
                       ? _buildEmptyState()
                       : RefreshIndicator(
-                          color: AppColors.deepMauve,
+                          color: AppColors.textPrimary(context),
                           onRefresh: _loadHistory,
                           child: ListView.builder(
                             physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
@@ -206,7 +206,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           duration: const Duration(milliseconds: 200),
           padding: const EdgeInsets.symmetric(vertical: AppDimensions.spaceS),
           decoration: BoxDecoration(
-            color: isSelected ? AppColors.lavender : AppColors.white,
+            color: isSelected ? AppColors.accentLavender(context) : AppColors.card(context),
             borderRadius: AppDimensions.roundedSmall,
             border: Border.all(
               color: isSelected ? AppColors.mediumPurple : AppColors.divider,
@@ -215,7 +215,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           child: Center(
             child: Text(
               label,
-              style: AppTextStyles.chip.copyWith(
+              style: context.text.chip.copyWith(
                 fontSize: 11.5,
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
               ),
@@ -249,12 +249,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 width: 40.0,
                 height: 40.0,
                 decoration: BoxDecoration(
-                  color: isPdf ? AppColors.softPink : AppColors.lavender,
+                  color: isPdf ? AppColors.accentPink(context) : AppColors.accentLavender(context),
                   borderRadius: AppDimensions.roundedSmall,
                 ),
                 child: Icon(
                   isPdf ? Icons.picture_as_pdf_outlined : Icons.image_outlined,
-                  color: AppColors.deepMauve,
+                  color: AppColors.textPrimary(context),
                   size: AppDimensions.iconM,
                 ),
               ),
@@ -265,14 +265,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   children: [
                     Text(
                       item.originalName,
-                      style: AppTextStyles.title.copyWith(fontSize: 14.5),
+                      style: context.text.title.copyWith(fontSize: 14.5),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 2.0),
                     Text(
                       DateFormatter.format(item.processedAt),
-                      style: AppTextStyles.bodySmall.copyWith(fontSize: 11.5),
+                      style: context.text.bodySmall.copyWith(fontSize: 11.5),
                     ),
                   ],
                 ),
@@ -284,17 +284,17 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     vertical: AppDimensions.spaceXS,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.softPink,
+                    color: AppColors.accentPink(context),
                     borderRadius: AppDimensions.roundedSmall,
                   ),
                   child: Text(
                     '-${reduction.toStringAsFixed(0)}%',
-                    style: AppTextStyles.badge,
+                    style: context.text.badge,
                   ),
                 ),
               IconButton(
                 icon: const Icon(Icons.more_vert_rounded, size: 20.0),
-                color: AppColors.textMuted,
+                color: AppColors.textSub(context),
                 onPressed: () => _deleteItem(item),
               ),
             ],
@@ -306,7 +306,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               vertical: AppDimensions.spaceS,
             ),
             decoration: BoxDecoration(
-              color: AppColors.blushWhite,
+              color: AppColors.bg(context),
               borderRadius: AppDimensions.roundedSmall,
             ),
             child: Row(
@@ -314,9 +314,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
               children: [
                 Text(
                   '${FileSizeFormatter.formatBytes(item.originalBytes)}  →  ${FileSizeFormatter.formatBytes(item.resultBytes)}',
-                  style: AppTextStyles.bodySmall.copyWith(
+                  style: context.text.bodySmall.copyWith(
                     fontWeight: FontWeight.w600,
-                    color: AppColors.deepMauve,
+                    color: AppColors.textPrimary(context),
                   ),
                 ),
                 Row(
@@ -328,9 +328,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         padding: const EdgeInsets.all(4.0),
                         child: Row(
                           children: [
-                            const Icon(Icons.visibility_outlined, size: 14.0, color: AppColors.deepMauve),
+                            Icon(Icons.visibility_outlined, size: 14.0, color: AppColors.textPrimary(context)),
                             const SizedBox(width: 4.0),
-                            Text('Buka', style: AppTextStyles.button.copyWith(fontSize: 12.0)),
+                            Text('Buka', style: context.text.button.copyWith(fontSize: 12.0)),
                           ],
                         ),
                       ),
@@ -342,9 +342,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         padding: const EdgeInsets.all(4.0),
                         child: Row(
                           children: [
-                            const Icon(Icons.share_outlined, size: 14.0, color: AppColors.deepMauve),
+                            Icon(Icons.share_outlined, size: 14.0, color: AppColors.textPrimary(context)),
                             const SizedBox(width: 4.0),
-                            Text('Bagikan', style: AppTextStyles.button.copyWith(fontSize: 12.0)),
+                            Text('Bagikan', style: context.text.button.copyWith(fontSize: 12.0)),
                           ],
                         ),
                       ),
@@ -370,24 +370,24 @@ class _HistoryScreenState extends State<HistoryScreen> {
               width: 80.0,
               height: 80.0,
               decoration: BoxDecoration(
-                color: AppColors.lavender.withValues(alpha: 0.5),
+                color: AppColors.accentLavender(context).withValues(alpha: 0.5),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.history_rounded,
                 size: 40.0,
-                color: AppColors.deepMauve,
+                color: AppColors.textPrimary(context),
               ),
             ),
             const SizedBox(height: AppDimensions.spaceL),
             Text(
               AppStrings.historyEmptyTitle,
-              style: AppTextStyles.headline.copyWith(fontSize: 17.0),
+              style: context.text.headline.copyWith(fontSize: 17.0),
             ),
             const SizedBox(height: AppDimensions.spaceS),
             Text(
               AppStrings.historyEmptyDesc,
-              style: AppTextStyles.subtitle,
+              style: context.text.subtitle,
               textAlign: TextAlign.center,
             ),
           ],

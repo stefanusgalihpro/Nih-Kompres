@@ -178,7 +178,7 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.blushWhite,
+      backgroundColor: AppColors.bg(context),
       appBar: const CustomAppBar(
         title: AppStrings.compressPdfTitle,
         showBackButton: true,
@@ -190,27 +190,27 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
           // 1. Pemilih Berkas PDF
           RoundedCard(
             onTap: _isProcessing ? null : _pickPdf,
-            backgroundColor: AppColors.softPink.withValues(alpha: 0.4),
+            backgroundColor: AppColors.accentPink(context).withValues(alpha: 0.4),
             padding: const EdgeInsets.all(AppDimensions.spaceXL),
             child: Column(
               children: [
                 Container(
                   width: 58.0,
                   height: 58.0,
-                  decoration: const BoxDecoration(
-                    color: AppColors.white,
+                  decoration: BoxDecoration(
+                    color: AppColors.card(context),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.picture_as_pdf_outlined,
                     size: AppDimensions.iconL,
-                    color: AppColors.deepMauve,
+                    color: AppColors.textPrimary(context),
                   ),
                 ),
                 const SizedBox(height: AppDimensions.spaceM),
                 Text(
                   _selectedFileName ?? AppStrings.compressPdfAction,
-                  style: AppTextStyles.title.copyWith(fontSize: 16.0),
+                  style: context.text.title.copyWith(fontSize: 16.0),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -219,7 +219,7 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
                   _selectedFileName != null
                       ? FileSizeFormatter.formatBytes(_selectedFileSize)
                       : 'Pilih berkas dokumen PDF yang ingin diringankan ukurannya',
-                  style: AppTextStyles.bodySmall,
+                  style: context.text.bodySmall,
                   textAlign: TextAlign.center,
                 ),
               ],
@@ -230,12 +230,12 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
           // 2. Info Hasil Inspeksi Dokumen (Jika Ada)
           if (_inspectionResult != null) ...[
             RoundedCard(
-              backgroundColor: AppColors.surfaceLavender,
+              backgroundColor: AppColors.surface(context),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.verified_outlined,
-                    color: AppColors.deepMauve,
+                    color: AppColors.textPrimary(context),
                     size: AppDimensions.iconM,
                   ),
                   const SizedBox(width: AppDimensions.spaceM),
@@ -245,14 +245,14 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
                       children: [
                         Text(
                           '${_inspectionResult!.pageCount} Halaman • ${_inspectionResult!.embeddedImageCount} Stream Gambar',
-                          style: AppTextStyles.title.copyWith(fontSize: 13.5),
+                          style: context.text.title.copyWith(fontSize: 13.5),
                         ),
                         const SizedBox(height: 2.0),
                         Text(
                           _inspectionResult!.hasSearchableText
                               ? 'Teks dokumen searchable (dijamin tetap utuh 100%)'
                               : 'Dokumen pindaian gambar raster',
-                          style: AppTextStyles.bodySmall.copyWith(fontSize: 11.5),
+                          style: context.text.bodySmall.copyWith(fontSize: 11.5),
                         ),
                       ],
                     ),
@@ -266,7 +266,7 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
           // 3. Pilihan Preset Kompresi
           Text(
             'Tingkat Kompresi',
-            style: AppTextStyles.title.copyWith(fontSize: 15.0),
+            style: context.text.title.copyWith(fontSize: 15.0),
           ),
           const SizedBox(height: AppDimensions.spaceS),
           Wrap(
@@ -299,12 +299,12 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
           const SizedBox(height: AppDimensions.spaceL),
           Text(
             'Atau Batas Ukuran',
-            style: AppTextStyles.title.copyWith(fontSize: 15.0),
+            style: context.text.title.copyWith(fontSize: 15.0),
           ),
           const SizedBox(height: 2.0),
           Text(
             'Untuk unggah berkas yang dibatasi ukurannya. Kualitas terbaik yang masih muat dipilih otomatis.',
-            style: AppTextStyles.bodySmall,
+            style: context.text.bodySmall,
           ),
           const SizedBox(height: AppDimensions.spaceS),
           Wrap(
@@ -329,16 +329,16 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
 
           // 4. Loading Indicator
           if (_isProcessing) ...[
-            const Center(
+            Center(
               child: Padding(
                 padding: EdgeInsets.all(AppDimensions.spaceL),
                 child: Column(
                   children: [
-                    CircularProgressIndicator(color: AppColors.deepMauve),
+                    CircularProgressIndicator(color: AppColors.textPrimary(context)),
                     SizedBox(height: AppDimensions.spaceM),
                     Text(
                       'Mengompresi stream dokumen PDF tanpa rasterisasi...',
-                      style: AppTextStyles.bodySmall,
+                      style: context.text.bodySmall,
                     ),
                   ],
                 ),
@@ -350,7 +350,7 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
           if (_compressionResult != null) ...[
             Text(
               'Hasil Kompresi PDF',
-              style: AppTextStyles.headline.copyWith(fontSize: 17.0),
+              style: context.text.headline.copyWith(fontSize: 17.0),
             ),
             const SizedBox(height: AppDimensions.spaceS),
             ResultSummaryCard(
@@ -384,7 +384,7 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
           ? Container(
               padding: const EdgeInsets.all(AppDimensions.spaceM),
               decoration: BoxDecoration(
-                color: AppColors.white,
+                color: AppColors.card(context),
                 boxShadow: [
                   BoxShadow(
                     color: AppColors.cardShadow.withValues(alpha: 0.1),
@@ -399,10 +399,10 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
                   height: 52.0,
                   child: ElevatedButton.icon(
                     onPressed: _startCompression,
-                    icon: const Icon(Icons.picture_as_pdf_rounded, color: AppColors.white),
+                    icon: Icon(Icons.picture_as_pdf_rounded, color: AppColors.card(context)),
                     label: Text(
                       AppStrings.processNow,
-                      style: AppTextStyles.button.copyWith(color: AppColors.white),
+                      style: context.text.button.copyWith(color: AppColors.card(context)),
                     ),
                   ),
                 ),

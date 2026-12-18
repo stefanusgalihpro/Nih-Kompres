@@ -209,14 +209,14 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.blushWhite,
+      backgroundColor: AppColors.bg(context),
       appBar: CustomAppBar(
         title: AppStrings.compressImageTitle,
         showBackButton: true,
         actions: [
           if (_selectedItems.isNotEmpty && !_isProcessing)
             IconButton(
-              icon: const Icon(Icons.delete_sweep_outlined, color: AppColors.deepMauve),
+              icon: Icon(Icons.delete_sweep_outlined, color: AppColors.textPrimary(context)),
               tooltip: 'Kosongkan',
               onPressed: () {
                 setState(() {
@@ -236,32 +236,32 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
               padding: const EdgeInsets.all(AppDimensions.spaceL),
               child: RoundedCard(
                 onTap: _isProcessing ? null : _pickImages,
-                backgroundColor: AppColors.lavender.withValues(alpha: 0.4),
+                backgroundColor: AppColors.accentLavender(context).withValues(alpha: 0.4),
                 padding: const EdgeInsets.all(AppDimensions.spaceXL),
                 child: Column(
                   children: [
                     Container(
                       width: 58.0,
                       height: 58.0,
-                      decoration: const BoxDecoration(
-                        color: AppColors.white,
+                      decoration: BoxDecoration(
+                        color: AppColors.card(context),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.add_photo_alternate_outlined,
                         size: AppDimensions.iconL,
-                        color: AppColors.deepMauve,
+                        color: AppColors.textPrimary(context),
                       ),
                     ),
                     const SizedBox(height: AppDimensions.spaceM),
                     Text(
                       AppStrings.selectFiles,
-                      style: AppTextStyles.title.copyWith(fontSize: 16.0),
+                      style: context.text.title.copyWith(fontSize: 16.0),
                     ),
                     const SizedBox(height: AppDimensions.spaceXS),
                     Text(
                       'Pilih satu atau banyak foto (JPG, PNG, WebP)',
-                      style: AppTextStyles.bodySmall,
+                      style: context.text.bodySmall,
                       textAlign: TextAlign.center,
                     ),
                   ],
@@ -279,7 +279,7 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
                 children: [
                   Text(
                     'Pilih Target Ukuran',
-                    style: AppTextStyles.title.copyWith(fontSize: 15.0),
+                    style: context.text.title.copyWith(fontSize: 15.0),
                   ),
                   const SizedBox(height: AppDimensions.spaceS),
                   Wrap(
@@ -324,7 +324,7 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
                               labelText: 'Target Ukuran (KB)',
                               suffixText: 'KB',
                               filled: true,
-                              fillColor: AppColors.white,
+                              fillColor: AppColors.card(context),
                               border: OutlineInputBorder(
                                 borderRadius: AppDimensions.roundedMedium,
                                 borderSide: const BorderSide(color: AppColors.divider),
@@ -347,7 +347,7 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spaceL),
                 child: RoundedCard(
-                  backgroundColor: AppColors.surfaceLavender,
+                  backgroundColor: AppColors.surface(context),
                   child: Column(
                     children: [
                       Row(
@@ -355,7 +355,7 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
                         children: [
                           Text(
                             'Memproses ${_currentProgress?.currentIndex ?? 1} dari ${_currentProgress?.totalCount ?? _selectedItems.length}',
-                            style: AppTextStyles.title.copyWith(fontSize: 14.0),
+                            style: context.text.title.copyWith(fontSize: 14.0),
                           ),
                           TextButton(
                             onPressed: _cancelProcessing,
@@ -366,14 +366,14 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
                       const SizedBox(height: AppDimensions.spaceS),
                       LinearProgressIndicator(
                         value: _currentProgress?.percentage,
-                        backgroundColor: AppColors.white,
-                        color: AppColors.deepMauve,
+                        backgroundColor: AppColors.card(context),
+                        color: AppColors.textPrimary(context),
                         borderRadius: BorderRadius.circular(4.0),
                       ),
                       const SizedBox(height: AppDimensions.spaceXS),
                       Text(
                         _currentProgress?.currentFileName ?? '',
-                        style: AppTextStyles.bodySmall,
+                        style: context.text.bodySmall,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -395,7 +395,7 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
                 ),
                 child: Text(
                   'Hasil Kompresi (${_completedItems.length})',
-                  style: AppTextStyles.headline.copyWith(fontSize: 17.0),
+                  style: context.text.headline.copyWith(fontSize: 17.0),
                 ),
               ),
             ),
@@ -458,7 +458,7 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
                 ),
                 child: Text(
                   'Berkas Terpilih (${_selectedItems.length})',
-                  style: AppTextStyles.headline.copyWith(fontSize: 17.0),
+                  style: context.text.headline.copyWith(fontSize: 17.0),
                 ),
               ),
             ),
@@ -490,13 +490,13 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
                               children: [
                                 Text(
                                   item.fileName,
-                                  style: AppTextStyles.title.copyWith(fontSize: 13.5),
+                                  style: context.text.title.copyWith(fontSize: 13.5),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
                                 Text(
                                   FileSizeFormatter.formatBytes(item.originalBytes),
-                                  style: AppTextStyles.bodySmall,
+                                  style: context.text.bodySmall,
                                 ),
                               ],
                             ),
@@ -504,7 +504,7 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
                           if (!_isProcessing)
                             IconButton(
                               icon: const Icon(Icons.close_rounded, size: 18.0),
-                              color: AppColors.textMuted,
+                              color: AppColors.textSub(context),
                               onPressed: () => _removeSelectedItem(index),
                             ),
                         ],
@@ -524,7 +524,7 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
           ? Container(
               padding: const EdgeInsets.all(AppDimensions.spaceM),
               decoration: BoxDecoration(
-                color: AppColors.white,
+                color: AppColors.card(context),
                 boxShadow: [
                   BoxShadow(
                     color: AppColors.cardShadow.withValues(alpha: 0.1),
@@ -539,10 +539,10 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
                   height: 52.0,
                   child: ElevatedButton.icon(
                     onPressed: _startCompression,
-                    icon: const Icon(Icons.compress_rounded, color: AppColors.white),
+                    icon: Icon(Icons.compress_rounded, color: AppColors.card(context)),
                     label: Text(
                       '${AppStrings.processNow} (${_selectedItems.length})',
-                      style: AppTextStyles.button.copyWith(color: AppColors.white),
+                      style: context.text.button.copyWith(color: AppColors.card(context)),
                     ),
                   ),
                 ),

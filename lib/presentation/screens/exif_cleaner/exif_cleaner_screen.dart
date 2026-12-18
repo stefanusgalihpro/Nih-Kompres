@@ -170,12 +170,12 @@ class _ExifCleanerScreenState extends State<ExifCleanerScreen> {
                 const SizedBox(height: AppDimensions.spaceM),
                 Text(
                   'Pilih Foto untuk Dibersihkan',
-                  style: AppTextStyles.title.copyWith(fontSize: 16.0, color: textColor),
+                  style: context.text.title.copyWith(fontSize: 16.0, color: textColor),
                 ),
                 const SizedBox(height: AppDimensions.spaceXS),
                 Text(
                   'Hapus koordinat GPS, tipe HP, dan waktu pengambilan foto sebelum dibagikan.',
-                  style: AppTextStyles.bodySmall.copyWith(color: subColor),
+                  style: context.text.bodySmall.copyWith(color: subColor),
                   textAlign: TextAlign.center,
                 ),
               ],
@@ -192,7 +192,7 @@ class _ExifCleanerScreenState extends State<ExifCleanerScreen> {
           ] else if (_results.isNotEmpty) ...[
             Text(
               'Hasil Pembersihan (${_results.length})',
-              style: AppTextStyles.headline.copyWith(fontSize: 17.0, color: textColor),
+              style: context.text.headline.copyWith(fontSize: 17.0, color: textColor),
             ),
             const SizedBox(height: AppDimensions.spaceS),
             ..._results.map((res) {
@@ -225,7 +225,7 @@ class _ExifCleanerScreenState extends State<ExifCleanerScreen> {
           ] else if (_selectedItems.isNotEmpty) ...[
             Text(
               'Foto Terpilih (${_selectedItems.length})',
-              style: AppTextStyles.headline.copyWith(fontSize: 17.0, color: textColor),
+              style: context.text.headline.copyWith(fontSize: 17.0, color: textColor),
             ),
             const SizedBox(height: AppDimensions.spaceS),
             ...List.generate(_selectedItems.length, (i) {
@@ -247,13 +247,13 @@ class _ExifCleanerScreenState extends State<ExifCleanerScreen> {
                           children: [
                             Text(
                               item.fileName,
-                              style: AppTextStyles.title.copyWith(fontSize: 13.5, color: textColor),
+                              style: context.text.title.copyWith(fontSize: 13.5, color: textColor),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                             Text(
                               FileSizeFormatter.formatBytes(item.originalBytes),
-                              style: AppTextStyles.bodySmall.copyWith(color: subColor),
+                              style: context.text.bodySmall.copyWith(color: subColor),
                             ),
                           ],
                         ),

@@ -164,7 +164,7 @@ class _PdfSplitScreenState extends State<PdfSplitScreen> {
                 const SizedBox(height: AppDimensions.spaceM),
                 Text(
                   _fileName ?? 'Pilih Berkas PDF',
-                  style: AppTextStyles.title.copyWith(fontSize: 16.0, color: textColor),
+                  style: context.text.title.copyWith(fontSize: 16.0, color: textColor),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -173,7 +173,7 @@ class _PdfSplitScreenState extends State<PdfSplitScreen> {
                   _fileName != null
                       ? '${FileSizeFormatter.formatBytes(_originalBytes)} • ${_inspection?.pageCount ?? '?'} Halaman'
                       : 'Ekstrak halaman tertentu menjadi dokumen PDF baru',
-                  style: AppTextStyles.bodySmall.copyWith(color: subColor),
+                  style: context.text.bodySmall.copyWith(color: subColor),
                   textAlign: TextAlign.center,
                 ),
               ],
@@ -183,7 +183,7 @@ class _PdfSplitScreenState extends State<PdfSplitScreen> {
           if (_filePath != null) ...[
             Text(
               'Halaman yang Diekstrak',
-              style: AppTextStyles.title.copyWith(fontSize: 15.0, color: textColor),
+              style: context.text.title.copyWith(fontSize: 15.0, color: textColor),
             ),
             const SizedBox(height: AppDimensions.spaceS),
             TextField(

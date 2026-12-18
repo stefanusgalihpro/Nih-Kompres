@@ -13,7 +13,7 @@ void main() async {
   stdout.writeln('  Validasi: Selective Stream Optimization & Anti-Rasterisasi   ');
   stdout.writeln('===============================================================\n');
 
-  final tempDir = Directory('c:/Users/ESDA/Downloads/app/test/poc/output');
+  final tempDir = Directory('build/poc_output');
   if (tempDir.existsSync()) {
     tempDir.deleteSync(recursive: true);
   }

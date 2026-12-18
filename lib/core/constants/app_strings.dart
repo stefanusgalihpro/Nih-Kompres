@@ -4,6 +4,12 @@ abstract final class AppStrings {
   static const String appName = 'Nih Kompress';
   static const String appTagline = 'Offline • Tanpa Iklan • 100% Lokal';
 
+  // Studio & kredit pembuat. Ganti nilai di sini bila nama berubah.
+  static const String studioName = 'ORCA STUDIO';
+  static const String creatorName = 'stefanusgalihpro';
+  static const String creatorCredit = 'Ide & konsep: $creatorName';
+  static const String studioMark = 'Sebuah karya $studioName';
+
   // Navigation
   static const String navHome = 'Beranda';
   static const String navHistory = 'Riwayat';

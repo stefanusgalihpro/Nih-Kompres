@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'dart:typed_data';
+import 'package:image/image.dart' as img;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'pdf_models.dart';
@@ -42,7 +44,7 @@ class PdfConverterService {
           format = PdfPageFormat.a4.portrait;
         } else {
           // Otomatis: jika gambar lebih lebar daripada tingginya, buat landscape
-          format = PdfPageFormat.a4;
+          format = isLandscapeImage(imageBytes) ? PdfPageFormat.a4.landscape : PdfPageFormat.a4.portrait;
         }
       }
 
@@ -68,5 +70,22 @@ class PdfConverterService {
     await outputFile.writeAsBytes(pdfBytes);
 
     return outputFile;
+  }
+
+  /// True bila gambar lebih lebar daripada tingginya (dibaca dari header,
+  /// tanpa decode penuh). EXIF orientation 5-8 berarti foto diputar 90°.
+  static bool isLandscapeImage(List<int> bytes) {
+    final data = bytes is Uint8List ? bytes : Uint8List.fromList(bytes);
+    final info = img.findDecoderForData(data)?.startDecode(data);
+    if (info == null) return false;
+    var width = info.width;
+    var height = info.height;
+    final orientation = img.decodeJpgExif(data)?.imageIfd.orientation ?? 1;
+    if (orientation >= 5 && orientation <= 8) {
+      final tmp = width;
+      width = height;
+      height = tmp;
+    }
+    return width > height;
   }
 }

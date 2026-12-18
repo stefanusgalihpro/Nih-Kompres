@@ -385,7 +385,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                   ),
                 ),
+                Divider(height: 1.0, color: AppColors.border(context)),
+                // Tanda studio: teks dengan warna tema yang sudah ada.
+                // Bila logo ORCA STUDIO sudah jadi, ganti Text di bawah dengan Image.asset.
+                ListTile(
+                  title: Text(
+                    AppStrings.studioName,
+                    style: AppTextStyles.title.copyWith(
+                      fontSize: 13.0,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 2.0,
+                      color: textColor,
+                    ),
+                  ),
+                  subtitle: Text(
+                    AppStrings.creatorCredit,
+                    style: AppTextStyles.bodySmall.copyWith(color: subColor),
+                  ),
+                ),
               ],
+            ),
+          ),
+          const SizedBox(height: AppDimensions.spaceM),
+          Center(
+            child: Text(
+              AppStrings.studioMark,
+              style: AppTextStyles.bodySmall.copyWith(color: subColor),
             ),
           ),
           const SizedBox(height: 80.0),

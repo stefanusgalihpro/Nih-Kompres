@@ -15,8 +15,7 @@ class PdfCompressorService {
         return PdfInspectionResult.fromMap(result);
       }
     } on MissingPluginException {
-      // Fallback untuk testing / simulasi di luar Android fisik
-      return _simulateInspection(filePath);
+      throw UnsupportedError('Fitur PDF butuh modul native Android dan tidak tersedia di perangkat ini.');
     } catch (e) {
       throw Exception('Gagal memeriksa dokumen PDF: $e');
     }
@@ -44,39 +43,10 @@ class PdfCompressorService {
         return PdfCompressionResult.fromMap(result);
       }
     } on MissingPluginException {
-      return _simulateCompression(inputPath, outputPath, preset);
+      throw UnsupportedError('Fitur PDF butuh modul native Android dan tidak tersedia di perangkat ini.');
     } catch (e) {
       throw Exception('Gagal mengompres PDF: $e');
     }
     throw Exception('Hasil kompresi kosong');
-  }
-
-  PdfInspectionResult _simulateInspection(String filePath) {
-    return PdfInspectionResult(
-      filePath: filePath,
-      fileSizeBytes: 1024 * 500,
-      pageCount: 1,
-      embeddedImageCount: 1,
-      hasSearchableText: true,
-      isEncrypted: false,
-    );
-  }
-
-  PdfCompressionResult _simulateCompression(
-    String inputPath,
-    String outputPath,
-    String preset,
-  ) {
-    return PdfCompressionResult(
-      originalPath: inputPath,
-      outputPath: outputPath,
-      originalBytes: 1000000,
-      resultBytes: 450000,
-      reductionPercentage: 55.0,
-      pageCount: 1,
-      hasSearchableText: true,
-      alreadyOptimal: false,
-      message: 'Simulasi kompresi selesai.',
-    );
   }
 }

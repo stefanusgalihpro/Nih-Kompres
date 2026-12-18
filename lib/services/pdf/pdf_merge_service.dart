@@ -49,11 +49,7 @@ class PdfMergeService {
         return File(outputPath);
       }
     } on MissingPluginException {
-      // Fallback simulasi untuk unit testing di luar perangkat Android
-      final dummyOutput = File(outputPath);
-      await dummyOutput.parent.create(recursive: true);
-      await dummyOutput.writeAsString('%PDF-1.4 Simulated Merge');
-      return dummyOutput;
+      throw UnsupportedError('Fitur PDF butuh modul native Android dan tidak tersedia di perangkat ini.');
     } catch (e) {
       throw Exception('Gagal menggabungkan PDF: $e');
     }

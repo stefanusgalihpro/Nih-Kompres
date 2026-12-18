@@ -2,13 +2,18 @@
 abstract final class AppStrings {
   // Brand
   static const String appName = 'Nih Kompress';
-  static const String appTagline = 'Offline • Tanpa Iklan • 100% Lokal';
+  static const String appTagline = 'Tanpa Iklan • Berkas Diproses 100% Lokal';
 
   // Studio & kredit pembuat. Ganti nilai di sini bila nama berubah.
   static const String studioName = 'ORCA STUDIO';
   static const String creatorName = 'stefanusgalihpro';
   static const String creatorCredit = 'Ide & konsep: $creatorName';
   static const String studioMark = 'Sebuah karya $studioName';
+
+  // Masukan pengguna
+  static const String feedbackUrl = 'https://github.com/stefanusgalihpro/Nih-Kompres/issues/new';
+  static const String feedbackTitle = 'Kirim Masukan';
+  static const String feedbackDesc = 'Laporkan bug atau usul fitur di GitHub';
 
   // Navigation
   static const String navHome = 'Beranda';

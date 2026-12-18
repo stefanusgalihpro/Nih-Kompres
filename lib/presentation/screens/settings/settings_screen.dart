@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:open_filex/open_filex.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_dimensions.dart';
 import '../../../core/constants/app_strings.dart';
@@ -8,6 +9,9 @@ import '../../../core/theme/text_styles.dart';
 import '../../../core/theme/theme_provider.dart';
 import '../../../core/utils/file_size_formatter.dart';
 import '../../../services/storage/file_saver_service.dart';
+import '../../../services/update/update_prefs.dart';
+import '../../../services/update/update_service.dart';
+import '../../shared_widgets/update_dialog.dart';
 import '../../shared_widgets/custom_app_bar.dart';
 import '../../shared_widgets/rounded_card.dart';
 
@@ -24,6 +28,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   int _outputFilesSizeBytes = 0;
   bool _isCleaningCache = false;
   bool _isClearingOutput = false;
+  bool _isCheckingUpdate = false;
 
   @override
   void initState() {
@@ -53,6 +58,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           content: Text('Berkas sementara berhasil dibersihkan!'),
           backgroundColor: AppColors.deepMauve,
         ),
+      );
+    }
+  }
+
+  Future<void> _checkUpdateNow() async {
+    setState(() => _isCheckingUpdate = true);
+    final info = await UpdateService().checkForUpdate();
+    if (!mounted) return;
+    setState(() => _isCheckingUpdate = false);
+    if (info != null) {
+      await showUpdateDialog(context, info);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Sudah versi terbaru (atau tidak ada koneksi).')),
+      );
+    }
+  }
+
+  Future<void> _openFeedback() async {
+    final opened = await launchUrl(
+      Uri.parse(AppStrings.feedbackUrl),
+      mode: LaunchMode.externalApplication,
+    );
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Tidak ada browser untuk membuka halaman masukan.')),
       );
     }
   }
@@ -339,6 +370,69 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   onTap: _openOutputFolder,
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: AppDimensions.spaceL),
+
+          // Pembaruan
+          _SectionLabel('Pembaruan', textColor),
+          const SizedBox(height: AppDimensions.spaceS),
+          RoundedCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                SwitchListTile(
+                  secondary: Icon(Icons.system_update_outlined, color: textColor),
+                  title: Text(
+                    'Beri Tahu Versi Baru',
+                    style: AppTextStyles.title.copyWith(fontSize: 14.0, color: textColor),
+                  ),
+                  subtitle: Text(
+                    'Cek GitHub sekali sehari. Tidak ada berkas yang dikirim.',
+                    style: AppTextStyles.bodySmall.copyWith(color: subColor),
+                  ),
+                  value: ref.watch(updateAutoCheckProvider),
+                  activeThumbColor: AppColors.mediumPurple,
+                  onChanged: (val) => ref.read(updateAutoCheckProvider.notifier).setEnabled(val),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: Icon(Icons.refresh_rounded, color: textColor),
+                  title: Text(
+                    'Cek Pembaruan Sekarang',
+                    style: AppTextStyles.title.copyWith(fontSize: 14.0, color: textColor),
+                  ),
+                  trailing: _isCheckingUpdate
+                      ? const SizedBox(
+                          width: 18.0,
+                          height: 18.0,
+                          child: CircularProgressIndicator(strokeWidth: 2.0),
+                        )
+                      : null,
+                  onTap: _isCheckingUpdate ? null : _checkUpdateNow,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppDimensions.spaceL),
+
+          // Masukan
+          _SectionLabel('Bantu Kembangkan', textColor),
+          const SizedBox(height: AppDimensions.spaceS),
+          RoundedCard(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              leading: Icon(Icons.feedback_outlined, color: textColor),
+              title: Text(
+                AppStrings.feedbackTitle,
+                style: AppTextStyles.title.copyWith(fontSize: 14.0, color: textColor),
+              ),
+              subtitle: Text(
+                AppStrings.feedbackDesc,
+                style: AppTextStyles.bodySmall.copyWith(color: subColor),
+              ),
+              trailing: Icon(Icons.open_in_new_rounded, size: 18.0, color: subColor),
+              onTap: _openFeedback,
             ),
           ),
           const SizedBox(height: AppDimensions.spaceL),

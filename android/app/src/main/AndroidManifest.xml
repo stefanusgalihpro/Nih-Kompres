@@ -1,5 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Zero network permissions - 100% offline-first application -->
+    <!-- Internet HANYA untuk cek versi baru di GitHub Releases (bisa dimatikan di Pengaturan).
+         Semua berkas tetap diproses 100% di perangkat dan tidak pernah diunggah. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- Storage Access: Modern Android uses Scoped Storage (MediaStore & SAF), no dangerous permissions -->
     
     <uses-permission android:name="android.permission.CAMERA" />
@@ -32,4 +34,11 @@
             android:name="flutterEmbedding"
             android:value="2" />
     </application>
+    <!-- Membuka halaman masukan di browser (aplikasi sendiri tetap tanpa izin internet) -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+    </queries>
 </manifest>

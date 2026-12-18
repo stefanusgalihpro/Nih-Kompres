@@ -11,6 +11,8 @@ import '../../../core/constants/app_dimensions.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../../core/theme/text_styles.dart';
 import '../../../data/models/processed_file_item.dart';
+import '../../../services/image/image_header.dart';
+import '../../../services/image/native_image_downscaler.dart';
 import '../../../services/storage/file_saver_service.dart';
 import '../../../services/storage/file_sharing_service.dart';
 import '../../shared_widgets/custom_app_bar.dart';
@@ -90,12 +92,9 @@ class _CropRotateScreenState extends State<CropRotateScreen> {
     final f = File(path);
     if (!f.existsSync()) return;
     final bytes = await f.readAsBytes();
-    final decoded = await Isolate.run(() {
-      final d = img.decodeImage(bytes);
-      if (d == null) return null;
-      final baked = img.bakeOrientation(d);
-      return (baked.width, baked.height);
-    });
+    // Cukup baca ukuran dari header: tidak perlu memuat seluruh piksel ke RAM.
+    final size = ImageHeader.orientedSize(bytes);
+    final decoded = size == null ? null : (size.width, size.height);
 
     if (decoded != null && mounted) {
       setState(() {
@@ -145,7 +144,8 @@ class _CropRotateScreenState extends State<CropRotateScreen> {
       final tempDir = await getTemporaryDirectory();
       final outPath = '${tempDir.path}/crop_${DateTime.now().millisecondsSinceEpoch}.jpg';
 
-      final bytes = _previewBytes!;
+      // Foto raksasa diperkecil native dulu (maks. 4096 px) agar tidak crash.
+      final bytes = await const NativeImageDownscaler().downscaleIfHuge(_previewBytes!);
       final turns = _rotationQuarterTurns;
       final flip = _flipHorizontal;
       final rect = _cropRect;

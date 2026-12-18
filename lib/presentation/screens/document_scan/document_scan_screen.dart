@@ -9,6 +9,7 @@ import '../../../core/constants/app_dimensions.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../../core/theme/text_styles.dart';
 import '../../../data/models/processed_file_item.dart';
+import '../../../services/image/native_image_downscaler.dart';
 import '../../../services/pdf/pdf_converter_service.dart';
 import '../../../services/pdf/pdf_models.dart';
 import '../../../services/storage/file_saver_service.dart';
@@ -110,8 +111,10 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
         final outImgPath = '${tempDir.path}/scan_page_${i}_${DateTime.now().millisecondsSinceEpoch}.jpg';
         final mode = _filterMode;
         try {
+          // Foto kamera raksasa diperkecil native dulu supaya decode Dart hemat RAM.
+          final workingBytes = await const NativeImageDownscaler().downscaleIfHuge(bytes);
           await Isolate.run(() {
-            final decoded = img.decodeImage(bytes);
+            final decoded = img.decodeImage(workingBytes);
             if (decoded == null) return;
             var current = img.bakeOrientation(decoded);
 

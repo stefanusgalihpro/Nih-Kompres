@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 import 'package:image/image.dart' as img;
+import 'image_header.dart';
 import 'image_models.dart';
 
 class ExifCleanResult {
@@ -63,27 +64,38 @@ class ExifCleanerService {
     required String outputPath,
     required String originalPath,
   }) {
-    final decoded = img.decodeImage(inputBytes);
-    if (decoded == null) {
-      throw Exception('Format gambar tidak dikenali.');
-    }
-
     final removedTags = <String>[];
-    final exif = decoded.exif;
-    if (exif.gpsIfd.keys.isNotEmpty) removedTags.add('Lokasi GPS');
-    if (exif.imageIfd.keys.isNotEmpty) removedTags.add('Info Perangkat & Kamera');
-    if (exif.exifIfd.keys.isNotEmpty) removedTags.add('Waktu & Pengaturan Foto');
-
-    // Bake orientation lalu buat gambar bersih tanpa metadata EXIF
-    final oriented = img.bakeOrientation(decoded);
-    oriented.exif.clear();
-
-    final ext = originalPath.toLowerCase();
     late Uint8List cleanBytes;
-    if (ext.endsWith('.png')) {
-      cleanBytes = Uint8List.fromList(img.encodePng(oriented));
+
+    if (ImageHeader.isJpeg(inputBytes)) {
+      // JPEG: buang metadata langsung dari berkas tanpa decode/encode ulang.
+      // Lossless (kualitas foto tidak turun) dan hemat RAM untuk foto besar.
+      final exif = img.decodeJpgExif(inputBytes) ?? img.ExifData();
+      _describe(exif, removedTags);
+      // Orientation dipertahankan supaya foto tidak tampil miring.
+      final kept = img.ExifData();
+      final orientation = exif.imageIfd.orientation;
+      if (orientation != null && orientation != 1) {
+        kept.imageIfd.orientation = orientation;
+      }
+      final injected = img.injectJpgExif(inputBytes, kept);
+      if (injected == null) {
+        throw Exception('Struktur JPEG tidak valid.');
+      }
+      cleanBytes = injected;
     } else {
-      cleanBytes = Uint8List.fromList(img.encodeJpg(oriented, quality: 95));
+      final decoded = img.decodeImage(inputBytes);
+      if (decoded == null) {
+        throw Exception('Format gambar tidak dikenali.');
+      }
+      _describe(decoded.exif, removedTags);
+
+      // Bake orientation lalu buat gambar bersih tanpa metadata EXIF
+      final oriented = img.bakeOrientation(decoded);
+      oriented.exif.clear();
+      cleanBytes = originalPath.toLowerCase().endsWith('.png')
+          ? Uint8List.fromList(img.encodePng(oriented))
+          : Uint8List.fromList(img.encodeJpg(oriented, quality: 95));
     }
 
     final outFile = File(outputPath);
@@ -104,6 +116,13 @@ class ExifCleanerService {
       removedTags: removedTags,
     );
   }
+}
+
+void _describe(img.ExifData exif, List<String> removedTags) {
+  if (exif.gpsIfd.keys.isNotEmpty) removedTags.add('Lokasi GPS');
+  final deviceKeys = exif.imageIfd.keys.where((k) => k != 0x0112); // 0x0112 = Orientation
+  if (deviceKeys.isNotEmpty) removedTags.add('Info Perangkat & Kamera');
+  if (exif.exifIfd.keys.isNotEmpty) removedTags.add('Waktu & Pengaturan Foto');
 }
 
 class _ExifWorkerResult {

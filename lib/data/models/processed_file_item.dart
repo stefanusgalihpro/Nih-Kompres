@@ -7,7 +7,12 @@ enum ProcessedFileType {
   croppedImage,
   exifCleanedImage,
   scannedPdf,
-  splitPdf,
+  splitPdf;
+
+  bool get isPdf => switch (this) {
+        compressedPdf || imageToPdf || mergedPdf || scannedPdf || splitPdf => true,
+        _ => false,
+      };
 }
 
 class ProcessedFileItem {

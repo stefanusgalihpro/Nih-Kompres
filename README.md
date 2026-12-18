@@ -19,6 +19,7 @@
 
 **Foto**
 - **Kompres** dengan target ukuran: 100 KB, 300 KB, 500 KB, atau kustom. Bisa banyak foto sekaligus.
+- **Ukuran dokumen**: pas foto 2×3, 3×4, 4×6 (300 DPI, maks. 200 KB), scan KTP/KK, atau ukuran kustom dalam px / cm.
 - **Bandingkan sebelum & sesudah** dengan slider dan zoom, sebelum hasilnya dibagikan.
 - **Konversi** antar JPG, PNG, dan WebP.
 - **Crop & putar**.

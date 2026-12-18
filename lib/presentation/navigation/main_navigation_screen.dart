@@ -10,6 +10,7 @@ import '../screens/image_compress/image_compress_screen.dart';
 import '../screens/image_convert/image_convert_screen.dart';
 import '../screens/image_to_pdf/image_to_pdf_screen.dart';
 import '../screens/merge_pdf/merge_pdf_screen.dart';
+import '../screens/onboarding/onboarding_screen.dart';
 import '../screens/pdf_compress/pdf_compress_screen.dart';
 import '../screens/pdf_split/pdf_split_screen.dart';
 import '../screens/settings/settings_screen.dart';
@@ -25,6 +26,7 @@ class MainNavigationScreen extends StatefulWidget {
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
+  int _historyRefresh = 0;
   final ShareIntentService _shareService = ShareIntentService();
 
   @override
@@ -35,9 +37,14 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       final initial = await _shareService.takeInitialShare();
       if (initial.isNotEmpty) {
         _openShared(initial);
-      } else if (mounted) {
-        await autoCheckForUpdate(context);
+        return;
       }
+      if (await OnboardingScreen.shouldShow() && mounted) {
+        await Navigator.of(context).push(
+          MaterialPageRoute(fullscreenDialog: true, builder: (_) => const OnboardingScreen()),
+        );
+      }
+      if (mounted) await autoCheckForUpdate(context);
     });
   }
 
@@ -60,6 +67,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   void _onTabSelected(int index) {
     setState(() {
       _currentIndex = index;
+      if (index == 1) _historyRefresh++;
     });
   }
 
@@ -89,7 +97,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         onMergePdfTap: () => _navigateTo(const MergePdfScreen()),
         onSplitPdfTap: () => _navigateTo(const PdfSplitScreen()),
       ),
-      const HistoryScreen(),
+      HistoryScreen(refreshToken: _historyRefresh),
       const SettingsScreen(),
     ];
 

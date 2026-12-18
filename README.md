@@ -19,13 +19,18 @@
 
 **Foto**
 - **Kompres** dengan target ukuran: 100 KB, 300 KB, 500 KB, atau kustom. Bisa banyak foto sekaligus.
+- **Bandingkan sebelum & sesudah** dengan slider dan zoom, sebelum hasilnya dibagikan.
 - **Konversi** antar JPG, PNG, dan WebP.
 - **Crop & putar**.
 - **Hapus EXIF**: buang lokasi GPS dan info kamera sebelum foto dibagikan, tanpa menurunkan kualitas.
-- **Scan dokumen** dari kamera, dengan filter hitam-putih / tajam.
+- **Scan dokumen** dari kamera: tepi kertas dideteksi otomatis lalu diluruskan, plus filter hitam-putih / tajam.
+
+**Dari aplikasi lain**
+- Pilih foto atau PDF di Galeri, WhatsApp, atau File Manager → **Bagikan → Nih Kompress**.
 
 **PDF**
 - **Kompres PDF** tanpa mengubah halaman jadi gambar: teks tetap bisa dicari dan disalin.
+- **Batas ukuran PDF**: di bawah 500 KB / 1 MB / 2 MB, pas untuk unggah berkas CPNS, beasiswa, atau lamaran.
 - **Foto ke PDF**, **gabung PDF**, dan **pisah / ambil halaman** PDF.
 
 ## Privasi

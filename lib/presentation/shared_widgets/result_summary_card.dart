@@ -14,6 +14,7 @@ class ResultSummaryCard extends StatelessWidget {
   final String? qualityNotice;
   final VoidCallback? onOpen;
   final VoidCallback? onShare;
+  final VoidCallback? onCompare;
 
   const ResultSummaryCard({
     super.key,
@@ -23,6 +24,7 @@ class ResultSummaryCard extends StatelessWidget {
     this.qualityNotice,
     this.onOpen,
     this.onShare,
+    this.onCompare,
   });
 
   @override
@@ -151,6 +153,18 @@ class ResultSummaryCard extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+          ],
+          if (onCompare != null) ...[
+            const SizedBox(height: AppDimensions.spaceS),
+            SizedBox(
+              width: double.infinity,
+              child: TextButton.icon(
+                onPressed: onCompare,
+                icon: const Icon(Icons.compare_rounded, size: 16.0),
+                label: const Text('Bandingkan Sebelum & Sesudah'),
+                style: TextButton.styleFrom(foregroundColor: textColor),
+              ),
             ),
           ],
           const SizedBox(height: AppDimensions.spaceM),

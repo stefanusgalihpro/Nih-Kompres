@@ -16,10 +16,14 @@ import '../../../services/storage/file_sharing_service.dart';
 import '../../shared_widgets/custom_app_bar.dart';
 import '../../shared_widgets/preset_selector_chip.dart';
 import '../../shared_widgets/result_summary_card.dart';
+import '../compare/before_after_screen.dart';
 import '../../shared_widgets/rounded_card.dart';
 
 class ImageCompressScreen extends StatefulWidget {
-  const ImageCompressScreen({super.key});
+  /// Foto yang langsung dimuat, misalnya dari menu "Bagikan" aplikasi lain.
+  final List<String> initialPaths;
+
+  const ImageCompressScreen({super.key, this.initialPaths = const []});
 
   @override
   State<ImageCompressScreen> createState() => _ImageCompressScreenState();
@@ -36,6 +40,28 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
   bool _isProcessing = false;
   BatchProgress? _currentProgress;
   CancellationToken? _cancellationToken;
+
+  @override
+  void initState() {
+    super.initState();
+    _addPaths(widget.initialPaths);
+  }
+
+  void _addPaths(List<String> paths) {
+    var seq = 0;
+    for (final path in paths) {
+      final file = File(path);
+      if (!file.existsSync()) continue;
+      _selectedItems.add(
+        ImageProcessingItem(
+          id: '${DateTime.now().microsecondsSinceEpoch}_${seq++}',
+          originalPath: path,
+          fileName: path.split(RegExp(r'[\\/]')).last,
+          originalBytes: file.lengthSync(),
+        ),
+      );
+    }
+  }
 
   @override
   void dispose() {
@@ -387,6 +413,16 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
                       originalBytes: item.originalBytes,
                       resultBytes: item.resultBytes ?? 0,
                       qualityNotice: item.qualityNotice,
+                      onCompare: item.resultPath == null
+                          ? null
+                          : () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => BeforeAfterScreen(
+                                    originalPath: item.originalPath,
+                                    resultPath: item.resultPath!,
+                                  ),
+                                ),
+                              ),
                       onOpen: () async {
                         if (item.resultPath != null) {
                           final ok = await FileSharingService.openFile(item.resultPath!);

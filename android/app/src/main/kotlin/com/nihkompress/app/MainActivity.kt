@@ -1,6 +1,10 @@
 package com.nihkompress.app
 
+import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
+import android.os.Build
+import android.provider.OpenableColumns
 import android.graphics.BitmapFactory
 import android.os.Bundle
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
@@ -21,15 +25,81 @@ import kotlin.math.roundToInt
 
 class MainActivity : FlutterActivity() {
     private val CHANNEL = "com.nihkompress.app/pdf_service"
+    private val SHARE_CHANNEL = "com.nihkompress.app/share"
+    private var shareChannel: MethodChannel? = null
+    private var pendingShare: List<Map<String, String>> = emptyList()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Inisialisasi resource loader untuk PdfBox-Android
         PDFBoxResourceLoader.init(applicationContext)
+        pendingShare = readSharedFiles(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val files = readSharedFiles(intent)
+        if (files.isNotEmpty()) {
+            // Aplikasi sudah terbuka: kirim langsung ke Flutter.
+            shareChannel?.invokeMethod("onShared", files)
+        }
+    }
+
+    /** Menyalin berkas dari intent "Bagikan" ke cache agar bisa dibaca sebagai path biasa. */
+    private fun readSharedFiles(intent: Intent?): List<Map<String, String>> {
+        if (intent == null) return emptyList()
+        val uris: List<Uri> = when (intent.action) {
+            Intent.ACTION_SEND -> listOfNotNull(
+                if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                else @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_STREAM)
+            )
+            Intent.ACTION_SEND_MULTIPLE ->
+                (if (Build.VERSION.SDK_INT >= 33) intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                else @Suppress("DEPRECATION") intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM)) ?: emptyList()
+            else -> emptyList()
+        }
+        if (uris.isEmpty()) return emptyList()
+
+        val dir = File(cacheDir, "shared").apply { mkdirs() }
+        val stamp = System.currentTimeMillis()
+        return uris.mapIndexedNotNull { index, uri ->
+            try {
+                val mime = contentResolver.getType(uri) ?: ""
+                val name = queryDisplayName(uri) ?: "berkas_$index"
+                val safeName = name.replace(Regex("[^A-Za-z0-9._ -]"), "_")
+                val target = File(dir, "${stamp}_${index}_$safeName")
+                val copied = contentResolver.openInputStream(uri)?.use { input ->
+                    FileOutputStream(target).use { output -> input.copyTo(output) }
+                }
+                if (copied == null) null
+                else mapOf("path" to target.absolutePath, "name" to name, "mime" to mime)
+            } catch (e: Exception) {
+                null
+            }
+        }
+    }
+
+    private fun queryDisplayName(uri: Uri): String? {
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) return cursor.getString(0)
+        }
+        return uri.lastPathSegment
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        shareChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SHARE_CHANNEL).apply {
+            setMethodCallHandler { call, result ->
+                if (call.method == "takeInitialShare") {
+                    // Diambil sekali saja supaya tidak terbuka ulang saat rotasi layar.
+                    result.success(pendingShare)
+                    pendingShare = emptyList()
+                } else {
+                    result.notImplemented()
+                }
+            }
+        }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
@@ -54,6 +124,7 @@ class MainActivity : FlutterActivity() {
                     val filePath = call.argument<String>("filePath")
                     val outputPath = call.argument<String>("outputPath")
                     val preset = call.argument<String>("preset") ?: "medium"
+                    val targetBytes = call.argument<Number>("targetBytes")?.toLong() ?: 0L
 
                     if (filePath == null || outputPath == null) {
                         result.error("INVALID_ARGUMENT", "Path input dan output harus valid", null)
@@ -62,7 +133,7 @@ class MainActivity : FlutterActivity() {
 
                     thread {
                         try {
-                            val compressionResult = compressPdfDocument(filePath, outputPath, preset)
+                            val compressionResult = compressPdfDocument(filePath, outputPath, preset, targetBytes)
                             runOnUiThread { result.success(compressionResult) }
                         } catch (e: Exception) {
                             runOnUiThread { result.error("COMPRESS_ERROR", e.localizedMessage, null) }
@@ -161,7 +232,50 @@ class MainActivity : FlutterActivity() {
     private fun compressPdfDocument(
         inputPath: String,
         outputPath: String,
-        preset: String
+        preset: String,
+        targetBytes: Long
+    ): Map<String, Any> {
+        if (targetBytes <= 0L) {
+            // Parameter optimasi berdasarkan preset:
+            // small: max 1000px JPEG 60% | medium: 1400px 75% | large: 1800px 85%
+            val (maxDimension, jpegQuality) = when (preset.lowercase()) {
+                "small" -> Pair(1000, 60)
+                "large" -> Pair(1800, 85)
+                else -> Pair(1400, 75)
+            }
+            return compressPdfOnce(inputPath, outputPath, maxDimension, jpegQuality)
+        }
+
+        // Mode "batas ukuran": coba dari yang paling ringan ke paling kuat,
+        // berhenti di tingkat pertama yang sudah di bawah target (kualitas terbaik).
+        val ladder = listOf(1800 to 85, 1400 to 75, 1000 to 60, 800 to 45, 600 to 35)
+        var last: Map<String, Any> = emptyMap()
+        for ((maxDimension, jpegQuality) in ladder) {
+            last = compressPdfOnce(inputPath, outputPath, maxDimension, jpegQuality)
+            val resultBytes = (last["resultBytes"] as Number).toLong()
+            val imageCount = (last["imageCount"] as Number).toInt()
+            if (resultBytes <= targetBytes || imageCount == 0) break
+        }
+        val resultBytes = (last["resultBytes"] as Number).toLong()
+        val met = resultBytes <= targetBytes
+        val targetLabel = if (targetBytes >= 1024 * 1024) "${targetBytes / (1024 * 1024)} MB" else "${targetBytes / 1024} KB"
+        return last + mapOf(
+            "targetMet" to met,
+            "message" to if (met) {
+                "Berhasil: ukuran di bawah batas $targetLabel."
+            } else if ((last["imageCount"] as Number).toInt() == 0) {
+                "Dokumen ini hampir seluruhnya teks, jadi tidak bisa diperkecil sampai $targetLabel tanpa merusak teks."
+            } else {
+                "Batas $targetLabel belum tercapai walau sudah dikompres maksimal. Coba pisah PDF jadi beberapa bagian."
+            }
+        )
+    }
+
+    private fun compressPdfOnce(
+        inputPath: String,
+        outputPath: String,
+        maxDimension: Int,
+        jpegQuality: Int
     ): Map<String, Any> {
         val inputFile = File(inputPath)
         val originalBytes = inputFile.length()
@@ -170,16 +284,6 @@ class MainActivity : FlutterActivity() {
         var totalImagesFound = 0
         var totalImagesCompressed = 0
         var hasSearchableText = false
-
-        // Parameter optimasi berdasarkan preset:
-        // small: target max 1000px, JPEG 60%
-        // medium: target max 1400px, JPEG 75%
-        // large: target max 1800px, JPEG 85%
-        val (maxDimension, jpegQuality) = when (preset.lowercase()) {
-            "small" -> Pair(1000, 60)
-            "large" -> Pair(1800, 85)
-            else -> Pair(1400, 75) // medium default
-        }
 
         try {
             val pageCount = doc.numberOfPages
@@ -266,6 +370,7 @@ class MainActivity : FlutterActivity() {
                 "pageCount" to pageCount,
                 "hasSearchableText" to hasSearchableText,
                 "alreadyOptimal" to isAlreadyOptimal,
+                "imageCount" to totalImagesFound,
                 "message" to if (isAlreadyOptimal) {
                     "Dokumen ini sudah teroptimasi dengan sangat baik. Teks tetap dipertahankan utuh tanpa kompresi paksa."
                 } else {

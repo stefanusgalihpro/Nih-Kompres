@@ -1,0 +1,7 @@
+# Salin jadi android/key.properties (file itu diabaikan git, JANGAN di-commit).
+# Simpan file .jks dan password-nya di tempat aman + cadangan: kalau hilang,
+# pengguna tidak akan bisa update aplikasi tanpa uninstall.
+storeFile=C:/Users/NAMA/.android-keys/nihkompress-release.jks
+storePassword=ISI_PASSWORD_KEYSTORE
+keyAlias=nihkompress
+keyPassword=ISI_PASSWORD_KEY

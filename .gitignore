@@ -121,3 +121,5 @@ app.*.symbols
 /android-backup/
 /android-src-backup/
 /nih_kompress_history.json
+*.keystore
+/release/

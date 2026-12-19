@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="10 -2 88 92" width="1024" height="1024">
+  <!-- ORCA STUDIO: huruf O dibentuk orca yang menyelam (sirip, bercak mata). Ide: stefanusgalihpro. -->
+  <defs>
+    <mask id="eye" maskUnits="userSpaceOnUse" x="0" y="-10" width="110" height="110">
+      <rect x="0" y="-10" width="110" height="110" fill="#fff"/>
+      <ellipse cx="79" cy="51" rx="6.6" ry="2.9" transform="rotate(96 79 51)" fill="#000"/>
+    </mask>
+  </defs>
+  <g mask="url(#eye)" fill="#F5EFFA">
+    <path d="M79.5 72.6 A36 36 0 1 0 59.3 86.8 L53.8 73.7 A22 22 0 1 1 68 64.6 A6 6 0 0 0 79.5 72.6 Z"/>
+    <path d="M55 17.6 C57.5 9 55 3 48.5 0 C62 2 73.5 12 78.5 29.5 Z"/>
+  </g>
+</svg>

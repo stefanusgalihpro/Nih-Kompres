@@ -20,13 +20,11 @@ class ImageToPdfConfig {
   final PdfPageSizeOption pageSize;
   final PdfOrientationOption orientation;
   final double margin; // Margin dalam poin (contoh: 20pt)
-  final int quality; // Kualitas kompresi JPEG 1-100
 
   const ImageToPdfConfig({
     this.pageSize = PdfPageSizeOption.a4,
     this.orientation = PdfOrientationOption.auto,
     this.margin = 16.0,
-    this.quality = 85,
   });
 }
 

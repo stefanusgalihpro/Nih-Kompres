@@ -13,6 +13,7 @@ import '../screens/merge_pdf/merge_pdf_screen.dart';
 import '../screens/pdf_compress/pdf_compress_screen.dart';
 import '../screens/pdf_split/pdf_split_screen.dart';
 import '../screens/settings/settings_screen.dart';
+import '../shared_widgets/update_dialog.dart';
 
 class MainNavigationScreen extends StatefulWidget {
   const MainNavigationScreen({super.key});
@@ -23,6 +24,12 @@ class MainNavigationScreen extends StatefulWidget {
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => autoCheckForUpdate(context));
+  }
 
   void _onTabSelected(int index) {
     setState(() {

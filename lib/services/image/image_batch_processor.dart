@@ -50,17 +50,18 @@ class ImageBatchProcessor {
       ));
 
       // 3. Bangun nama berkas keluaran yang non-destructive
-      final extension = _getExtension(item.originalPath);
-      final baseName = _getBaseNameWithoutExtension(item.originalPath);
-      final presetName = options.preset.name.toLowerCase();
-      final targetFileName = '${baseName}_nihkompress_$presetName$extension';
-      final outputPath = _joinPath(outputDirectory, targetFileName);
+      // Ekstensi (.jpg / .png) ditentukan oleh kompresor sesuai isi gambar.
+      final outputBase = compressionOutputBase(
+        outputDirectory: outputDirectory,
+        originalPath: item.originalPath,
+        presetName: options.preset.name,
+      );
 
       // 4. Proses satu gambar (memori langsung dibebaskan setelah selesai)
       try {
         final processed = await _compressorService.compressSingleImage(
           item: item,
-          outputPath: outputPath,
+          outputPathWithoutExtension: outputBase,
           options: options,
         );
         results.add(processed);
@@ -148,17 +149,22 @@ class ImageBatchProcessor {
     return results;
   }
 
+  /// Jalur keluaran kompresi tanpa ekstensi, contoh: `<dir>/foto_nihkompress_sedang`.
+  static String compressionOutputBase({
+    required String outputDirectory,
+    required String originalPath,
+    required String presetName,
+  }) {
+    final baseName = _getBaseNameWithoutExtension(originalPath);
+    return _joinPath(outputDirectory, '${baseName}_nihkompress_${presetName.toLowerCase()}');
+  }
+
   // Helper jalur berkas mandiri (Cross-platform)
   static String _joinPath(String dir, String fileName) {
     if (dir.endsWith('/') || dir.endsWith('\\')) {
       return '$dir$fileName';
     }
     return '$dir${Platform.pathSeparator}$fileName';
-  }
-
-  static String _getExtension(String path) {
-    final idx = path.lastIndexOf('.');
-    return idx != -1 ? path.substring(idx) : '';
   }
 
   static String _getBaseNameWithoutExtension(String path) {

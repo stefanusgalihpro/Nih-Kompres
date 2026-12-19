@@ -73,7 +73,7 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
         _inspectionResult = inspection;
       });
     } catch (_) {
-      // Abaikan jika simulasi fallback aktif
+      // Inspeksi opsional: layar tetap bisa kompres tanpa info struktur
     }
   }
 

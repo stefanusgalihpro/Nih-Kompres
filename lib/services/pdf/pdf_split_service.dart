@@ -32,10 +32,7 @@ class PdfSplitService {
         return File(outputPath);
       }
     } on MissingPluginException {
-      final dummyOutput = File(outputPath);
-      await dummyOutput.parent.create(recursive: true);
-      await dummyOutput.writeAsString('%PDF-1.4 Simulated Split');
-      return dummyOutput;
+      throw UnsupportedError('Fitur PDF butuh modul native Android dan tidak tersedia di perangkat ini.');
     } catch (e) {
       throw Exception('Gagal memisahkan PDF: $e');
     }

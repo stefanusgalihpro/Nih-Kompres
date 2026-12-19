@@ -1,6 +1,8 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import '../image/image_header.dart';
 import 'pdf_models.dart';
 
 class PdfConverterService {
@@ -42,7 +44,7 @@ class PdfConverterService {
           format = PdfPageFormat.a4.portrait;
         } else {
           // Otomatis: jika gambar lebih lebar daripada tingginya, buat landscape
-          format = PdfPageFormat.a4;
+          format = isLandscapeImage(imageBytes) ? PdfPageFormat.a4.landscape : PdfPageFormat.a4.portrait;
         }
       }
 
@@ -68,5 +70,13 @@ class PdfConverterService {
     await outputFile.writeAsBytes(pdfBytes);
 
     return outputFile;
+  }
+
+  /// True bila gambar lebih lebar daripada tingginya (dibaca dari header,
+  /// tanpa decode penuh, EXIF orientation diperhitungkan).
+  static bool isLandscapeImage(List<int> bytes) {
+    final data = bytes is Uint8List ? bytes : Uint8List.fromList(bytes);
+    final size = ImageHeader.orientedSize(data);
+    return size != null && size.width > size.height;
   }
 }

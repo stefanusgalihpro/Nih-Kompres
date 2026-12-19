@@ -14,6 +14,7 @@ import '../screens/pdf_compress/pdf_compress_screen.dart';
 import '../screens/pdf_split/pdf_split_screen.dart';
 import '../screens/settings/settings_screen.dart';
 import '../shared_widgets/update_dialog.dart';
+import '../../services/share/share_intent_service.dart';
 
 class MainNavigationScreen extends StatefulWidget {
   const MainNavigationScreen({super.key});
@@ -24,11 +25,36 @@ class MainNavigationScreen extends StatefulWidget {
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
+  final ShareIntentService _shareService = ShareIntentService();
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => autoCheckForUpdate(context));
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      _shareService.listen(_openShared);
+      final initial = await _shareService.takeInitialShare();
+      if (initial.isNotEmpty) {
+        _openShared(initial);
+      } else if (mounted) {
+        await autoCheckForUpdate(context);
+      }
+    });
+  }
+
+  /// Foto dibuka di Kompres Foto, PDF di Kompres PDF.
+  void _openShared(List<SharedFile> files) {
+    if (!mounted || files.isEmpty) return;
+    final images = files.where((f) => f.isImage).map((f) => f.path).toList();
+    final pdf = files.where((f) => f.isPdf).firstOrNull;
+    if (images.isNotEmpty) {
+      _navigateTo(ImageCompressScreen(initialPaths: images));
+    } else if (pdf != null) {
+      _navigateTo(PdfCompressScreen(initialPath: pdf.path));
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Jenis berkas ini belum didukung.')),
+      );
+    }
   }
 
   void _onTabSelected(int index) {

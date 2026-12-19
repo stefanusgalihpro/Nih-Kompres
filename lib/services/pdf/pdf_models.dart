@@ -78,6 +78,8 @@ class PdfCompressionResult {
   final bool hasSearchableText;
   final bool alreadyOptimal;
   final String message;
+  /// null bila tidak memakai batas ukuran.
+  final bool? targetMet;
 
   const PdfCompressionResult({
     required this.originalPath,
@@ -89,6 +91,7 @@ class PdfCompressionResult {
     required this.hasSearchableText,
     required this.alreadyOptimal,
     required this.message,
+    this.targetMet,
   });
 
   Map<String, dynamic> toMap() => {
@@ -114,6 +117,7 @@ class PdfCompressionResult {
       hasSearchableText: map['hasSearchableText'] as bool? ?? false,
       alreadyOptimal: map['alreadyOptimal'] as bool? ?? false,
       message: map['message'] as String? ?? '',
+      targetMet: map['targetMet'] as bool?,
     );
   }
 }

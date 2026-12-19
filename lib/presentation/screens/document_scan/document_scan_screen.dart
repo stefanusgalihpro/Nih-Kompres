@@ -9,7 +9,9 @@ import '../../../core/constants/app_dimensions.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../../core/theme/text_styles.dart';
 import '../../../data/models/processed_file_item.dart';
+import '../../../services/image/document_edge_detector.dart';
 import '../../../services/image/native_image_downscaler.dart';
+import 'corner_adjust_screen.dart';
 import '../../../services/pdf/pdf_converter_service.dart';
 import '../../../services/pdf/pdf_models.dart';
 import '../../../services/storage/file_saver_service.dart';
@@ -40,6 +42,9 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
   final ImagePicker _picker = ImagePicker();
   final PdfConverterService _pdfConverter = PdfConverterService();
   final List<String> _scannedPaths = [];
+
+  /// Sudut kertas per halaman (hasil deteksi otomatis atau geseran pengguna).
+  final Map<String, DocumentCorners> _corners = {};
   ScanFilterMode _filterMode = ScanFilterMode.bwDocument;
   bool _isProcessing = false;
   File? _generatedPdf;
@@ -56,6 +61,7 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
           _scannedPaths.add(photo.path);
           _generatedPdf = null;
         });
+        _detectEdges([photo.path]);
       }
     } catch (e) {
       if (mounted) {
@@ -74,6 +80,7 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
           _scannedPaths.addAll(photos.map((p) => p.path));
           _generatedPdf = null;
         });
+        _detectEdges(photos.map((p) => p.path).toList());
       }
     } catch (e) {
       if (mounted) {
@@ -81,6 +88,38 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
           SnackBar(content: Text('Gagal memilih foto: $e')),
         );
       }
+    }
+  }
+
+  /// Tebak tepi kertas di background; pengguna tetap bisa mengoreksinya.
+  Future<void> _detectEdges(List<String> paths) async {
+    for (final path in paths) {
+      try {
+        final bytes = await const NativeImageDownscaler().downscaleIfHuge(await File(path).readAsBytes());
+        final corners = await Isolate.run(() => DocumentEdgeDetector.detect(bytes));
+        if (mounted && _scannedPaths.contains(path) && !_corners.containsKey(path)) {
+          setState(() => _corners[path] = corners);
+        }
+      } catch (_) {
+        // Deteksi gagal: halaman dipakai utuh.
+      }
+    }
+  }
+
+  Future<void> _adjustCorners(String path) async {
+    final result = await Navigator.of(context).push<DocumentCorners>(
+      MaterialPageRoute(
+        builder: (_) => CornerAdjustScreen(
+          imagePath: path,
+          initial: _corners[path] ?? DocumentCorners.full,
+        ),
+      ),
+    );
+    if (result != null && mounted) {
+      setState(() {
+        _corners[path] = result;
+        _generatedPdf = null;
+      });
     }
   }
 
@@ -103,7 +142,8 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
         final bytes = await srcFile.readAsBytes();
         origBytes += bytes.length;
 
-        if (_filterMode == ScanFilterMode.original) {
+        final corners = _corners[srcPath] ?? DocumentCorners.full;
+        if (_filterMode == ScanFilterMode.original && corners.isFull) {
           processedPaths.add(srcPath);
           continue;
         }
@@ -117,6 +157,11 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
             final decoded = img.decodeImage(workingBytes);
             if (decoded == null) return;
             var current = img.bakeOrientation(decoded);
+
+            // Potong dan luruskan kertas sesuai sudut yang terdeteksi / diatur.
+            if (!corners.isFull) {
+              current = DocumentEdgeDetector.straighten(current, corners);
+            }
 
             // Batasi resolusi maksimal untuk menjaga stabilitas memori jika foto dari kamera sangat besar
             if (current.width > 2400 || current.height > 2400) {
@@ -319,11 +364,28 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
                 return Stack(
                   fit: StackFit.expand,
                   children: [
-                    ClipRRect(
-                      borderRadius: AppDimensions.roundedMedium,
-                      child: Image.file(
-                        File(_scannedPaths[idx]),
-                        fit: BoxFit.cover,
+                    GestureDetector(
+                      onTap: () => _adjustCorners(_scannedPaths[idx]),
+                      child: ClipRRect(
+                        borderRadius: AppDimensions.roundedMedium,
+                        child: Image.file(
+                          File(_scannedPaths[idx]),
+                          fit: BoxFit.cover,
+                          cacheWidth: 400,
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      bottom: 4,
+                      right: 4,
+                      child: Container(
+                        padding: const EdgeInsets.all(4.0),
+                        decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
+                        child: Icon(
+                          (_corners[_scannedPaths[idx]]?.isFull ?? true) ? Icons.crop_free : Icons.crop,
+                          size: 14.0,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                     Positioned(
@@ -364,7 +426,7 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: AppDimensions.spaceXL),
               child: Text(
-                'Ambil foto dokumen atau struk, pilih filter B&W agar tajam, lalu simpan sebagai PDF.',
+                'Ambil foto dokumen atau struk. Tepi kertas dideteksi otomatis, ketuk halaman untuk mengaturnya.',
                 style: AppTextStyles.bodySmall.copyWith(color: subColor),
                 textAlign: TextAlign.center,
               ),

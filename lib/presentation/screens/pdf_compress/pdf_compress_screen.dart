@@ -18,7 +18,10 @@ import '../../shared_widgets/result_summary_card.dart';
 import '../../shared_widgets/rounded_card.dart';
 
 class PdfCompressScreen extends StatefulWidget {
-  const PdfCompressScreen({super.key});
+  /// PDF yang langsung dimuat, misalnya dari menu "Bagikan" aplikasi lain.
+  final String? initialPath;
+
+  const PdfCompressScreen({super.key, this.initialPath});
 
   @override
   State<PdfCompressScreen> createState() => _PdfCompressScreenState();
@@ -32,8 +35,27 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
   PdfInspectionResult? _inspectionResult;
 
   String _selectedPreset = 'medium';
+
+  /// Batas ukuran yang sering diminta saat unggah berkas (CPNS, beasiswa, lamaran).
+  static const Map<String, int> _sizeLimits = {
+    'max_500kb': 500 * 1024,
+    'max_1mb': 1024 * 1024,
+    'max_2mb': 2 * 1024 * 1024,
+  };
   bool _isProcessing = false;
   PdfCompressionResult? _compressionResult;
+
+  @override
+  void initState() {
+    super.initState();
+    final path = widget.initialPath;
+    if (path != null && File(path).existsSync()) {
+      _selectedFilePath = path;
+      _selectedFileName = path.split(RegExp(r'[\\/]')).last;
+      _selectedFileSize = File(path).lengthSync();
+      _inspectDocument(path);
+    }
+  }
 
   Future<void> _pickPdf() async {
     try {
@@ -93,7 +115,8 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
       final result = await _compressorService.compressPdf(
         inputPath: _selectedFilePath!,
         outputPath: outputPath,
-        preset: _selectedPreset,
+        preset: _sizeLimits.containsKey(_selectedPreset) ? 'medium' : _selectedPreset,
+        targetBytes: _sizeLimits[_selectedPreset] ?? 0,
       );
 
       // Simpan ke Scoped Storage
@@ -118,6 +141,7 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
         hasSearchableText: result.hasSearchableText,
         alreadyOptimal: result.alreadyOptimal,
         message: result.message,
+        targetMet: result.targetMet,
       );
 
       setState(() {
@@ -129,9 +153,11 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              result.alreadyOptimal
-                  ? 'Dokumen sudah optimal.'
-                  : 'Berhasil mengompres dokumen PDF!',
+              result.targetMet == false
+                  ? 'Batas ukuran belum tercapai, lihat keterangan.'
+                  : result.alreadyOptimal
+                      ? 'Dokumen sudah optimal.'
+                      : 'Berhasil mengompres dokumen PDF!',
             ),
             backgroundColor: AppColors.deepMauve,
           ),
@@ -271,6 +297,35 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
             ],
           ),
           const SizedBox(height: AppDimensions.spaceL),
+          Text(
+            'Atau Batas Ukuran',
+            style: AppTextStyles.title.copyWith(fontSize: 15.0),
+          ),
+          const SizedBox(height: 2.0),
+          Text(
+            'Untuk unggah berkas yang dibatasi ukurannya. Kualitas terbaik yang masih muat dipilih otomatis.',
+            style: AppTextStyles.bodySmall,
+          ),
+          const SizedBox(height: AppDimensions.spaceS),
+          Wrap(
+            spacing: AppDimensions.spaceS,
+            runSpacing: AppDimensions.spaceS,
+            children: [
+              for (final entry in const [
+                ('max_500kb', 'Di bawah 500 KB'),
+                ('max_1mb', 'Di bawah 1 MB'),
+                ('max_2mb', 'Di bawah 2 MB'),
+              ])
+                PresetSelectorChip(
+                  value: entry.$1,
+                  groupValue: _selectedPreset,
+                  title: entry.$2,
+                  subtitle: 'Cari kualitas terbaik yang muat',
+                  onSelected: (val) => setState(() => _selectedPreset = val),
+                ),
+            ],
+          ),
+          const SizedBox(height: AppDimensions.spaceL),
 
           // 4. Loading Indicator
           if (_isProcessing) ...[
@@ -302,7 +357,7 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
               fileName: _selectedFileName ?? 'dokumen.pdf',
               originalBytes: _compressionResult!.originalBytes,
               resultBytes: _compressionResult!.resultBytes,
-              qualityNotice: _compressionResult!.alreadyOptimal
+              qualityNotice: _compressionResult!.alreadyOptimal && _compressionResult!.targetMet == null
                   ? AppStrings.alreadyOptimal
                   : _compressionResult!.message,
               onOpen: () async {

@@ -28,6 +28,7 @@ class PdfCompressorService {
     required String inputPath,
     required String outputPath,
     String preset = 'medium',
+    int targetBytes = 0,
   }) async {
     try {
       final result = await _channel.invokeMapMethod<String, dynamic>(
@@ -36,6 +37,7 @@ class PdfCompressorService {
           'filePath': inputPath,
           'outputPath': outputPath,
           'preset': preset,
+          'targetBytes': targetBytes,
         },
       );
 

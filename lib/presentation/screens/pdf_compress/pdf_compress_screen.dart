@@ -13,7 +13,6 @@ import '../../../services/pdf/pdf_models.dart';
 import '../../../services/storage/file_saver_service.dart';
 import '../../../services/storage/file_sharing_service.dart';
 import '../../shared_widgets/custom_app_bar.dart';
-import '../../shared_widgets/preset_selector_chip.dart';
 import '../../shared_widgets/result_summary_card.dart';
 import '../../shared_widgets/rounded_card.dart';
 
@@ -47,6 +46,8 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
     'max_1mb': 1024 * 1024,
     'max_2mb': 2 * 1024 * 1024,
   };
+  bool get _isLimit => _sizeLimits.containsKey(_selectedPreset);
+
   bool _isProcessing = false;
   PdfCompressionResult? _compressionResult;
 
@@ -268,68 +269,60 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
             const SizedBox(height: AppDimensions.spaceL),
           ],
 
-          // 3. Pilihan Preset Kompresi
-          Text(
-            'Tingkat Kompresi',
-            style: context.text.title.copyWith(fontSize: 15.0),
-          ),
+          // 3. Satu pilihan: kualitas umum, atau batas ukuran untuk unggah.
+          Text('Untuk apa?', style: context.text.title.copyWith(fontSize: 15.0)),
           const SizedBox(height: AppDimensions.spaceS),
-          Wrap(
-            spacing: AppDimensions.spaceS,
-            runSpacing: AppDimensions.spaceS,
-            children: [
-              PresetSelectorChip(
-                value: 'small',
-                groupValue: _selectedPreset,
-                title: 'Maksimal (Kecil)',
-                subtitle: 'Target resolusi 1000px, JPEG 60%',
-                onSelected: (val) => setState(() => _selectedPreset = val),
-              ),
-              PresetSelectorChip(
-                value: 'medium',
-                groupValue: _selectedPreset,
-                title: 'Standar (Sedang)',
-                subtitle: 'Target resolusi 1400px, JPEG 75%',
-                onSelected: (val) => setState(() => _selectedPreset = val),
-              ),
-              PresetSelectorChip(
-                value: 'large',
-                groupValue: _selectedPreset,
-                title: 'Ringan (Besar)',
-                subtitle: 'Target resolusi 1800px, JPEG 85%',
-                onSelected: (val) => setState(() => _selectedPreset = val),
-              ),
-            ],
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<bool>(
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(value: false, label: Text('Umum')),
+                ButtonSegment(value: true, label: Text('Batas ukuran')),
+              ],
+              selected: {_isLimit},
+              onSelectionChanged: (v) => setState(() => _selectedPreset = v.first ? 'max_1mb' : 'medium'),
+            ),
           ),
           const SizedBox(height: AppDimensions.spaceL),
-          Text(
-            'Atau Batas Ukuran',
-            style: context.text.title.copyWith(fontSize: 15.0),
-          ),
-          const SizedBox(height: 2.0),
-          Text(
-            'Untuk unggah berkas yang dibatasi ukurannya. Kualitas terbaik yang masih muat dipilih otomatis.',
-            style: context.text.bodySmall,
+          Text(_isLimit ? 'Batas ukuran file' : 'Seberapa kecil?',
+              style: context.text.title.copyWith(fontSize: 15.0)),
+          const SizedBox(height: AppDimensions.spaceS),
+          SizedBox(
+            width: double.infinity,
+            child: _isLimit
+                ? SegmentedButton<String>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(value: 'max_500kb', label: Text('500 KB')),
+                      ButtonSegment(value: 'max_800kb', label: Text('800 KB')),
+                      ButtonSegment(value: 'max_1mb', label: Text('1 MB')),
+                      ButtonSegment(value: 'max_2mb', label: Text('2 MB')),
+                    ],
+                    selected: {_selectedPreset},
+                    onSelectionChanged: (v) => setState(() => _selectedPreset = v.first),
+                  )
+                : SegmentedButton<String>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(value: 'small', label: Text('Kecil')),
+                      ButtonSegment(value: 'medium', label: Text('Seimbang')),
+                      ButtonSegment(value: 'large', label: Text('Tajam')),
+                    ],
+                    selected: {_selectedPreset},
+                    onSelectionChanged: (v) => setState(() => _selectedPreset = v.first),
+                  ),
           ),
           const SizedBox(height: AppDimensions.spaceS),
-          Wrap(
-            spacing: AppDimensions.spaceS,
-            runSpacing: AppDimensions.spaceS,
-            children: [
-              for (final entry in const [
-                ('max_500kb', 'Di bawah 500 KB'),
-                ('max_800kb', 'Di bawah 800 KB'),
-                ('max_1mb', 'Di bawah 1 MB'),
-                ('max_2mb', 'Di bawah 2 MB'),
-              ])
-                PresetSelectorChip(
-                  value: entry.$1,
-                  groupValue: _selectedPreset,
-                  title: entry.$2,
-                  subtitle: 'Cari kualitas terbaik yang muat',
-                  onSelected: (val) => setState(() => _selectedPreset = val),
-                ),
-            ],
+          Text(
+            _isLimit
+                ? 'Kualitas terbaik yang masih muat di bawah batas dipilih otomatis.'
+                : switch (_selectedPreset) {
+                    'small' => 'Paling kecil. Gambar di dalam PDF jadi lebih kasar.',
+                    'large' => 'Ukuran turun sedikit, gambar tetap tajam.',
+                    _ => 'Pilihan aman: ukuran turun banyak, tetap enak dibaca.',
+                  },
+            style: context.text.bodySmall,
           ),
           const SizedBox(height: AppDimensions.spaceL),
 

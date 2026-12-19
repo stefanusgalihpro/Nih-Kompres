@@ -174,36 +174,50 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
 
-            // Berkas Portal: preset syarat CPNS, Prakerja, lamaran kerja
+            // Section: Siapin Berkas (pendaftaran & dokumen)
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(
                   AppDimensions.spaceL,
-                  AppDimensions.spaceM,
                   AppDimensions.spaceL,
-                  0.0,
+                  AppDimensions.spaceL,
+                  AppDimensions.spaceS,
                 ),
-                child: Material(
-                  color: AppColors.card(context),
-                  borderRadius: BorderRadius.circular(16.0),
-                  child: ListTile(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16.0),
-                      side: BorderSide(color: AppColors.border(context)),
-                    ),
-                    leading: Icon(Icons.assignment_turned_in_outlined, color: textColor),
-                    title: Text(
-                      'Berkas Portal',
-                      style: AppTextStyles.title.copyWith(fontSize: 14.0, color: textColor),
-                    ),
-                    subtitle: Text(
-                      'CPNS, Prakerja, lamaran kerja: ukuran langsung pas',
-                      style: AppTextStyles.bodySmall.copyWith(color: subColor),
-                    ),
-                    trailing: Icon(Icons.chevron_right_rounded, color: subColor),
-                    onTap: () => _push(context, const PortalPresetsScreen()),
+                child: Text(
+                  'Siapin Berkas',
+                  style: AppTextStyles.title.copyWith(
+                    fontSize: 15.0,
+                    fontWeight: FontWeight.w700,
+                    color: textColor,
                   ),
                 ),
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spaceL),
+              sliver: SliverGrid.count(
+                crossAxisCount: 2,
+                mainAxisSpacing: AppDimensions.spaceS + 2,
+                crossAxisSpacing: AppDimensions.spaceS + 2,
+                childAspectRatio: 1.85,
+                children: [
+                  SoftToolTile(
+                    title: 'Berkas Portal',
+                    description: 'CPNS, Prakerja, lamaran',
+                    icon: Icons.assignment_turned_in_outlined,
+                    lightTint: AppColors.softPink,
+                    darkTint: AppColors.darkPink,
+                    onTap: () => _push(context, const PortalPresetsScreen()),
+                  ),
+                  SoftToolTile(
+                    title: AppStrings.scanDocumentTitle,
+                    description: AppStrings.scanDocumentDesc,
+                    icon: Icons.document_scanner_outlined,
+                    lightTint: AppColors.lavender,
+                    darkTint: AppColors.darkLavender,
+                    onTap: onScanDocumentTap ?? () {},
+                  ),
+                ],
               ),
             ),
 
@@ -302,14 +316,6 @@ class HomeScreen extends StatelessWidget {
                 crossAxisSpacing: AppDimensions.spaceS + 2,
                 childAspectRatio: 1.85,
                 children: [
-                  SoftToolTile(
-                    title: AppStrings.scanDocumentTitle,
-                    description: AppStrings.scanDocumentDesc,
-                    icon: Icons.document_scanner_outlined,
-                    lightTint: AppColors.lavender,
-                    darkTint: AppColors.darkLavender,
-                    onTap: onScanDocumentTap ?? () {},
-                  ),
                   SoftToolTile(
                     title: AppStrings.imageToPdfTitle,
                     description: AppStrings.imageToPdfDesc,

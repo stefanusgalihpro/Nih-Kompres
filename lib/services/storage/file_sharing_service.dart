@@ -38,4 +38,18 @@ class FileSharingService {
       return false;
     }
   }
+
+  /// Membagikan beberapa berkas sekaligus.
+  static Future<bool> shareFiles(List<String> filePaths, {String? text}) async {
+    final files = [for (final p in filePaths) if (File(p).existsSync()) XFile(p)];
+    if (files.isEmpty) return false;
+    try {
+      final result = await SharePlus.instance.share(
+        ShareParams(files: files, text: text ?? 'Dibagikan melalui Nih Kompress'),
+      );
+      return result.status == ShareResultStatus.success;
+    } catch (_) {
+      return false;
+    }
+  }
 }

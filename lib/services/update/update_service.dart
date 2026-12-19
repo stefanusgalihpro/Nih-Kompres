@@ -73,12 +73,41 @@ class UpdateService {
         Uri.parse('https://api.github.com/repos/$repo/releases/latest'),
         headers: const {'Accept': 'application/vnd.github+json'},
       ).timeout(_timeout);
-      if (response.statusCode != 200) return null;
-      return parseLatestRelease(response.body, installed);
+      if (response.statusCode == 200) return parseLatestRelease(response.body, installed);
+      // API dibatasi 60 permintaan/jam per IP; banyak HP berbagi satu IP operator.
+      return await _checkViaRedirect(installed);
     } catch (_) {
       // Offline atau GitHub tidak terjangkau: diam saja, coba lagi lain waktu.
       return null;
     }
+  }
+
+  /// Cadangan tanpa API: /releases/latest mengarah ke /releases/tag/vX.Y.Z.
+  /// Nama berkas mengikuti build_release.ps1, keaslian tetap dicek lewat SHA256SUMS.
+  Future<AppUpdateInfo?> _checkViaRedirect(String installed) async {
+    final request = http.Request('GET', Uri.parse('https://github.com/$repo/releases/latest'))
+      ..followRedirects = false;
+    final response = await _client.send(request).timeout(_timeout);
+    await response.stream.drain<void>();
+    return fromLatestRedirect(response.headers['location'], installed);
+  }
+
+  static AppUpdateInfo? fromLatestRedirect(String? location, String installedVersion) {
+    final match = RegExp(r'/releases/tag/v?([0-9][0-9A-Za-z.+-]*)$').firstMatch(location ?? '');
+    if (match == null) return null;
+    final latest = match.group(1)!;
+    if (compareVersions(latest, installedVersion) <= 0) return null;
+    final base = 'https://github.com/$repo/releases/download/v$latest';
+    return AppUpdateInfo(
+      version: latest,
+      releaseNotes: '',
+      releaseUrl: 'https://github.com/$repo/releases/tag/v$latest',
+      assets: [
+        for (final abi in const ['arm64-v8a', 'armeabi-v7a', 'x86_64'])
+          ReleaseAsset(name: 'NihKompress-v$latest-$abi.apk', url: '$base/NihKompress-v$latest-$abi.apk', size: 0),
+        ReleaseAsset(name: 'SHA256SUMS.txt', url: '$base/SHA256SUMS.txt', size: 0),
+      ],
+    );
   }
 
   /// Dipisah supaya bisa diuji tanpa jaringan.

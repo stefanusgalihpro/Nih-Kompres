@@ -7,7 +7,9 @@ enum ProcessedFileType {
   croppedImage,
   exifCleanedImage,
   scannedPdf,
-  splitPdf;
+  splitPdf,
+  ktpCombined,
+  pdfToImage;
 
   bool get isPdf => switch (this) {
         compressedPdf || imageToPdf || mergedPdf || scannedPdf || splitPdf => true,
@@ -16,6 +18,9 @@ enum ProcessedFileType {
 }
 
 class ProcessedFileItem {
+  /// PDF menurut jenis alat atau ekstensi (KTP bisa disimpan sebagai JPG atau PDF).
+  bool get isPdf => fileType.isPdf || outputPath.toLowerCase().endsWith('.pdf');
+
   final String id;
   final String originalName;
   final String outputPath;

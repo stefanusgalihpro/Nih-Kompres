@@ -221,9 +221,58 @@ private val UPDATE_CHANNEL = "com.nihkompress.app/update"
                     }
                 }
 
+                "renderPdfPages" -> {
+                    val filePath = call.argument<String>("filePath")
+                    val outputDir = call.argument<String>("outputDir")
+                    val dpi = call.argument<Int>("dpi") ?: 150
+                    val quality = call.argument<Int>("quality") ?: 85
+                    if (filePath == null || outputDir == null) {
+                        result.error("INVALID_ARGUMENT", "Argumen renderPdfPages tidak valid", null)
+                        return@setMethodCallHandler
+                    }
+                    thread {
+                        try {
+                            val paths = renderPdfPages(filePath, outputDir, dpi, quality)
+                            runOnUiThread { result.success(paths) }
+                        } catch (e: SecurityException) {
+                            runOnUiThread { result.error("PDF_LOCKED", "PDF ini dikunci password.", null) }
+                        } catch (e: Exception) {
+                            runOnUiThread { result.error("RENDER_ERROR", e.localizedMessage, null) }
+                        }
+                    }
+                }
+
                 else -> result.notImplemented()
             }
         }
+    }
+
+    /** Merender tiap halaman PDF jadi JPG berlatar putih (PdfRenderer bawaan Android). */
+    private fun renderPdfPages(filePath: String, outputDir: String, dpi: Int, quality: Int): List<String> {
+        val dir = File(outputDir).apply { mkdirs() }
+        val base = File(filePath).nameWithoutExtension.replace(Regex("[^A-Za-z0-9._ -]"), "_")
+        val out = mutableListOf<String>()
+        val fd = android.os.ParcelFileDescriptor.open(File(filePath), android.os.ParcelFileDescriptor.MODE_READ_ONLY)
+        android.graphics.pdf.PdfRenderer(fd).use { renderer ->
+            for (i in 0 until renderer.pageCount) {
+                renderer.openPage(i).use { page ->
+                    var scale = dpi / 72f
+                    // Batasi sisi terpanjang supaya HP kelas bawah tidak kehabisan RAM.
+                    val longest = maxOf(page.width, page.height) * scale
+                    if (longest > 4000f) scale *= 4000f / longest
+                    val w = (page.width * scale).roundToInt().coerceAtLeast(1)
+                    val h = (page.height * scale).roundToInt().coerceAtLeast(1)
+                    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                    bmp.eraseColor(android.graphics.Color.WHITE)
+                    page.render(bmp, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    val file = File(dir, "${base}_hal${i + 1}.jpg")
+                    FileOutputStream(file).use { bmp.compress(Bitmap.CompressFormat.JPEG, quality, it) }
+                    bmp.recycle()
+                    out.add(file.absolutePath)
+                }
+            }
+        }
+        return out
     }
 
     private fun inspectPdfDocument(filePath: String): Map<String, Any> {

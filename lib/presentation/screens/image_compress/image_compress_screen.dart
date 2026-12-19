@@ -24,7 +24,18 @@ class ImageCompressScreen extends StatefulWidget {
   /// Foto yang langsung dimuat, misalnya dari menu "Bagikan" aplikasi lain.
   final List<String> initialPaths;
 
-  const ImageCompressScreen({super.key, this.initialPaths = const []});
+  /// Pengaturan awal, misalnya dari layar Berkas Portal.
+  final PhotoSizePreset initialSizePreset;
+  final int? initialMaxKb;
+  final String? title;
+
+  const ImageCompressScreen({
+    super.key,
+    this.initialPaths = const [],
+    this.initialSizePreset = PhotoSizePreset.original,
+    this.initialMaxKb,
+    this.title,
+  });
 
   @override
   State<ImageCompressScreen> createState() => _ImageCompressScreenState();
@@ -38,7 +49,11 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
   CompressionPresetType _selectedPreset = CompressionPresetType.medium;
   final TextEditingController _customSizeController = TextEditingController(text: '200');
 
-  PhotoSizePreset _sizePreset = PhotoSizePreset.original;
+  late PhotoSizePreset _sizePreset = widget.initialSizePreset;
+  late int? _maxKbOverride = widget.initialMaxKb;
+
+  /// Batas ukuran file: dari Berkas Portal bila ada, kalau tidak dari ukuran foto.
+  int? get _maxKb => _maxKbOverride ?? _sizePreset.maxKb;
   SizeUnit _sizeUnit = SizeUnit.px;
   final TextEditingController _widthController = TextEditingController(text: '800');
   final TextEditingController _heightController = TextEditingController(text: '600');
@@ -143,7 +158,7 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
       maxDimension: maxSide,
       exactWidth: exactW,
       exactHeight: exactH,
-      overrideTargetBytes: _sizePreset.maxKb == null ? null : _sizePreset.maxKb! * 1024,
+      overrideTargetBytes: _maxKb == null ? null : _maxKb! * 1024,
     );
   }
 
@@ -165,7 +180,10 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
                 groupValue: _sizePreset,
                 title: preset.label,
                 subtitle: preset == _sizePreset ? preset.description : null,
-                onSelected: (val) => setState(() => _sizePreset = val),
+                onSelected: (val) => setState(() {
+                _sizePreset = val;
+                _maxKbOverride = null;
+              }),
               ),
           ],
         ),
@@ -319,7 +337,7 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
     return Scaffold(
       backgroundColor: AppColors.bg(context),
       appBar: CustomAppBar(
-        title: AppStrings.compressImageTitle,
+        title: widget.title ?? AppStrings.compressImageTitle,
         showBackButton: true,
         actions: [
           if (_selectedItems.isNotEmpty && !_isProcessing)
@@ -386,9 +404,9 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _buildSizeSection(),
-                  if (_sizePreset.maxKb != null) ...[
+                  if (_maxKb != null) ...[
                     Text(
-                      'Batas ukuran file otomatis: maks. ${_sizePreset.maxKb} KB',
+                      'Batas ukuran file otomatis: maks. ${_maxKb! >= 1024 ? '${(_maxKb! / 1024).toStringAsFixed(_maxKb! % 1024 == 0 ? 0 : 1)} MB' : '$_maxKb KB'}',
                       style: context.text.bodySmall,
                     ),
                     const SizedBox(height: AppDimensions.spaceM),

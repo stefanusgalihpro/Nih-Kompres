@@ -3,6 +3,9 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_dimensions.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../../core/theme/text_styles.dart';
+import '../ktp_combine/ktp_combine_screen.dart';
+import '../pdf_to_image/pdf_to_image_screen.dart';
+import '../portal/portal_presets_screen.dart';
 import 'widgets/quick_compress_card.dart';
 import 'widgets/soft_tool_tile.dart';
 
@@ -31,6 +34,9 @@ class HomeScreen extends StatelessWidget {
     this.onMergePdfTap,
     this.onSplitPdfTap,
   });
+
+  void _push(BuildContext context, Widget screen) =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
 
   @override
   Widget build(BuildContext context) {
@@ -168,6 +174,39 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
 
+            // Berkas Portal: preset syarat CPNS, Prakerja, lamaran kerja
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppDimensions.spaceL,
+                  AppDimensions.spaceM,
+                  AppDimensions.spaceL,
+                  0.0,
+                ),
+                child: Material(
+                  color: AppColors.card(context),
+                  borderRadius: BorderRadius.circular(16.0),
+                  child: ListTile(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16.0),
+                      side: BorderSide(color: AppColors.border(context)),
+                    ),
+                    leading: Icon(Icons.assignment_turned_in_outlined, color: textColor),
+                    title: Text(
+                      'Berkas Portal',
+                      style: AppTextStyles.title.copyWith(fontSize: 14.0, color: textColor),
+                    ),
+                    subtitle: Text(
+                      'CPNS, Prakerja, lamaran kerja: ukuran langsung pas',
+                      style: AppTextStyles.bodySmall.copyWith(color: subColor),
+                    ),
+                    trailing: Icon(Icons.chevron_right_rounded, color: subColor),
+                    onTap: () => _push(context, const PortalPresetsScreen()),
+                  ),
+                ),
+              ),
+            ),
+
             // Section: Alat Gambar
             SliverToBoxAdapter(
               child: Padding(
@@ -218,6 +257,14 @@ class HomeScreen extends StatelessWidget {
                     lightTint: AppColors.softPink,
                     darkTint: AppColors.darkPink,
                     onTap: onExifCleanerTap ?? () {},
+                  ),
+                  SoftToolTile(
+                    title: 'KTP Depan-Belakang',
+                    description: 'Satu halaman siap unggah',
+                    icon: Icons.badge_outlined,
+                    lightTint: AppColors.lavender,
+                    darkTint: AppColors.darkLavender,
+                    onTap: () => _push(context, const KtpCombineScreen()),
                   ),
                 ],
               ),
@@ -286,6 +333,14 @@ class HomeScreen extends StatelessWidget {
                     lightTint: AppColors.lavender,
                     darkTint: AppColors.darkLavender,
                     onTap: onSplitPdfTap ?? () {},
+                  ),
+                  SoftToolTile(
+                    title: 'PDF ke Gambar',
+                    description: 'Tiap halaman jadi JPG',
+                    icon: Icons.image_outlined,
+                    lightTint: AppColors.softPink,
+                    darkTint: AppColors.darkPink,
+                    onTap: () => _push(context, const PdfToImageScreen()),
                   ),
                 ],
               ),

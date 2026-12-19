@@ -52,9 +52,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   List<ProcessedFileItem> get _filteredItems {
     if (_selectedFilterIndex == 1) {
-      return _items.where((i) => !i.fileType.isPdf).toList();
+      return _items.where((i) => !i.isPdf).toList();
     } else if (_selectedFilterIndex == 2) {
-      return _items.where((i) => i.fileType.isPdf).toList();
+      return _items.where((i) => i.isPdf).toList();
     }
     return _items;
   }
@@ -200,12 +200,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       const SizedBox(width: AppDimensions.spaceS),
                       _buildFilterChip(
                         1,
-                        'Gambar (${_items.where((i) => i.fileType == ProcessedFileType.compressedImage || i.fileType == ProcessedFileType.convertedImage).length})',
+                        'Gambar (${_items.where((i) => !i.isPdf).length})',
                       ),
                       const SizedBox(width: AppDimensions.spaceS),
                       _buildFilterChip(
                         2,
-                        'PDF (${_items.where((i) => i.fileType == ProcessedFileType.compressedPdf || i.fileType == ProcessedFileType.imageToPdf || i.fileType == ProcessedFileType.mergedPdf).length})',
+                        'PDF (${_items.where((i) => i.isPdf).length})',
                       ),
                     ],
                   ),
@@ -275,7 +275,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   Widget _buildHistoryCard(ProcessedFileItem item) {
-    final isPdf = item.fileType.isPdf;
+    final isPdf = item.isPdf;
     final fileExists = File(item.outputPath).existsSync();
 
     final reduction = FileSizeFormatter.calculateReductionPercentage(

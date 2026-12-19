@@ -21,7 +21,11 @@ class PdfCompressScreen extends StatefulWidget {
   /// PDF yang langsung dimuat, misalnya dari menu "Bagikan" aplikasi lain.
   final String? initialPath;
 
-  const PdfCompressScreen({super.key, this.initialPath});
+  /// Pilihan awal, misalnya 'max_800kb' dari layar Berkas Portal.
+  final String? initialPreset;
+  final String? title;
+
+  const PdfCompressScreen({super.key, this.initialPath, this.initialPreset, this.title});
 
   @override
   State<PdfCompressScreen> createState() => _PdfCompressScreenState();
@@ -34,11 +38,12 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
   int _selectedFileSize = 0;
   PdfInspectionResult? _inspectionResult;
 
-  String _selectedPreset = 'medium';
+  late String _selectedPreset = widget.initialPreset ?? 'medium';
 
   /// Batas ukuran yang sering diminta saat unggah berkas (CPNS, beasiswa, lamaran).
   static const Map<String, int> _sizeLimits = {
     'max_500kb': 500 * 1024,
+    'max_800kb': 800 * 1024,
     'max_1mb': 1024 * 1024,
     'max_2mb': 2 * 1024 * 1024,
   };
@@ -179,8 +184,8 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bg(context),
-      appBar: const CustomAppBar(
-        title: AppStrings.compressPdfTitle,
+      appBar: CustomAppBar(
+        title: widget.title ?? AppStrings.compressPdfTitle,
         showBackButton: true,
       ),
       body: ListView(
@@ -313,6 +318,7 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
             children: [
               for (final entry in const [
                 ('max_500kb', 'Di bawah 500 KB'),
+                ('max_800kb', 'Di bawah 800 KB'),
                 ('max_1mb', 'Di bawah 1 MB'),
                 ('max_2mb', 'Di bawah 2 MB'),
               ])

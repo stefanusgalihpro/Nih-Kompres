@@ -87,5 +87,5 @@ abstract final class AppStrings {
   static const String settingsPrivacy = 'Privasi 100% Lokal';
   static const String settingsPrivacyDesc =
       'Semua proses berjalan offline di perangkat. Tidak ada berkas yang diunggah.';
-  static const String settingsVersion = 'v1.1.0';
+  static const String settingsVersion = 'v1.2.0';
 }

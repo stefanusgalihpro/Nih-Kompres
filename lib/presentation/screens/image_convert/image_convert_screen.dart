@@ -157,14 +157,14 @@ class _ImageConvertScreenState extends State<ImageConvertScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.blushWhite,
+      backgroundColor: AppColors.bg(context),
       appBar: CustomAppBar(
         title: AppStrings.convertImageTitle,
         showBackButton: true,
         actions: [
           if (_selectedItems.isNotEmpty && !_isProcessing)
             IconButton(
-              icon: const Icon(Icons.delete_sweep_outlined, color: AppColors.deepMauve),
+              icon: Icon(Icons.delete_sweep_outlined, color: AppColors.textPrimary(context)),
               tooltip: 'Kosongkan',
               onPressed: () {
                 setState(() {
@@ -191,25 +191,25 @@ class _ImageConvertScreenState extends State<ImageConvertScreen> {
                     Container(
                       width: 58.0,
                       height: 58.0,
-                      decoration: const BoxDecoration(
-                        color: AppColors.white,
+                      decoration: BoxDecoration(
+                        color: AppColors.card(context),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.transform_rounded,
                         size: AppDimensions.iconL,
-                        color: AppColors.deepMauve,
+                        color: AppColors.textPrimary(context),
                       ),
                     ),
                     const SizedBox(height: AppDimensions.spaceM),
                     Text(
                       AppStrings.selectFiles,
-                      style: AppTextStyles.title.copyWith(fontSize: 16.0),
+                      style: context.text.title.copyWith(fontSize: 16.0),
                     ),
                     const SizedBox(height: AppDimensions.spaceXS),
                     Text(
                       'Pilih foto JPG, PNG, atau WebP yang ingin dikonversi',
-                      style: AppTextStyles.bodySmall,
+                      style: context.text.bodySmall,
                       textAlign: TextAlign.center,
                     ),
                   ],
@@ -227,7 +227,7 @@ class _ImageConvertScreenState extends State<ImageConvertScreen> {
                 children: [
                   Text(
                     'Ubah Menjadi Format:',
-                    style: AppTextStyles.title.copyWith(fontSize: 15.0),
+                    style: context.text.title.copyWith(fontSize: 15.0),
                   ),
                   const SizedBox(height: AppDimensions.spaceS),
                   Row(
@@ -268,16 +268,16 @@ class _ImageConvertScreenState extends State<ImageConvertScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('Kualitas Output', style: AppTextStyles.title.copyWith(fontSize: 14.0)),
-                        Text('${_quality.round()}%', style: AppTextStyles.badge),
+                        Text('Kualitas Output', style: context.text.title.copyWith(fontSize: 14.0)),
+                        Text('${_quality.round()}%', style: context.text.badge),
                       ],
                     ),
                     Slider(
                       value: _quality,
                       min: 30.0,
                       max: 100.0,
-                      activeColor: AppColors.deepMauve,
-                      inactiveColor: AppColors.lavender,
+                      activeColor: AppColors.textPrimary(context),
+                      inactiveColor: AppColors.accentLavender(context),
                       onChanged: (val) => setState(() => _quality = val),
                     ),
                   ],
@@ -293,7 +293,7 @@ class _ImageConvertScreenState extends State<ImageConvertScreen> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spaceL),
                 child: RoundedCard(
-                  backgroundColor: AppColors.surfaceLavender,
+                  backgroundColor: AppColors.surface(context),
                   child: Column(
                     children: [
                       Row(
@@ -301,7 +301,7 @@ class _ImageConvertScreenState extends State<ImageConvertScreen> {
                         children: [
                           Text(
                             'Mengonversi ${_currentProgress?.currentIndex ?? 1} dari ${_currentProgress?.totalCount ?? _selectedItems.length}',
-                            style: AppTextStyles.title.copyWith(fontSize: 14.0),
+                            style: context.text.title.copyWith(fontSize: 14.0),
                           ),
                           TextButton(
                             onPressed: () => _cancellationToken?.cancel(),
@@ -312,8 +312,8 @@ class _ImageConvertScreenState extends State<ImageConvertScreen> {
                       const SizedBox(height: AppDimensions.spaceS),
                       LinearProgressIndicator(
                         value: _currentProgress?.percentage,
-                        backgroundColor: AppColors.white,
-                        color: AppColors.deepMauve,
+                        backgroundColor: AppColors.card(context),
+                        color: AppColors.textPrimary(context),
                         borderRadius: BorderRadius.circular(4.0),
                       ),
                     ],
@@ -334,7 +334,7 @@ class _ImageConvertScreenState extends State<ImageConvertScreen> {
                 ),
                 child: Text(
                   'Hasil Konversi (${_completedItems.length})',
-                  style: AppTextStyles.headline.copyWith(fontSize: 17.0),
+                  style: context.text.headline.copyWith(fontSize: 17.0),
                 ),
               ),
             ),
@@ -386,7 +386,7 @@ class _ImageConvertScreenState extends State<ImageConvertScreen> {
                 ),
                 child: Text(
                   'Berkas Terpilih (${_selectedItems.length})',
-                  style: AppTextStyles.headline.copyWith(fontSize: 17.0),
+                  style: context.text.headline.copyWith(fontSize: 17.0),
                 ),
               ),
             ),
@@ -412,15 +412,15 @@ class _ImageConvertScreenState extends State<ImageConvertScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(item.fileName, style: AppTextStyles.title.copyWith(fontSize: 13.5)),
-                                Text(FileSizeFormatter.formatBytes(item.originalBytes), style: AppTextStyles.bodySmall),
+                                Text(item.fileName, style: context.text.title.copyWith(fontSize: 13.5)),
+                                Text(FileSizeFormatter.formatBytes(item.originalBytes), style: context.text.bodySmall),
                               ],
                             ),
                           ),
                           if (!_isProcessing)
                             IconButton(
                               icon: const Icon(Icons.close_rounded, size: 18.0),
-                              color: AppColors.textMuted,
+                              color: AppColors.textSub(context),
                               onPressed: () => setState(() => _selectedItems.removeAt(index)),
                             ),
                         ],
@@ -440,7 +440,7 @@ class _ImageConvertScreenState extends State<ImageConvertScreen> {
           ? Container(
               padding: const EdgeInsets.all(AppDimensions.spaceM),
               decoration: BoxDecoration(
-                color: AppColors.white,
+                color: AppColors.card(context),
                 boxShadow: [
                   BoxShadow(
                     color: AppColors.cardShadow.withValues(alpha: 0.1),
@@ -455,10 +455,10 @@ class _ImageConvertScreenState extends State<ImageConvertScreen> {
                   height: 52.0,
                   child: ElevatedButton.icon(
                     onPressed: _startConversion,
-                    icon: const Icon(Icons.check_circle_outline_rounded, color: AppColors.white),
+                    icon: Icon(Icons.check_circle_outline_rounded, color: AppColors.card(context)),
                     label: Text(
                       'Ubah ke ${_targetFormat.label} (${_selectedItems.length})',
-                      style: AppTextStyles.button.copyWith(color: AppColors.white),
+                      style: context.text.button.copyWith(color: AppColors.card(context)),
                     ),
                   ),
                 ),

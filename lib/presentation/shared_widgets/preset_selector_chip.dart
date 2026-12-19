@@ -61,7 +61,7 @@ class PresetSelectorChip<T> extends StatelessWidget {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: _isSelected ? textColor : AppColors.textHint(context),
+                        color: _isSelected ? textColor : AppColors.textSub(context),
                         width: 1.5,
                       ),
                       color: _isSelected ? textColor : Colors.transparent,

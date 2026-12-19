@@ -70,3 +70,29 @@ abstract final class AppTextStyles {
     letterSpacing: 0.2,
   );
 }
+
+/// Gaya teks yang warnanya mengikuti mode terang/gelap.
+///
+/// Pakai `context.text.title` alih-alih `AppTextStyles.title` supaya teks tidak
+/// berwarna gelap di atas latar gelap. Warna tetap dari palet yang sama.
+extension AppThemedTextX on BuildContext {
+  AppThemedText get text => AppThemedText(this);
+}
+
+class AppThemedText {
+  final BuildContext _context;
+  const AppThemedText(this._context);
+
+  Color get _primary => AppColors.textPrimary(_context);
+  Color get _secondary => AppColors.textSub(_context);
+
+  TextStyle get display => AppTextStyles.display.copyWith(color: _primary);
+  TextStyle get headline => AppTextStyles.headline.copyWith(color: _primary);
+  TextStyle get title => AppTextStyles.title.copyWith(color: _primary);
+  TextStyle get subtitle => AppTextStyles.subtitle.copyWith(color: _secondary);
+  TextStyle get body => AppTextStyles.body.copyWith(color: _primary);
+  TextStyle get bodySmall => AppTextStyles.bodySmall.copyWith(color: _secondary);
+  TextStyle get button => AppTextStyles.button;
+  TextStyle get chip => AppTextStyles.chip.copyWith(color: _primary);
+  TextStyle get badge => AppTextStyles.badge.copyWith(color: _primary);
+}

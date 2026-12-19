@@ -1,7 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Internet HANYA untuk cek versi baru di GitHub Releases (bisa dimatikan di Pengaturan).
+    <!-- Internet HANYA untuk cek & unduh versi baru dari GitHub Releases (cek otomatis bisa dimatikan).
          Semua berkas tetap diproses 100% di perangkat dan tidak pernah diunggah. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Untuk membuka layar pasang Android setelah pengguna memilih "Perbarui".
+         Android tetap meminta konfirmasi pengguna; tidak ada pemasangan diam-diam. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Storage Access: Modern Android uses Scoped Storage (MediaStore & SAF), no dangerous permissions -->
     
     <uses-permission android:name="android.permission.CAMERA" />
@@ -42,6 +45,16 @@
             </intent-filter>
         </activity>
         
+        <provider
+            android:name=".UpdateFileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
+
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

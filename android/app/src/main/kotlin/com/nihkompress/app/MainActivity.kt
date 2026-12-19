@@ -26,6 +26,7 @@ import kotlin.math.roundToInt
 class MainActivity : FlutterActivity() {
     private val CHANNEL = "com.nihkompress.app/pdf_service"
     private val SHARE_CHANNEL = "com.nihkompress.app/share"
+private val UPDATE_CHANNEL = "com.nihkompress.app/update"
     private var shareChannel: MethodChannel? = null
     private var pendingShare: List<Map<String, String>> = emptyList()
 
@@ -88,6 +89,46 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, UPDATE_CHANNEL).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "supportedAbis" -> result.success(Build.SUPPORTED_ABIS.toList())
+                "updatesDir" -> result.success(File(cacheDir, "updates").apply { mkdirs() }.absolutePath)
+                "canInstall" -> result.success(
+                    Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls()
+                )
+                "openInstallPermission" -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        startActivity(Intent(
+                            android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:$packageName")
+                        ))
+                    }
+                    result.success(null)
+                }
+                "installApk" -> {
+                    val path = call.argument<String>("path")
+                    val updatesDir = File(cacheDir, "updates").canonicalFile
+                    val apk = path?.let { File(it).canonicalFile }
+                    // Hanya APK di folder cache/updates milik aplikasi sendiri.
+                    if (apk == null || !apk.exists() || apk.parentFile != updatesDir || !apk.name.endsWith(".apk")) {
+                        result.error("BAD_PATH", "Berkas pembaruan tidak ditemukan", null)
+                    } else {
+                        try {
+                            val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.updates", apk)
+                            startActivity(Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(uri, "application/vnd.android.package-archive")
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                            })
+                            result.success(null)
+                        } catch (e: Exception) {
+                            result.error("INSTALL_FAILED", e.message, null)
+                        }
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
 
         shareChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SHARE_CHANNEL).apply {
             setMethodCallHandler { call, result ->

@@ -119,14 +119,14 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.blushWhite,
+      backgroundColor: AppColors.bg(context),
       appBar: CustomAppBar(
         title: AppStrings.mergePdfTitle,
         showBackButton: true,
         actions: [
           if (_selectedFiles.isNotEmpty && !_isProcessing)
             IconButton(
-              icon: const Icon(Icons.delete_sweep_outlined, color: AppColors.deepMauve),
+              icon: Icon(Icons.delete_sweep_outlined, color: AppColors.textPrimary(context)),
               tooltip: 'Kosongkan',
               onPressed: () {
                 setState(() {
@@ -146,32 +146,32 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
               padding: const EdgeInsets.all(AppDimensions.spaceL),
               child: RoundedCard(
                 onTap: _isProcessing ? null : _pickPdfs,
-                backgroundColor: AppColors.softPink.withValues(alpha: 0.35),
+                backgroundColor: AppColors.accentPink(context).withValues(alpha: 0.35),
                 padding: const EdgeInsets.all(AppDimensions.spaceXL),
                 child: Column(
                   children: [
                     Container(
                       width: 58.0,
                       height: 58.0,
-                      decoration: const BoxDecoration(
-                        color: AppColors.white,
+                      decoration: BoxDecoration(
+                        color: AppColors.card(context),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.call_merge_rounded,
                         size: AppDimensions.iconL,
-                        color: AppColors.deepMauve,
+                        color: AppColors.textPrimary(context),
                       ),
                     ),
                     const SizedBox(height: AppDimensions.spaceM),
                     Text(
                       'Pilih Berkas PDF',
-                      style: AppTextStyles.title.copyWith(fontSize: 16.0),
+                      style: context.text.title.copyWith(fontSize: 16.0),
                     ),
                     const SizedBox(height: AppDimensions.spaceXS),
                     Text(
                       'Pilih minimal 2 dokumen PDF untuk disatukan menjadi satu berkas rapi.',
-                      style: AppTextStyles.bodySmall,
+                      style: context.text.bodySmall,
                       textAlign: TextAlign.center,
                     ),
                   ],
@@ -225,9 +225,9 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
                   children: [
                     Text(
                       'Urutan Dokumen (${_selectedFiles.length})',
-                      style: AppTextStyles.headline.copyWith(fontSize: 16.0),
+                      style: context.text.headline.copyWith(fontSize: 16.0),
                     ),
-                    Text('Geser untuk atur urutan', style: AppTextStyles.bodySmall),
+                    Text('Geser untuk atur urutan', style: context.text.bodySmall),
                   ],
                 ),
               ),
@@ -261,12 +261,12 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
                           Container(
                             width: 26.0,
                             height: 26.0,
-                            decoration: const BoxDecoration(
-                              color: AppColors.softPink,
+                            decoration: BoxDecoration(
+                              color: AppColors.accentPink(context),
                               shape: BoxShape.circle,
                             ),
                             child: Center(
-                              child: Text('${index + 1}', style: AppTextStyles.badge),
+                              child: Text('${index + 1}', style: context.text.badge),
                             ),
                           ),
                           const SizedBox(width: AppDimensions.spaceM),
@@ -274,21 +274,21 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(file.name, style: AppTextStyles.title.copyWith(fontSize: 13.5)),
-                                Text(FileSizeFormatter.formatBytes(fileSize), style: AppTextStyles.bodySmall),
+                                Text(file.name, style: context.text.title.copyWith(fontSize: 13.5)),
+                                Text(FileSizeFormatter.formatBytes(fileSize), style: context.text.bodySmall),
                               ],
                             ),
                           ),
                           IconButton(
                             icon: const Icon(Icons.close_rounded, size: 18.0),
-                            color: AppColors.textMuted,
+                            color: AppColors.textSub(context),
                             onPressed: () {
                               setState(() {
                                 _selectedFiles.removeAt(index);
                               });
                             },
                           ),
-                          const Icon(Icons.drag_handle_rounded, color: AppColors.textMuted),
+                          Icon(Icons.drag_handle_rounded, color: AppColors.textSub(context)),
                         ],
                       ),
                     ),
@@ -305,7 +305,7 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
           ? Container(
               padding: const EdgeInsets.all(AppDimensions.spaceM),
               decoration: BoxDecoration(
-                color: AppColors.white,
+                color: AppColors.card(context),
                 boxShadow: [
                   BoxShadow(
                     color: AppColors.cardShadow.withValues(alpha: 0.1),
@@ -320,10 +320,10 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
                   height: 52.0,
                   child: ElevatedButton.icon(
                     onPressed: _startMerge,
-                    icon: const Icon(Icons.call_merge_rounded, color: AppColors.white),
+                    icon: Icon(Icons.call_merge_rounded, color: AppColors.card(context)),
                     label: Text(
                       'Gabungkan ${_selectedFiles.length} PDF Sekarang',
-                      style: AppTextStyles.button.copyWith(color: AppColors.white),
+                      style: context.text.button.copyWith(color: AppColors.card(context)),
                     ),
                   ),
                 ),

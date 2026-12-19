@@ -37,6 +37,7 @@ class _BeforeAfterScreenState extends State<BeforeAfterScreen> {
         (MediaQuery.sizeOf(context).width * MediaQuery.devicePixelRatioOf(context) * 2).round();
 
     return Scaffold(
+      backgroundColor: AppColors.bg(context),
       appBar: const CustomAppBar(title: 'Sebelum & Sesudah', showBackButton: true),
       body: Column(
         children: [

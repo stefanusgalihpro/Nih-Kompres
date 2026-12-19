@@ -250,12 +250,12 @@ class _CropRotateScreenState extends State<CropRotateScreen> {
                       const SizedBox(height: AppDimensions.spaceM),
                       Text(
                         'Pilih Foto untuk Dipotong',
-                        style: AppTextStyles.title.copyWith(color: textColor),
+                        style: context.text.title.copyWith(color: textColor),
                       ),
                       const SizedBox(height: AppDimensions.spaceXS),
                       Text(
                         'Atur rasio (1:1, 4:3, 4:6 Pasfoto) atau putar orientasi foto.',
-                        style: AppTextStyles.bodySmall.copyWith(color: subColor),
+                        style: context.text.bodySmall.copyWith(color: subColor),
                         textAlign: TextAlign.center,
                       ),
                     ],
@@ -272,7 +272,7 @@ class _CropRotateScreenState extends State<CropRotateScreen> {
                   decoration: BoxDecoration(
                     color: AppColors.isDark(context)
                         ? AppColors.darkSurface
-                        : AppColors.deepMauve.withValues(alpha: 0.06),
+                        : AppColors.textPrimary(context).withValues(alpha: 0.06),
                     borderRadius: AppDimensions.roundedLarge,
                     border: Border.all(color: AppColors.border(context)),
                   ),
@@ -317,8 +317,8 @@ class _CropRotateScreenState extends State<CropRotateScreen> {
                               },
                               child: Container(
                                 decoration: BoxDecoration(
-                                  border: Border.all(color: AppColors.white, width: 2.0),
-                                  color: AppColors.lavender.withValues(alpha: 0.12),
+                                  border: Border.all(color: AppColors.card(context), width: 2.0),
+                                  color: AppColors.accentLavender(context).withValues(alpha: 0.12),
                                 ),
                               ),
                             ),
@@ -362,7 +362,7 @@ class _CropRotateScreenState extends State<CropRotateScreen> {
                 // Aspect Ratio Presets
                 Text(
                   'Rasio Potong',
-                  style: AppTextStyles.title.copyWith(fontSize: 14.5, color: textColor),
+                  style: context.text.title.copyWith(fontSize: 14.5, color: textColor),
                 ),
                 const SizedBox(height: AppDimensions.spaceS),
                 SingleChildScrollView(
@@ -455,7 +455,7 @@ class _ActionIconBtn extends StatelessWidget {
           children: [
             Icon(icon, color: textColor, size: 22.0),
             const SizedBox(height: 4.0),
-            Text(label, style: AppTextStyles.bodySmall.copyWith(color: textColor, fontSize: 11.5)),
+            Text(label, style: context.text.bodySmall.copyWith(color: textColor, fontSize: 11.5)),
           ],
         ),
       ),

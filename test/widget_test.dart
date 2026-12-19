@@ -38,6 +38,11 @@ void main() {
 
     await tester.pumpWidget(const ProviderScope(child: NihKompressApp()));
 
+    // Layar pembuka menampilkan tanda ORCA STUDIO, lalu pindah ke beranda.
+    expect(find.text(AppStrings.studioName), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1300));
+    await tester.pump(const Duration(milliseconds: 400));
+
     // 1. Verifikasi Branding & Header
     expect(find.text(AppStrings.appName), findsOneWidget);
 

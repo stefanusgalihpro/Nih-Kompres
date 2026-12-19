@@ -11,6 +11,7 @@ import '../../../core/utils/file_size_formatter.dart';
 import '../../../services/storage/file_saver_service.dart';
 import '../../../services/update/update_prefs.dart';
 import '../../../services/update/update_service.dart';
+import '../../shared_widgets/orca_mark.dart';
 import '../../shared_widgets/update_dialog.dart';
 import '../../shared_widgets/custom_app_bar.dart';
 import '../../shared_widgets/rounded_card.dart';
@@ -480,9 +481,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                 ),
                 Divider(height: 1.0, color: AppColors.border(context)),
-                // Tanda studio: teks dengan warna tema yang sudah ada.
-                // Bila logo ORCA STUDIO sudah jadi, ganti Text di bawah dengan Image.asset.
                 ListTile(
+                  leading: const OrcaMark(size: 34.0),
                   title: Text(
                     AppStrings.studioName,
                     style: AppTextStyles.title.copyWith(

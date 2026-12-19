@@ -44,4 +44,16 @@ void main() {
     final parsed = UpdateService.parseLatestRelease(body, '1.0.0')!;
     expect(parsed.assets.single.size, 5);
   });
+
+  test('falls back to the latest-release redirect when the API is rate limited', () {
+    final info = UpdateService.fromLatestRedirect(
+        'https://github.com/stefanusgalihpro/Nih-Kompres/releases/tag/v1.2.0', '1.1.0')!;
+    expect(info.version, '1.2.0');
+    expect(info.apkFor(['arm64-v8a'])!.url,
+        'https://github.com/stefanusgalihpro/Nih-Kompres/releases/download/v1.2.0/NihKompress-v1.2.0-arm64-v8a.apk');
+    expect(info.apkFor(['arm64-v8a'])!.isTrusted, isTrue);
+    expect(info.checksums, isNotNull);
+    expect(UpdateService.fromLatestRedirect('https://github.com/x/releases/tag/v1.1.0', '1.1.0'), isNull);
+    expect(UpdateService.fromLatestRedirect(null, '1.0.0'), isNull);
+  });
 }

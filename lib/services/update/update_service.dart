@@ -7,16 +7,52 @@ class AppUpdateInfo {
   final String version;
   final String releaseNotes;
   final String releaseUrl;
+  final List<ReleaseAsset> assets;
 
   const AppUpdateInfo({
     required this.version,
     required this.releaseNotes,
     required this.releaseUrl,
+    this.assets = const [],
   });
+
+  /// APK yang cocok dengan ABI perangkat (urutan [abis] = prioritas).
+  /// Null bila rilis tidak punya APK yang cocok.
+  ReleaseAsset? apkFor(List<String> abis) {
+    final apks = assets.where((a) => a.name.toLowerCase().endsWith('.apk')).toList();
+    for (final abi in abis) {
+      for (final a in apks) {
+        if (a.name.contains('-$abi')) return a;
+      }
+    }
+    // Rilis dengan satu APK universal.
+    final universal = apks.where((a) => !RegExp(r'arm64|armeabi|x86').hasMatch(a.name)).toList();
+    return universal.length == 1 ? universal.first : null;
+  }
+
+  ReleaseAsset? get checksums {
+    for (final a in assets) {
+      if (a.name.toUpperCase() == 'SHA256SUMS.TXT') return a;
+    }
+    return null;
+  }
 }
 
-/// Mengecek rilis terbaru di GitHub Releases. Hanya memberi tahu: aplikasi
-/// tidak mengunduh atau memasang apa pun, pengguna yang memutuskan.
+/// Berkas yang dilampirkan di GitHub Release.
+class ReleaseAsset {
+  final String name;
+  final String url;
+  final int size;
+
+  const ReleaseAsset({required this.name, required this.url, required this.size});
+
+  /// Hanya unduhan dari rilis repo ini sendiri yang diterima.
+  bool get isTrusted =>
+      url.startsWith('https://github.com/${UpdateService.repo}/releases/download/');
+}
+
+/// Mengecek rilis terbaru di GitHub Releases. Aplikasi hanya memberi tahu;
+/// unduh & pasang terjadi hanya bila pengguna menekan "Perbarui".
 ///
 /// Yang dikirim ke GitHub hanyalah permintaan HTTP biasa ke API rilis publik;
 /// tidak ada berkas atau data pengguna yang ikut terkirim.
@@ -56,6 +92,15 @@ class UpdateService {
       version: latest,
       releaseNotes: (json['body'] as String? ?? '').trim(),
       releaseUrl: json['html_url'] as String? ?? 'https://github.com/$repo/releases/latest',
+      assets: [
+        for (final a in (json['assets'] as List<dynamic>? ?? const []))
+          if (a is Map<String, dynamic> && a['browser_download_url'] is String)
+            ReleaseAsset(
+              name: a['name'] as String? ?? '',
+              url: a['browser_download_url'] as String,
+              size: (a['size'] as num?)?.toInt() ?? 0,
+            ),
+      ],
     );
   }
 

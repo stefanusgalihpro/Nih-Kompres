@@ -1,3 +1,4 @@
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:image/image.dart' as img;
@@ -45,6 +46,10 @@ class DocumentCorners {
 /// Bila hasilnya meragukan, kembali ke seluruh foto: pengguna tetap bisa
 /// menggeser sudutnya sendiri.
 abstract final class DocumentEdgeDetector {
+  /// Versi isolate yang aman dipanggil dari layar: closure hanya membawa [bytes].
+  static Future<DocumentCorners> detectInBackground(Uint8List bytes) =>
+      Isolate.run(() => detect(bytes));
+
   static const int _workSize = 320;
 
   static DocumentCorners detect(Uint8List bytes) {

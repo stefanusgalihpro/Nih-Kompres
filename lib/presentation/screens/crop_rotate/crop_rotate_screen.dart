@@ -150,29 +150,7 @@ class _CropRotateScreenState extends State<CropRotateScreen> {
       final flip = _flipHorizontal;
       final rect = _cropRect;
 
-      await Isolate.run(() {
-        final decoded = img.decodeImage(bytes);
-        if (decoded == null) throw Exception('Gagal membaca gambar.');
-        var current = img.bakeOrientation(decoded);
-
-        if (turns != 0) {
-          current = img.copyRotate(current, angle: turns * 90);
-        }
-        if (flip) {
-          current = img.flipHorizontal(current);
-        }
-
-        final x = (rect.left * current.width).round().clamp(0, current.width - 1);
-        final y = (rect.top * current.height).round().clamp(0, current.height - 1);
-        final maxW = current.width - x;
-        final maxH = current.height - y;
-        final w = (rect.width * current.width).round().clamp(1, maxW > 0 ? maxW : 1);
-        final h = (rect.height * current.height).round().clamp(1, maxH > 0 ? maxH : 1);
-
-        final cropped = img.copyCrop(current, x: x, y: y, width: w, height: h);
-        final outBytes = img.encodeJpg(cropped, quality: 92);
-        File(outPath).writeAsBytesSync(outBytes);
-      });
+      await cropInBackground(bytes, turns, flip, rect, outPath);
 
       if (widget.returnPathOnly && mounted) {
         Navigator.of(context).pop(outPath);
@@ -461,4 +439,32 @@ class _ActionIconBtn extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Berjalan di isolate (publik untuk diuji). Fungsi tingkat atas supaya closure tidak membawa
+/// State layar (yang tidak bisa dikirim ke isolate).
+Future<void> cropInBackground(Uint8List bytes, int turns, bool flip, Rect rect, String outPath) {
+  return Isolate.run(() {
+        final decoded = img.decodeImage(bytes);
+        if (decoded == null) throw Exception('Gagal membaca gambar.');
+        var current = img.bakeOrientation(decoded);
+
+        if (turns != 0) {
+          current = img.copyRotate(current, angle: turns * 90);
+        }
+        if (flip) {
+          current = img.flipHorizontal(current);
+        }
+
+        final x = (rect.left * current.width).round().clamp(0, current.width - 1);
+        final y = (rect.top * current.height).round().clamp(0, current.height - 1);
+        final maxW = current.width - x;
+        final maxH = current.height - y;
+        final w = (rect.width * current.width).round().clamp(1, maxW > 0 ? maxW : 1);
+        final h = (rect.height * current.height).round().clamp(1, maxH > 0 ? maxH : 1);
+
+        final cropped = img.copyCrop(current, x: x, y: y, width: w, height: h);
+        final outBytes = img.encodeJpg(cropped, quality: 92);
+        File(outPath).writeAsBytesSync(outBytes);
+  });
 }

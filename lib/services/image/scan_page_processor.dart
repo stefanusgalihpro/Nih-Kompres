@@ -27,16 +27,17 @@ abstract final class ScanPageProcessor {
     required ScanFilterMode mode,
     required String outputPath,
     int quarterTurns = 0,
+    int maxSide = 2400,
   }) {
     return Isolate.run(() {
-      final out = process(bytes, corners, mode, quarterTurns: quarterTurns);
+      final out = process(bytes, corners, mode, quarterTurns: quarterTurns, maxSide: maxSide);
       File(outputPath).writeAsBytesSync(out);
     });
   }
 
   /// Mengembalikan JPG hasil. Melempar [FormatException] bila foto tidak terbaca.
   static Uint8List process(Uint8List bytes, DocumentCorners corners, ScanFilterMode mode,
-      {int quarterTurns = 0}) {
+      {int quarterTurns = 0, int maxSide = 2400}) {
     final decoded = img.decodeImage(bytes);
     if (decoded == null) throw const FormatException('Foto tidak bisa dibaca.');
     var current = img.bakeOrientation(decoded);
@@ -46,11 +47,11 @@ abstract final class ScanPageProcessor {
     }
 
     // Batasi resolusi supaya RAM aman.
-    if (current.width > 2400 || current.height > 2400) {
+    if (current.width > maxSide || current.height > maxSide) {
       current = img.copyResize(
         current,
-        width: current.width > current.height ? 2400 : null,
-        height: current.height >= current.width ? 2400 : null,
+        width: current.width > current.height ? maxSide : null,
+        height: current.height >= current.width ? maxSide : null,
       );
     }
 

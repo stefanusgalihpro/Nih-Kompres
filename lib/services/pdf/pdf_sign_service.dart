@@ -15,6 +15,7 @@ class PdfSignService {
     required String outputPath,
     required String pngPath,
     required int page,
+    List<int>? pages,
     required double x,
     required double y,
     required double w,
@@ -26,6 +27,7 @@ class PdfSignService {
         'outputPath': outputPath,
         'imagePath': pngPath,
         'page': page,
+        if (pages != null) 'pages': pages,
         'x': x,
         'y': y,
         'w': w,
@@ -87,5 +89,27 @@ class PdfSignService {
         width: (maxX - minX + 2 * pad).clamp(1, out.width),
         height: (maxY - minY + 2 * pad).clamp(1, out.height));
     return Uint8List.fromList(img.encodePng(cropped));
+  }
+
+  /// Tambahkan baris tanggal di bawah tanda tangan (PNG bening).
+  static Future<Uint8List> withDate(Uint8List png, String label) {
+    return Isolate.run(() {
+      final sig = img.decodePng(png)!;
+      final font = img.arial48;
+      var tw = 0;
+      for (final c in label.codeUnits) {
+        tw += font.characters[c]?.xAdvance ?? 26;
+      }
+      // Tinggi baris tanggal ~28% dari tinggi tanda tangan, minimal terbaca.
+      final lineH = (sig.height * 0.28).clamp(24, 400).round();
+      var text = img.Image(width: tw + 8, height: 56, numChannels: 4);
+      img.drawString(text, label, font: font, x: 4, y: 2, color: img.ColorRgba8(20, 30, 90, 255));
+      text = img.copyResize(text, height: lineH, interpolation: img.Interpolation.average);
+      final w = sig.width > text.width ? sig.width : text.width;
+      final out = img.Image(width: w, height: sig.height + lineH + 6, numChannels: 4);
+      img.compositeImage(out, sig, dstX: (w - sig.width) ~/ 2, dstY: 0);
+      img.compositeImage(out, text, dstX: (w - text.width) ~/ 2, dstY: sig.height + 6);
+      return Uint8List.fromList(img.encodePng(out));
+    });
   }
 }

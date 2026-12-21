@@ -12,6 +12,9 @@ import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.multipdf.PDFMergerUtility
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
+import com.tom_roush.pdfbox.pdmodel.PDPage
+import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
+import com.tom_roush.pdfbox.util.Matrix
 import com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
@@ -230,6 +233,7 @@ private val UPDATE_CHANNEL = "com.nihkompress.app/update"
                     val outputPath = call.argument<String>("outputPath")
                     val imagePath = call.argument<String>("imagePath")
                     val page = call.argument<Int>("page") ?: 1
+                    val pageList = call.argument<List<Int>>("pages")
                     val x = call.argument<Double>("x") ?: 0.0
                     val y = call.argument<Double>("y") ?: 0.0
                     val w = call.argument<Double>("w") ?: 0.3
@@ -241,9 +245,11 @@ private val UPDATE_CHANNEL = "com.nihkompress.app/update"
                     thread {
                         try {
                             PDDocument.load(File(filePath)).use { doc ->
-                                val pg = doc.getPage((page - 1).coerceIn(0, doc.numberOfPages - 1))
-                                val box = pg.cropBox
                                 val image = PDImageXObject.createFromFile(imagePath, doc)
+                                val targets = (pageList ?: listOf(page)).filter { it in 1..doc.numberOfPages }.distinct()
+                                for (pn in targets) {
+                                val pg = doc.getPage(pn - 1)
+                                val box = pg.cropBox
                                 PDPageContentStream(doc, pg, PDPageContentStream.AppendMode.APPEND, true, true).use { cs ->
                                     // Halaman yang diputar: koordinat tampilan dipetakan ke koordinat asli.
                                     val rot = ((pg.rotation % 360) + 360) % 360
@@ -271,6 +277,7 @@ private val UPDATE_CHANNEL = "com.nihkompress.app/update"
                                         cs.restoreGraphicsState()
                                     }
                                 }
+                                }
                                 doc.save(File(outputPath))
                             }
                             runOnUiThread { result.success(true) }
@@ -280,6 +287,50 @@ private val UPDATE_CHANNEL = "com.nihkompress.app/update"
                             runOnUiThread { result.error("SIGN_ERROR", e.localizedMessage, null) }
                         }
                     }
+                }
+
+                "organizePdf" -> {
+                    val filePath = call.argument<String>("filePath")
+                    val outputPath = call.argument<String>("outputPath")
+                    val order = call.argument<List<Int>>("order")
+                    val turns = call.argument<List<Int>>("rotations")
+                    val numbers = call.argument<Boolean>("pageNumbers") ?: false
+                    if (filePath == null || outputPath == null || order == null || order.isEmpty()) {
+                        result.error("INVALID_ARGUMENT", "Argumen atur halaman tidak valid", null)
+                        return@setMethodCallHandler
+                    }
+                    thread {
+                        try {
+                            PDDocument.load(File(filePath)).use { src ->
+                                PDDocument().use { out ->
+                                    order.forEachIndexed { i, n ->
+                                        if (n in 1..src.numberOfPages) {
+                                            val pg = out.importPage(src.getPage(n - 1))
+                                            val add = turns?.getOrNull(i) ?: 0
+                                            pg.rotation = (((pg.rotation + add) % 360) + 360) % 360
+                                        }
+                                    }
+                                    if (numbers) {
+                                        val total = out.numberOfPages
+                                        for (i in 0 until total) drawPageNumber(out, out.getPage(i), "${i + 1} / $total")
+                                    }
+                                    out.save(File(outputPath))
+                                }
+                            }
+                            runOnUiThread { result.success(true) }
+                        } catch (e: InvalidPasswordException) {
+                            runOnUiThread { result.error("WRONG_PASSWORD", "PDF terkunci", null) }
+                        } catch (e: Exception) {
+                            runOnUiThread { result.error("ORGANIZE_ERROR", e.localizedMessage, null) }
+                        }
+                    }
+                }
+
+                "deviceMemoryMb" -> {
+                    val am = getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+                    val info = android.app.ActivityManager.MemoryInfo()
+                    am.getMemoryInfo(info)
+                    result.success((info.totalMem / (1024 * 1024)).toInt())
                 }
 
                 "isPdfLocked" -> {
@@ -626,6 +677,34 @@ private val UPDATE_CHANNEL = "com.nihkompress.app/update"
             "pageCount" to actualPages,
             "resultBytes" to outputFile.length()
         )
+    }
+
+    /** Nomor halaman di tengah bawah sesuai tampilan, juga untuk halaman yang diputar. */
+    private fun drawPageNumber(doc: PDDocument, pg: PDPage, label: String) {
+        val box = pg.cropBox
+        val rot = ((pg.rotation % 360) + 360) % 360
+        val visW = if (rot == 90 || rot == 270) box.height else box.width
+        val size = 10f
+        val font = PDType1Font.HELVETICA
+        val tw = font.getStringWidth(label) / 1000f * size
+        // Posisi dalam koordinat tampilan (kiri bawah = 0,0).
+        val vx = (visW - tw) / 2f
+        val vy = 18f
+        val m = Matrix()
+        when (rot) {
+            90 -> { m.translate(box.lowerLeftX + box.width - vy, box.lowerLeftY + vx); m.rotate(Math.toRadians(90.0)) }
+            180 -> { m.translate(box.lowerLeftX + box.width - vx, box.lowerLeftY + box.height - vy); m.rotate(Math.toRadians(180.0)) }
+            270 -> { m.translate(box.lowerLeftX + vy, box.lowerLeftY + box.height - vx); m.rotate(Math.toRadians(270.0)) }
+            else -> m.translate(box.lowerLeftX + vx, box.lowerLeftY + vy)
+        }
+        PDPageContentStream(doc, pg, PDPageContentStream.AppendMode.APPEND, true, true).use { cs ->
+            cs.beginText()
+            cs.setFont(font, size)
+            cs.setNonStrokingColor(0.25f, 0.25f, 0.3f)
+            cs.setTextMatrix(m)
+            cs.showText(label)
+            cs.endText()
+        }
     }
 
     private fun splitPdfDocument(filePath: String, outputPath: String, pages: List<Int>): Map<String, Any> {

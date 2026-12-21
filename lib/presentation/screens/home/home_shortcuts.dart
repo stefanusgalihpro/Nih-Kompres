@@ -22,7 +22,10 @@ enum HomeTool {
   stamp('Tandai KTP', 'Aman dari pinjol & penyalahgunaan', Icons.verified_user_outlined),
   cleanMark('Hapus Tanda Scan', 'Buang tulisan CamScanner', Icons.auto_fix_high_outlined),
   sign('Tanda Tangan PDF', 'Gambar atau foto tanda tangan', Icons.draw_outlined),
-  password('Password PDF', 'Kunci atau buka password', Icons.lock_outline_rounded);
+  password('Password PDF', 'Kunci atau buka password', Icons.lock_outline_rounded),
+  organize('Atur Halaman PDF', 'Putar, hapus, urutkan, nomori', Icons.view_agenda_outlined),
+  ocr('Salin Teks', 'Ambil tulisan dari foto/PDF', Icons.text_snippet_outlined),
+  pasFotoBg('Latar Pas Foto', 'Merah, biru, atau putih', Icons.portrait_outlined);
 
   final String title;
   final String description;

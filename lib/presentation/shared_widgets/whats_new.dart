@@ -9,15 +9,19 @@ import 'custom_app_bar.dart';
 const List<({String version, String title, List<String> items})> kChangelog = [
   (
     version: '1.3.0',
-    title: 'Scanner baru & alat dokumen',
+    title: 'Big update: scanner baru & alat dokumen',
     items: [
       'Scan pakai kamera langsung: tepi kertas kelihatan, jepret otomatis, bisa banyak halaman.',
       'Filter Ajaib: bayangan hilang, kertas jadi putih bersih.',
-      'Atur halaman scan: putar, pindah urutan, hapus.',
+      'Hasil scan bisa dicari & teksnya disalin (OCR, dibaca di HP).',
+      'Salin Teks: ambil tulisan dari foto atau PDF.',
       'Hapus Tanda Scan: buang tulisan "Scanned with CamScanner".',
       'Tandai KTP: tulisan pengaman supaya KTP tidak disalahgunakan.',
-      'Tanda Tangan PDF: gambar dengan jari atau dari foto.',
-      'Password PDF: kunci PDF, atau buka PDF yang kamu tahu password-nya.',
+      'Latar Pas Foto: ganti jadi merah, biru, atau putih.',
+      'Tanda Tangan PDF: gambar atau foto, bisa di semua halaman + tanggal.',
+      'Password PDF: kunci, atau buka PDF yang kamu tahu password-nya.',
+      'Atur Halaman PDF: putar, hapus, urutkan, beri nomor halaman.',
+      'Kualitas Hasil di Pengaturan: mode Tinggi untuk HP yang kuat.',
     ],
   ),
   (

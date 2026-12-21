@@ -34,6 +34,8 @@ class _PdfSignScreenState extends State<PdfSignScreen> {
   double _width = 0.3;
   Size _pageAspect = const Size(1, 1.414);
   bool _busy = false;
+  bool _allPages = false;
+  bool _withDate = false;
   ProcessedFileItem? _saved;
 
   void _snack(String m) {
@@ -107,15 +109,25 @@ class _PdfSignScreenState extends State<PdfSignScreen> {
     setState(() => _busy = true);
     try {
       final tmp = await getTemporaryDirectory();
-      final png = File('${tmp.path}/ttd_${DateTime.now().millisecondsSinceEpoch}.png')..writeAsBytesSync(sig);
+      var bytes = sig;
+      var aspect = _sigAspect;
+      if (_withDate) {
+        final now = DateTime.now();
+        bytes = await PdfSignService.withDate(
+            sig, '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}');
+        final im = await decodeImageFromList(bytes);
+        aspect = im.width / im.height;
+      }
+      final png = File('${tmp.path}/ttd_${DateTime.now().millisecondsSinceEpoch}.png')..writeAsBytesSync(bytes);
       final out = '${tmp.path}/ttd_${DateTime.now().millisecondsSinceEpoch}.pdf';
       final pageRatio = _pageAspect.width / _pageAspect.height;
-      final h = _width / _sigAspect * pageRatio;
+      final h = _width / aspect * pageRatio;
       await PdfSignService().stamp(
         pdfPath: pdf,
         outputPath: out,
         pngPath: png.path,
         page: _page + 1,
+        pages: _allPages ? [for (var i = 1; i <= _pages.length; i++) i] : null,
         x: _pos.dx,
         y: _pos.dy,
         w: _width,
@@ -255,6 +267,28 @@ class _PdfSignScreenState extends State<PdfSignScreen> {
                     ),
                   ),
                 ],
+              ),
+              if (_pages.length > 1)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Tempel di semua halaman'),
+                  subtitle: Text('Posisi sama di tiap halaman, cocok untuk paraf',
+                      style: AppTextStyles.bodySmall.copyWith(color: sub)),
+                  value: _allPages,
+                  onChanged: (v) => setState(() {
+                    _allPages = v;
+                    _saved = null;
+                  }),
+                ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Tambah tanggal hari ini'),
+                subtitle: Text('Di bawah tanda tangan', style: AppTextStyles.bodySmall.copyWith(color: sub)),
+                value: _withDate,
+                onChanged: (v) => setState(() {
+                  _withDate = v;
+                  _saved = null;
+                }),
               ),
               const SizedBox(height: AppDimensions.spaceS),
               if (_saved == null)

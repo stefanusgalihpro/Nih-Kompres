@@ -17,6 +17,8 @@ import '../../../services/storage/file_sharing_service.dart';
 import '../../shared_widgets/custom_app_bar.dart';
 import '../../../services/image/scan_page_processor.dart';
 import 'live_scan_screen.dart';
+import '../../../services/quality_mode.dart';
+import '../../../services/ocr/ocr_service.dart';
 import '../../shared_widgets/preset_selector_chip.dart';
 import '../../shared_widgets/result_summary_card.dart';
 import '../../shared_widgets/rounded_card.dart';
@@ -40,6 +42,9 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
   final Map<String, int> _turns = {};
   ScanFilterMode _filterMode = ScanFilterMode.magic;
   bool _isProcessing = false;
+
+  /// Lapisan teks tak terlihat supaya PDF bisa dicari & disalin.
+  bool _searchable = true;
   File? _generatedPdf;
   int _totalOriginalBytes = 0;
 
@@ -169,6 +174,7 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
       final processedPaths = <String>[];
       int origBytes = 0;
       int failedPages = 0;
+      final maxSide = await Quality.scanMaxSide();
 
       for (int i = 0; i < _scannedPaths.length; i++) {
         final srcPath = _scannedPaths[i];
@@ -194,6 +200,7 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
             mode: mode,
             outputPath: outImgPath,
             quarterTurns: _turns[srcPath] ?? 0,
+            maxSide: maxSide,
           );
         } catch (_) {
           // Halaman ini gagal diproses: pakai foto asli, tapi beri tahu pengguna.
@@ -208,7 +215,25 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
       }
 
       final pdfTempPath = '${tempDir.path}/scan_dokumen_${DateTime.now().millisecondsSinceEpoch}.pdf';
+      Map<String, List<OcrLine>>? ocr;
+      if (_searchable) {
+        ocr = {};
+        final reader = OcrService();
+        try {
+          for (final page in processedPaths) {
+            try {
+              ocr[page] = (await reader.read(page)).lines;
+            } catch (_) {
+              // Halaman tanpa teks terbaca tetap masuk PDF.
+            }
+          }
+        } finally {
+          await reader.close();
+        }
+      }
+
       final pdfFile = await _pdfConverter.imagesToPdf(
+        ocr: ocr,
         imagePaths: processedPaths,
         outputPath: pdfTempPath,
         config: const ImageToPdfConfig(
@@ -332,7 +357,19 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
               );
             }).toList(),
           ),
-          const SizedBox(height: AppDimensions.spaceL),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text('Teks bisa dicari & disalin',
+                style: context.text.body.copyWith(color: AppColors.textPrimary(context))),
+            subtitle: Text('Dibaca di HP, tampilan PDF tetap sama',
+                style: context.text.bodySmall.copyWith(color: AppColors.textSub(context))),
+            value: _searchable,
+            onChanged: (v) => setState(() {
+              _searchable = v;
+              _generatedPdf = null;
+            }),
+          ),
+          const SizedBox(height: AppDimensions.spaceS),
           if (_isProcessing)
             const Center(
               child: Padding(

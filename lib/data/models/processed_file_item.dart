@@ -16,10 +16,13 @@ enum ProcessedFileType {
   markedPdf,
   lockedPdf,
   unlockedPdf,
-  signedPdf;
+  signedPdf,
+  organizedPdf,
+  ocrPdf,
+  passPhoto;
 
   bool get isPdf => switch (this) {
-        compressedPdf || imageToPdf || mergedPdf || scannedPdf || splitPdf || cleanedPdf || markedPdf || lockedPdf || unlockedPdf || signedPdf => true,
+        compressedPdf || imageToPdf || mergedPdf || scannedPdf || splitPdf || cleanedPdf || markedPdf || lockedPdf || unlockedPdf || signedPdf || organizedPdf || ocrPdf => true,
         _ => false,
       };
 }

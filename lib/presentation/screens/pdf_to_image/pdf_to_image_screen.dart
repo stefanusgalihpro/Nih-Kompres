@@ -8,6 +8,7 @@ import '../../../core/theme/text_styles.dart';
 import '../../../core/utils/file_size_formatter.dart';
 import '../../../data/models/processed_file_item.dart';
 import '../../../services/pdf/pdf_to_image_service.dart';
+import '../../../services/quality_mode.dart';
 import '../../../services/storage/file_saver_service.dart';
 import '../../../services/storage/file_sharing_service.dart';
 import '../../shared_widgets/custom_app_bar.dart';
@@ -51,7 +52,7 @@ class _PdfToImageScreenState extends State<PdfToImageScreen> {
     try {
       final tmp = await getTemporaryDirectory();
       final outDir = Directory('${tmp.path}/pdf_pages_${DateTime.now().millisecondsSinceEpoch}');
-      final pages = await PdfToImageService().render(path, outDir.path, dpi: _sharp ? 200 : 150);
+      final pages = await PdfToImageService().render(path, outDir.path, dpi: _sharp ? (await Quality.isHigh() ? 300 : 200) : 150);
       final saver = FileSaverService();
       final saved = <ProcessedFileItem>[];
       for (final page in pages) {

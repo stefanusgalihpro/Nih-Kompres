@@ -12,6 +12,7 @@ import '../../../services/storage/file_saver_service.dart';
 import '../../../services/update/update_prefs.dart';
 import '../../../services/update/update_service.dart';
 import '../donate/donate_screen.dart';
+import '../../../services/quality_mode.dart';
 import '../../shared_widgets/whats_new.dart';
 import '../../shared_widgets/orca_mark.dart';
 import '../../shared_widgets/update_dialog.dart';
@@ -413,6 +414,34 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         )
                       : null,
                   onTap: _isCheckingUpdate ? null : _checkUpdateNow,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppDimensions.spaceL),
+
+          // Kualitas proses
+          _SectionLabel('Kualitas Hasil', textColor),
+          const SizedBox(height: AppDimensions.spaceS),
+          RoundedCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<QualityMode>(
+                    showSelectedIcon: false,
+                    segments: [
+                      for (final m in QualityMode.values) ButtonSegment(value: m, label: Text(m.label)),
+                    ],
+                    selected: {ref.watch(qualityModeProvider)},
+                    onSelectionChanged: (v) => ref.read(qualityModeProvider.notifier).set(v.first),
+                  ),
+                ),
+                const SizedBox(height: AppDimensions.spaceS),
+                Text(
+                  ref.watch(qualityModeProvider).description,
+                  style: AppTextStyles.bodySmall.copyWith(color: subColor),
                 ),
               ],
             ),

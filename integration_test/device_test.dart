@@ -24,6 +24,9 @@ import 'package:nih_kompress/services/pdf/pdf_split_service.dart';
 import 'package:nih_kompress/services/pdf/pdf_to_image_service.dart';
 import 'package:nih_kompress/services/pdf/pdf_password_service.dart';
 import 'package:nih_kompress/services/pdf/pdf_sign_service.dart';
+import 'package:nih_kompress/services/pdf/pdf_organize_service.dart';
+import 'package:nih_kompress/services/ocr/ocr_service.dart';
+import 'package:nih_kompress/services/image/background_replace_service.dart';
 import 'package:path_provider/path_provider.dart';
 
 late Directory dir;
@@ -105,6 +108,42 @@ void main() {
     expect(c.b, greaterThan(c.r + 20), reason: 'tinta biru tanda tangan muncul di halaman 2');
   });
 
+  testWidgets('Organize: reorder, rotate, delete, page numbers', (t) async {
+    final pdf = await makePdf('org', 3);
+    final out = '${dir.path}/org_out.pdf';
+    await PdfOrganizeService().organize(input: pdf, output: out, order: [3, 1], rotations: [90, 0], pageNumbers: true);
+    expect((await PdfCompressorService().inspectPdf(out)).pageCount, 2);
+    final pages = await PdfToImageService().render(out, '${dir.path}/org_pages');
+    final first = img.decodeJpg(File(pages[0]).readAsBytesSync())!;
+    expect(first.width, greaterThan(first.height), reason: 'halaman 1 diputar 90°');
+  });
+
+  testWidgets('OCR reads text and the PDF gets a hidden text layer', (t) async {
+    final im = img.Image(width: 1200, height: 500);
+    img.fill(im, color: img.ColorRgb8(255, 255, 255));
+    img.drawString(im, 'NIH KOMPRESS 2026', font: img.arial48, x: 100, y: 200, color: img.ColorRgb8(0, 0, 0));
+    final path = '${dir.path}/ocr.jpg';
+    File(path).writeAsBytesSync(img.encodeJpg(im));
+    final reader = OcrService();
+    final r = await reader.read(path);
+    await reader.close();
+    expect(r.text.toUpperCase(), contains('KOMPRESS'));
+    expect(r.lines, isNotEmpty);
+    final pdf = await PdfConverterService().imagesToPdf(imagePaths: [path], ocr: {path: r.lines}, outputPath: '${dir.path}/ocr.pdf');
+    final info = await PdfCompressorService().inspectPdf(pdf.path);
+    expect(info.hasSearchableText, isTrue, reason: 'PDF punya teks');
+  });
+
+  testWidgets('Selfie segmentation runs on device', (t) async {
+    final path = noisyPhoto('selfie.jpg', 600, 800);
+    final work = '${dir.path}/selfie_work.jpg';
+    await BackgroundReplaceService.prepare(path, work);
+    final mask = await BackgroundReplaceService().segment(work);
+    expect(mask.confidences.length, mask.width * mask.height);
+    final out = await BackgroundReplaceService.compose(work, mask, 0x1C5DAB);
+    expect(img.decodeJpg(out), isNotNull);
+  });
+
   testWidgets('Huge photo is downscaled natively', (t) async {
     final bytes = File(noisyPhoto('huge.jpg', 6000, 4000)).readAsBytesSync();
     final out = await const NativeImageDownscaler().downscaleIfHuge(bytes);
@@ -159,7 +198,7 @@ void main() {
     for (final title in [
       'Kompres Foto', 'Kompres PDF', 'Berkas Portal', 'Scan Dokumen', 'Ubah Format',
       'Potong & Putar', 'Hapus EXIF', 'KTP Depan-Belakang', 'Foto ke PDF', 'Gabung PDF',
-      'Pisah PDF', 'PDF ke Gambar', 'Tandai KTP', 'Hapus Tanda Scan', 'Tanda Tangan PDF', 'Password PDF',
+      'Pisah PDF', 'PDF ke Gambar', 'Tandai KTP', 'Hapus Tanda Scan', 'Tanda Tangan PDF', 'Password PDF', 'Latar Pas Foto', 'Salin Teks', 'Atur Halaman PDF',
     ]) {
       final f = find.text(title);
       if (f.evaluate().isEmpty) {

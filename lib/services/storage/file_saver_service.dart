@@ -69,7 +69,9 @@ class FileSaverService {
             fileType == ProcessedFileType.convertedImage ||
             fileType == ProcessedFileType.croppedImage ||
             fileType == ProcessedFileType.exifCleanedImage ||
-            fileType == ProcessedFileType.pdfToImage) {
+            fileType == ProcessedFileType.pdfToImage ||
+            fileType == ProcessedFileType.cleanedImage ||
+            fileType == ProcessedFileType.markedImage) {
           candidateDir = Directory('/storage/emulated/0/Pictures/NihKompress');
         } else {
           candidateDir = Directory('/storage/emulated/0/Download/NihKompress');
@@ -131,6 +133,11 @@ class FileSaverService {
       ProcessedFileType.splitPdf => '_ekstrak',
       ProcessedFileType.ktpCombined => '_ktp',
       ProcessedFileType.pdfToImage => '_halaman',
+      ProcessedFileType.cleanedPdf || ProcessedFileType.cleanedImage => '_bersih',
+      ProcessedFileType.markedImage || ProcessedFileType.markedPdf => '_ditandai',
+      ProcessedFileType.lockedPdf => '_terkunci',
+      ProcessedFileType.unlockedPdf => '_terbuka',
+      ProcessedFileType.signedPdf => '_ttd',
     };
 
     var candidateName = '${baseName}_nihkompress$tag$ext';

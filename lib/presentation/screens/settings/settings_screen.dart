@@ -12,6 +12,7 @@ import '../../../services/storage/file_saver_service.dart';
 import '../../../services/update/update_prefs.dart';
 import '../../../services/update/update_service.dart';
 import '../donate/donate_screen.dart';
+import '../../shared_widgets/whats_new.dart';
 import '../../shared_widgets/orca_mark.dart';
 import '../../shared_widgets/update_dialog.dart';
 import '../../shared_widgets/custom_app_bar.dart';
@@ -460,6 +461,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
           // Tentang Aplikasi
           _SectionLabel('Tentang Aplikasi', textColor),
+          const SizedBox(height: AppDimensions.spaceS),
+          RoundedCard(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              leading: Icon(Icons.history_edu_rounded, color: textColor),
+              title: Text('Riwayat Versi',
+                  style: AppTextStyles.title.copyWith(fontSize: 14.0, color: textColor)),
+              subtitle: Text('Apa saja yang berubah tiap update',
+                  style: AppTextStyles.bodySmall.copyWith(color: subColor)),
+              trailing: Icon(Icons.chevron_right_rounded, color: subColor),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const ChangelogScreen()),
+              ),
+            ),
+          ),
           const SizedBox(height: AppDimensions.spaceS),
           RoundedCard(
             padding: EdgeInsets.zero,

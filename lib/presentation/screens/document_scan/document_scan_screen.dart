@@ -16,6 +16,7 @@ import '../../../services/storage/file_saver_service.dart';
 import '../../../services/storage/file_sharing_service.dart';
 import '../../shared_widgets/custom_app_bar.dart';
 import '../../../services/image/scan_page_processor.dart';
+import 'live_scan_screen.dart';
 import '../../shared_widgets/preset_selector_chip.dart';
 import '../../shared_widgets/result_summary_card.dart';
 import '../../shared_widgets/rounded_card.dart';
@@ -34,31 +35,24 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
 
   /// Sudut kertas per halaman (hasil deteksi otomatis atau geseran pengguna).
   final Map<String, DocumentCorners> _corners = {};
-  ScanFilterMode _filterMode = ScanFilterMode.bwDocument;
+
+  /// Putaran per halaman, kelipatan 90°.
+  final Map<String, int> _turns = {};
+  ScanFilterMode _filterMode = ScanFilterMode.magic;
   bool _isProcessing = false;
   File? _generatedPdf;
   int _totalOriginalBytes = 0;
 
   Future<void> _captureFromCamera() async {
-    try {
-      final XFile? photo = await _picker.pickImage(
-        source: ImageSource.camera,
-        imageQuality: 95,
-      );
-      if (photo != null && mounted) {
-        setState(() {
-          _scannedPaths.add(photo.path);
-          _generatedPdf = null;
-        });
-        _detectEdges([photo.path]);
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal membuka kamera: $e')),
-        );
-      }
-    }
+    final shots = await Navigator.of(context).push<List<String>>(
+      MaterialPageRoute(builder: (_) => const LiveScanScreen()),
+    );
+    if (shots == null || shots.isEmpty || !mounted) return;
+    setState(() {
+      _scannedPaths.addAll(shots);
+      _generatedPdf = null;
+    });
+    _detectEdges(shots);
   }
 
   Future<void> _pickFromGallery() async {
@@ -92,6 +86,57 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
       } catch (_) {
         // Deteksi gagal: halaman dipakai utuh.
       }
+    }
+  }
+
+  void _move(int from, int to) {
+    if (to < 0 || to >= _scannedPaths.length) return;
+    setState(() {
+      _scannedPaths.insert(to, _scannedPaths.removeAt(from));
+      _generatedPdf = null;
+    });
+  }
+
+  /// Menu per halaman: atur tepi, putar, geser urutan, hapus.
+  Future<void> _pageMenu(int idx) async {
+    final path = _scannedPaths[idx];
+    final last = _scannedPaths.length - 1;
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(leading: const Icon(Icons.crop), title: const Text('Atur tepi kertas'), onTap: () => Navigator.pop(ctx, 'crop')),
+            ListTile(leading: const Icon(Icons.rotate_right_rounded), title: const Text('Putar 90°'), onTap: () => Navigator.pop(ctx, 'rotate')),
+            if (idx > 0)
+              ListTile(leading: const Icon(Icons.arrow_back_rounded), title: const Text('Pindah ke depan'), onTap: () => Navigator.pop(ctx, 'left')),
+            if (idx < last)
+              ListTile(leading: const Icon(Icons.arrow_forward_rounded), title: const Text('Pindah ke belakang'), onTap: () => Navigator.pop(ctx, 'right')),
+            ListTile(leading: const Icon(Icons.delete_outline_rounded), title: const Text('Hapus halaman'), onTap: () => Navigator.pop(ctx, 'delete')),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || action == null) return;
+    switch (action) {
+      case 'crop':
+        await _adjustCorners(path);
+      case 'rotate':
+        setState(() {
+          _turns[path] = ((_turns[path] ?? 0) + 1) % 4;
+          _generatedPdf = null;
+        });
+      case 'left':
+        _move(idx, idx - 1);
+      case 'right':
+        _move(idx, idx + 1);
+      case 'delete':
+        setState(() {
+          _scannedPaths.removeAt(idx);
+          _generatedPdf = null;
+        });
     }
   }
 
@@ -133,7 +178,7 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
         origBytes += bytes.length;
 
         final corners = _corners[srcPath] ?? DocumentCorners.full;
-        if (_filterMode == ScanFilterMode.original && corners.isFull) {
+        if (_filterMode == ScanFilterMode.original && corners.isFull && (_turns[srcPath] ?? 0) % 4 == 0) {
           processedPaths.add(srcPath);
           continue;
         }
@@ -148,6 +193,7 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
             corners: corners,
             mode: mode,
             outputPath: outImgPath,
+            quarterTurns: _turns[srcPath] ?? 0,
           );
         } catch (_) {
           // Halaman ini gagal diproses: pakai foto asli, tapi beri tahu pengguna.
@@ -328,13 +374,16 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
                   fit: StackFit.expand,
                   children: [
                     GestureDetector(
-                      onTap: () => _adjustCorners(_scannedPaths[idx]),
+                      onTap: () => _pageMenu(idx),
                       child: ClipRRect(
                         borderRadius: AppDimensions.roundedMedium,
-                        child: Image.file(
-                          File(_scannedPaths[idx]),
-                          fit: BoxFit.cover,
-                          cacheWidth: 400,
+                        child: RotatedBox(
+                          quarterTurns: _turns[_scannedPaths[idx]] ?? 0,
+                          child: Image.file(
+                            File(_scannedPaths[idx]),
+                            fit: BoxFit.cover,
+                            cacheWidth: 400,
+                          ),
                         ),
                       ),
                     ),
@@ -389,7 +438,7 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: AppDimensions.spaceXL),
               child: Text(
-                'Ambil foto dokumen atau struk. Tepi kertas dideteksi otomatis, ketuk halaman untuk mengaturnya.',
+                'Ambil foto dokumen atau struk. Tepi kertas dideteksi otomatis, ketuk halaman untuk atur tepi, putar, atau ubah urutan.',
                 style: context.text.bodySmall.copyWith(color: subColor),
                 textAlign: TextAlign.center,
               ),

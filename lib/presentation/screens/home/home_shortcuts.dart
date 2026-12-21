@@ -18,7 +18,11 @@ enum HomeTool {
   imageToPdf(AppStrings.imageToPdfTitle, AppStrings.imageToPdfDesc, Icons.collections_bookmark_outlined),
   merge(AppStrings.mergePdfTitle, AppStrings.mergePdfDesc, Icons.call_merge_rounded),
   split(AppStrings.splitPdfTitle, AppStrings.splitPdfDesc, Icons.content_cut_rounded),
-  pdfToImage('PDF ke Gambar', 'Tiap halaman jadi JPG', Icons.image_outlined);
+  pdfToImage('PDF ke Gambar', 'Tiap halaman jadi JPG', Icons.image_outlined),
+  stamp('Tandai KTP', 'Aman dari pinjol & penyalahgunaan', Icons.verified_user_outlined),
+  cleanMark('Hapus Tanda Scan', 'Buang tulisan CamScanner', Icons.auto_fix_high_outlined),
+  sign('Tanda Tangan PDF', 'Gambar atau foto tanda tangan', Icons.draw_outlined),
+  password('Password PDF', 'Kunci atau buka password', Icons.lock_outline_rounded);
 
   final String title;
   final String description;

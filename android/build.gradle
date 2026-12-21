@@ -13,6 +13,16 @@ subprojects {
     project.evaluationDependsOn(':app')
 }
 
+// Plugin kamera (CameraX) butuh concurrent-futures saat kompilasi Java-nya,
+// tapi tidak mendeklarasikannya sendiri. Tanpa ini build gagal.
+subprojects { p ->
+    if (p.name == 'camera_android_camerax') {
+        p.plugins.withId('com.android.library') {
+            p.dependencies.add('compileOnly', 'androidx.concurrent:concurrent-futures:1.2.0')
+        }
+    }
+}
+
 tasks.register("clean", Delete) {
     delete rootProject.buildDir
 }

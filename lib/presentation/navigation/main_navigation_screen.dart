@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../shared_widgets/whats_new.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_strings.dart';
 import '../screens/crop_rotate/crop_rotate_screen.dart';
@@ -39,11 +40,13 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         _openShared(initial);
         return;
       }
-      if (await OnboardingScreen.shouldShow() && mounted) {
+      final freshInstall = await OnboardingScreen.shouldShow();
+      if (freshInstall && mounted) {
         await Navigator.of(context).push(
           MaterialPageRoute(fullscreenDialog: true, builder: (_) => const OnboardingScreen()),
         );
       }
+      if (mounted) await WhatsNew.maybeShow(context, freshInstall: freshInstall);
       if (mounted) await autoCheckForUpdate(context);
     });
   }

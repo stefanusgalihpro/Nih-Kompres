@@ -5,6 +5,10 @@ import '../../../core/constants/app_dimensions.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../../core/theme/text_styles.dart';
 import '../ktp_combine/ktp_combine_screen.dart';
+import '../pdf_password/pdf_password_screen.dart';
+import '../pdf_sign/pdf_sign_screen.dart';
+import '../stamp/stamp_screen.dart';
+import '../watermark_clean/watermark_clean_screen.dart';
 import '../pdf_to_image/pdf_to_image_screen.dart';
 import '../portal/portal_presets_screen.dart';
 import 'home_shortcuts.dart';
@@ -54,6 +58,10 @@ class HomeScreen extends ConsumerWidget {
       HomeTool.merge => onMergePdfTap,
       HomeTool.split => onSplitPdfTap,
       HomeTool.pdfToImage => () => _push(context, const PdfToImageScreen()),
+      HomeTool.stamp => () => _push(context, const StampScreen()),
+      HomeTool.cleanMark => () => _push(context, const WatermarkCleanScreen()),
+      HomeTool.sign => () => _push(context, const PdfSignScreen()),
+      HomeTool.password => () => _push(context, const PdfPasswordScreen()),
     };
     action?.call();
   }
@@ -229,6 +237,22 @@ class HomeScreen extends ConsumerWidget {
                     darkTint: AppColors.darkLavender,
                     onTap: onScanDocumentTap ?? () {},
                   ),
+                  SoftToolTile(
+                    title: HomeTool.stamp.title,
+                    description: HomeTool.stamp.description,
+                    icon: HomeTool.stamp.icon,
+                    lightTint: AppColors.lavender,
+                    darkTint: AppColors.darkLavender,
+                    onTap: () => _push(context, const StampScreen()),
+                  ),
+                  SoftToolTile(
+                    title: HomeTool.cleanMark.title,
+                    description: HomeTool.cleanMark.description,
+                    icon: HomeTool.cleanMark.icon,
+                    lightTint: AppColors.softPink,
+                    darkTint: AppColors.darkPink,
+                    onTap: () => _push(context, const WatermarkCleanScreen()),
+                  ),
                 ],
               ),
             ),
@@ -359,6 +383,22 @@ class HomeScreen extends ConsumerWidget {
                     lightTint: AppColors.softPink,
                     darkTint: AppColors.darkPink,
                     onTap: () => _push(context, const PdfToImageScreen()),
+                  ),
+                  SoftToolTile(
+                    title: HomeTool.sign.title,
+                    description: HomeTool.sign.description,
+                    icon: HomeTool.sign.icon,
+                    lightTint: AppColors.lavender,
+                    darkTint: AppColors.darkLavender,
+                    onTap: () => _push(context, const PdfSignScreen()),
+                  ),
+                  SoftToolTile(
+                    title: HomeTool.password.title,
+                    description: HomeTool.password.description,
+                    icon: HomeTool.password.icon,
+                    lightTint: AppColors.softPink,
+                    darkTint: AppColors.darkPink,
+                    onTap: () => _push(context, const PdfPasswordScreen()),
                   ),
                 ],
               ),

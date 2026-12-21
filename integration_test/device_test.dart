@@ -195,6 +195,11 @@ void main() {
       await t.tap(find.text('Lewati'));
       await t.pumpAndSettle();
     }
+    // Tutup catatan "Yang baru" bila muncul.
+    if (find.text('Oke').evaluate().isNotEmpty) {
+      await t.tap(find.text('Oke'));
+      await t.pumpAndSettle();
+    }
     for (final title in [
       'Kompres Foto', 'Kompres PDF', 'Berkas Portal', 'Scan Dokumen', 'Ubah Format',
       'Potong & Putar', 'Hapus EXIF', 'KTP Depan-Belakang', 'Foto ke PDF', 'Gabung PDF',
@@ -202,7 +207,11 @@ void main() {
     ]) {
       final f = find.text(title);
       if (f.evaluate().isEmpty) {
-        await t.scrollUntilVisible(f, 300, scrollable: find.byType(Scrollable).first);
+        try {
+          await t.scrollUntilVisible(f, 300, scrollable: find.byType(Scrollable).first, maxScrolls: 15);
+        } catch (_) {
+          await t.scrollUntilVisible(f, -300, scrollable: find.byType(Scrollable).first, maxScrolls: 30);
+        }
       }
       await t.tap(f.first);
       await t.pumpAndSettle();

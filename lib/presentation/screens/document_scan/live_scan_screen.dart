@@ -46,7 +46,7 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
           enableAudio: false, imageFormatGroup: ImageFormatGroup.yuv420);
       await c.initialize();
       await c.setFlashMode(FlashMode.off);
-      if (!mounted) return c.dispose();
+      if (!mounted) return await c.dispose();
       setState(() => _cam = c);
       await c.startImageStream(_onFrame);
     } catch (e) {

@@ -11,6 +11,7 @@ import '../../../core/utils/file_size_formatter.dart';
 import '../../../services/storage/file_saver_service.dart';
 import '../../../services/update/update_prefs.dart';
 import '../../../services/update/update_service.dart';
+import '../donate/donate_screen.dart';
 import '../../shared_widgets/orca_mark.dart';
 import '../../shared_widgets/update_dialog.dart';
 import '../../shared_widgets/custom_app_bar.dart';
@@ -434,6 +435,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               trailing: Icon(Icons.open_in_new_rounded, size: 18.0, color: subColor),
               onTap: _openFeedback,
+            ),
+          ),
+          const SizedBox(height: AppDimensions.spaceS),
+          RoundedCard(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              leading: const Text('🥔', style: TextStyle(fontSize: 22)),
+              title: Text(
+                'Traktir Cimol Kentang',
+                style: AppTextStyles.title.copyWith(fontSize: 14.0, color: textColor),
+              ),
+              subtitle: Text(
+                'Kalau Nih Kompress kebantu, boleh traktir seikhlasnya',
+                style: AppTextStyles.bodySmall.copyWith(color: subColor),
+              ),
+              trailing: Icon(Icons.chevron_right_rounded, color: subColor),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const DonateScreen()),
+              ),
             ),
           ),
           const SizedBox(height: AppDimensions.spaceL),

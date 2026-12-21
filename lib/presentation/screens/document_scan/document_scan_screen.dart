@@ -1,7 +1,5 @@
 import 'dart:io';
-import 'dart:isolate';
 import 'package:flutter/material.dart';
-import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../../core/constants/app_colors.dart';
@@ -17,19 +15,10 @@ import '../../../services/pdf/pdf_models.dart';
 import '../../../services/storage/file_saver_service.dart';
 import '../../../services/storage/file_sharing_service.dart';
 import '../../shared_widgets/custom_app_bar.dart';
+import '../../../services/image/scan_page_processor.dart';
 import '../../shared_widgets/preset_selector_chip.dart';
 import '../../shared_widgets/result_summary_card.dart';
 import '../../shared_widgets/rounded_card.dart';
-
-enum ScanFilterMode {
-  bwDocument('Dokumen B&W'),
-  grayscale('Abu-abu'),
-  enhanced('Cerah & Tajam'),
-  original('Asli');
-
-  final String label;
-  const ScanFilterMode(this.label);
-}
 
 class DocumentScanScreen extends StatefulWidget {
   const DocumentScanScreen({super.key});
@@ -96,7 +85,7 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
     for (final path in paths) {
       try {
         final bytes = await const NativeImageDownscaler().downscaleIfHuge(await File(path).readAsBytes());
-        final corners = await Isolate.run(() => DocumentEdgeDetector.detect(bytes));
+        final corners = await DocumentEdgeDetector.detectInBackground(bytes);
         if (mounted && _scannedPaths.contains(path) && !_corners.containsKey(path)) {
           setState(() => _corners[path] = corners);
         }
@@ -134,6 +123,7 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
       final tempDir = await getTemporaryDirectory();
       final processedPaths = <String>[];
       int origBytes = 0;
+      int failedPages = 0;
 
       for (int i = 0; i < _scannedPaths.length; i++) {
         final srcPath = _scannedPaths[i];
@@ -153,44 +143,15 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
         try {
           // Foto kamera raksasa diperkecil native dulu supaya decode Dart hemat RAM.
           final workingBytes = await const NativeImageDownscaler().downscaleIfHuge(bytes);
-          await Isolate.run(() {
-            final decoded = img.decodeImage(workingBytes);
-            if (decoded == null) return;
-            var current = img.bakeOrientation(decoded);
-
-            // Potong dan luruskan kertas sesuai sudut yang terdeteksi / diatur.
-            if (!corners.isFull) {
-              current = DocumentEdgeDetector.straighten(current, corners);
-            }
-
-            // Batasi resolusi maksimal untuk menjaga stabilitas memori jika foto dari kamera sangat besar
-            if (current.width > 2400 || current.height > 2400) {
-              current = img.copyResize(
-                current,
-                width: current.width > current.height ? 2400 : null,
-                height: current.height >= current.width ? 2400 : null,
-              );
-            }
-
-            switch (mode) {
-              case ScanFilterMode.bwDocument:
-                current = img.grayscale(current);
-                current = img.contrast(current, contrast: 160);
-                break;
-              case ScanFilterMode.grayscale:
-                current = img.grayscale(current);
-                break;
-              case ScanFilterMode.enhanced:
-                current = img.adjustColor(current, contrast: 1.25, brightness: 1.05);
-                break;
-              case ScanFilterMode.original:
-                break;
-            }
-
-            File(outImgPath).writeAsBytesSync(img.encodeJpg(current, quality: 88));
-          });
+          await ScanPageProcessor.processToFile(
+            bytes: workingBytes,
+            corners: corners,
+            mode: mode,
+            outputPath: outImgPath,
+          );
         } catch (_) {
-          // Fallback jika pemrosesan filter gagal, gunakan file asli
+          // Halaman ini gagal diproses: pakai foto asli, tapi beri tahu pengguna.
+          failedPages++;
           processedPaths.add(srcPath);
           continue;
         }
@@ -225,8 +186,10 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
           _isProcessing = false;
         });
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Dokumen scan berhasil disimpan sebagai PDF!'),
+          SnackBar(
+            content: Text(failedPages == 0
+                ? 'Dokumen scan berhasil disimpan sebagai PDF!'
+                : 'PDF tersimpan, tapi filter gagal di $failedPages halaman (dipakai foto asli).'),
             backgroundColor: AppColors.deepMauve,
           ),
         );

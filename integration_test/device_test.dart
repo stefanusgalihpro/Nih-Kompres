@@ -1,0 +1,148 @@
+// Test di HP/emulator Android: menjalankan kode native (PdfBox, PdfRenderer,
+// downscaler, encoder WebP) dan membuka semua layar alat.
+import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
+import 'dart:ui';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+import 'package:integration_test/integration_test.dart';
+import 'package:nih_kompress/app.dart';
+import 'package:nih_kompress/data/models/conversion_format.dart';
+import 'package:nih_kompress/presentation/screens/crop_rotate/crop_rotate_screen.dart';
+import 'package:nih_kompress/services/image/document_edge_detector.dart';
+import 'package:nih_kompress/services/image/image_converter_service.dart';
+import 'package:nih_kompress/services/image/image_models.dart';
+import 'package:nih_kompress/services/image/native_image_downscaler.dart';
+import 'package:nih_kompress/services/image/scan_page_processor.dart';
+import 'package:nih_kompress/services/pdf/pdf_compressor_service.dart';
+import 'package:nih_kompress/services/pdf/pdf_converter_service.dart';
+import 'package:nih_kompress/services/pdf/pdf_merge_service.dart';
+import 'package:nih_kompress/services/pdf/pdf_split_service.dart';
+import 'package:nih_kompress/services/pdf/pdf_to_image_service.dart';
+import 'package:path_provider/path_provider.dart';
+
+late Directory dir;
+
+String noisyPhoto(String name, int w, int h) {
+  final rnd = Random(1);
+  final im = img.Image(width: w, height: h);
+  for (final p in im) {
+    p
+      ..r = (p.x * 255 ~/ w + rnd.nextInt(60)).clamp(0, 255)
+      ..g = (p.y * 255 ~/ h + rnd.nextInt(60)).clamp(0, 255)
+      ..b = rnd.nextInt(255);
+  }
+  final path = '${dir.path}/$name';
+  File(path).writeAsBytesSync(img.encodeJpg(im, quality: 95));
+  return path;
+}
+
+Future<String> makePdf(String name, int pages) async {
+  final images = [for (var i = 0; i < pages; i++) noisyPhoto('$name$i.jpg', 1600, 2200)];
+  final f = await PdfConverterService().imagesToPdf(imagePaths: images, outputPath: '${dir.path}/$name.pdf');
+  return f.path;
+}
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() async {
+    dir = Directory('${(await getTemporaryDirectory()).path}/device_test')..createSync(recursive: true);
+  });
+
+  testWidgets('PDF: inspect, compress to target, split, merge, render to images', (t) async {
+    final pdf = await makePdf('doc', 3);
+    final original = File(pdf).lengthSync();
+
+    final info = await PdfCompressorService().inspectPdf(pdf);
+    expect(info.pageCount, 3);
+
+    final res = await PdfCompressorService().compressPdf(
+        inputPath: pdf, outputPath: '${dir.path}/doc_small.pdf', targetBytes: 500 * 1024);
+    expect(File(res.outputPath).existsSync(), isTrue);
+    expect(res.resultBytes, lessThan(original), reason: 'asli $original, hasil ${res.resultBytes}');
+
+    final split = await PdfSplitService()
+        .extractPages(inputPath: pdf, outputPath: '${dir.path}/doc_p2.pdf', pages: [2]);
+    expect((await PdfCompressorService().inspectPdf(split.path)).pageCount, 1);
+
+    final merged = await PdfMergeService()
+        .mergePdfs(inputPaths: [pdf, split.path], outputPath: '${dir.path}/merged.pdf');
+    expect((await PdfCompressorService().inspectPdf(merged.path)).pageCount, 4);
+
+    final pages = await PdfToImageService().render(pdf, '${dir.path}/pages');
+    expect(pages.length, 3);
+    expect(img.decodeJpg(File(pages.first).readAsBytesSync()), isNotNull);
+  });
+
+  testWidgets('Huge photo is downscaled natively', (t) async {
+    final bytes = File(noisyPhoto('huge.jpg', 6000, 4000)).readAsBytesSync();
+    final out = await const NativeImageDownscaler().downscaleIfHuge(bytes);
+    final decoded = img.decodeJpg(out)!;
+    expect(max(decoded.width, decoded.height), lessThanOrEqualTo(4096));
+  });
+
+  testWidgets('Convert to real WebP natively', (t) async {
+    final path = noisyPhoto('w.jpg', 800, 600);
+    final item = await ImageConverterService().convertSingleImage(
+      item: ImageProcessingItem(id: 'w', originalPath: path, fileName: 'w.jpg', originalBytes: File(path).lengthSync()),
+      outputPath: '${dir.path}/w.webp',
+      options: const ImageConversionOptions(targetFormat: ConversionFormat.webp),
+    );
+    expect(item.status, ImageProcessingStatus.success, reason: item.errorMessage);
+    final head = File(item.resultPath!).readAsBytesSync().sublist(8, 12);
+    expect(String.fromCharCodes(head), 'WEBP');
+  });
+
+  testWidgets('Scan: edge detection and B&W filter in background', (t) async {
+    final page = img.Image(width: 900, height: 1200);
+    img.fill(page, color: img.ColorRgb8(60, 60, 60));
+    img.fillRect(page, x1: 150, y1: 200, x2: 750, y2: 1000, color: img.ColorRgb8(235, 215, 170));
+    final bytes = Uint8List.fromList(img.encodeJpg(page));
+    final corners = await DocumentEdgeDetector.detectInBackground(bytes);
+    expect(corners.isFull, isFalse, reason: 'kertas harus terdeteksi');
+    final out = '${dir.path}/scan.jpg';
+    await ScanPageProcessor.processToFile(
+        bytes: bytes, corners: corners, mode: ScanFilterMode.bwDocument, outputPath: out);
+    final px = img.decodeJpg(File(out).readAsBytesSync())!;
+    final c = px.getPixel(px.width ~/ 2, px.height ~/ 2);
+    expect((c.r - c.b).abs(), lessThan(8));
+  });
+
+  testWidgets('Crop in background', (t) async {
+    final bytes = File(noisyPhoto('c.jpg', 800, 600)).readAsBytesSync();
+    final out = '${dir.path}/c_out.jpg';
+    await cropInBackground(bytes, 1, false, const Rect.fromLTWH(0, 0, 0.5, 0.5), out);
+    final r = img.decodeJpg(File(out).readAsBytesSync())!;
+    expect([r.width, r.height], [300, 400]);
+  });
+
+  testWidgets('Every tool screen opens without errors', (t) async {
+    await t.pumpWidget(const ProviderScope(child: NihKompressApp()));
+    await t.pump(const Duration(seconds: 2));
+    await t.pumpAndSettle();
+    // Lewati perkenalan bila muncul.
+    if (find.text('Lewati').evaluate().isNotEmpty) {
+      await t.tap(find.text('Lewati'));
+      await t.pumpAndSettle();
+    }
+    for (final title in [
+      'Kompres Foto', 'Kompres PDF', 'Berkas Portal', 'Scan Dokumen', 'Ubah Format',
+      'Potong & Putar', 'Hapus EXIF', 'KTP Depan-Belakang', 'Foto ke PDF', 'Gabung PDF',
+      'Pisah PDF', 'PDF ke Gambar',
+    ]) {
+      final f = find.text(title);
+      if (f.evaluate().isEmpty) {
+        await t.scrollUntilVisible(f, 300, scrollable: find.byType(Scrollable).first);
+      }
+      await t.tap(f.first);
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull, reason: title);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+    }
+  });
+}

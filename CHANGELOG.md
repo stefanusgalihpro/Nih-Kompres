@@ -1,0 +1,36 @@
+# Catatan Perubahan
+
+Semua perubahan Nih Kompress per versi. Detail lengkap tiap rilis ada di `docs/releases/`.
+Di aplikasi: Pengaturan → Riwayat Versi.
+
+## v1.3.0
+Big update: scanner baru & alat dokumen.
+- Scan pakai kamera langsung: tepi kertas terlihat, jepret otomatis, banyak halaman.
+- Filter Ajaib: bayangan hilang, kertas putih bersih.
+- Atur halaman scan: putar, pindah urutan, hapus.
+- OCR: hasil scan bisa dicari dan teksnya disalin (model di dalam aplikasi).
+- Salin Teks: ambil tulisan dari foto atau PDF.
+- Hapus Tanda Scan: buang tulisan "Scanned with CamScanner" dari hasil scan sendiri.
+- Tandai KTP & dokumen: tulisan pengaman supaya salinan tidak disalahgunakan.
+- Latar Pas Foto: merah, biru, atau putih, lalu langsung atur ukuran pas foto.
+- Tanda Tangan PDF: gambar atau foto, bisa di semua halaman, plus tanggal.
+- Password PDF: kunci, atau buka PDF yang kamu tahu password-nya.
+- Atur Halaman PDF: putar, hapus, urutkan, nomor halaman.
+- Kualitas Hasil (Otomatis/Hemat/Tinggi): scan 4000 px dan PDF ke Gambar 300 DPI di HP yang kuat.
+- Layar "Yang baru" sekali setiap habis update, plus Riwayat Versi di Pengaturan.
+
+## v1.2.1
+- Perbaikan: filter B&W Scan Dokumen sekarang beneran hitam-putih.
+- Perbaikan: Potong & Putar lebih stabil.
+- Shortcut Beranda bisa diatur sendiri (sampai 4).
+- Traktir Cimol Kentang (donasi sukarela QRIS).
+
+## v1.2.0
+- Berkas Portal: CPNS/PPPK, Prakerja, lamaran kerja.
+- KTP Depan-Belakang jadi satu halaman A4.
+- PDF ke Gambar.
+- Tampilan Kompres Foto & PDF lebih ringkas.
+
+## v1.1.0
+- Rilis publik pertama: kompres & konversi foto dan PDF dengan target ukuran, pas foto,
+  Hapus EXIF, Scan Dokumen, Foto ke PDF, Gabung & Pisah PDF, pembaruan dari dalam aplikasi.

@@ -1,0 +1,143 @@
+import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../core/constants/app_colors.dart';
+import '../../core/theme/text_styles.dart';
+import 'custom_app_bar.dart';
+
+/// Catatan per versi. Versi terbaru di atas. Tambah entri tiap rilis.
+const List<({String version, String title, List<String> items})> kChangelog = [
+  (
+    version: '1.3.0',
+    title: 'Big update: scanner baru & alat dokumen',
+    items: [
+      'Scan pakai kamera langsung: tepi kertas kelihatan, jepret otomatis, bisa banyak halaman.',
+      'Filter Ajaib: bayangan hilang, kertas jadi putih bersih.',
+      'Hasil scan bisa dicari & teksnya disalin (OCR, dibaca di HP).',
+      'Salin Teks: ambil tulisan dari foto atau PDF.',
+      'Hapus Tanda Scan: buang tulisan "Scanned with CamScanner".',
+      'Tandai KTP: tulisan pengaman supaya KTP tidak disalahgunakan.',
+      'Latar Pas Foto: ganti jadi merah, biru, atau putih.',
+      'Tanda Tangan PDF: gambar atau foto, bisa di semua halaman + tanggal.',
+      'Password PDF: kunci, atau buka PDF yang kamu tahu password-nya.',
+      'Atur Halaman PDF: putar, hapus, urutkan, beri nomor halaman.',
+      'Kualitas Hasil di Pengaturan: mode Tinggi untuk HP yang kuat.',
+    ],
+  ),
+  (
+    version: '1.2.1',
+    title: 'Perbaikan & shortcut',
+    items: [
+      'Filter B&W di Scan Dokumen sekarang beneran hitam-putih.',
+      'Potong & Putar lebih stabil.',
+      'Shortcut Beranda bisa diatur sendiri (sampai 4).',
+      'Traktir Cimol Kentang di Pengaturan.',
+    ],
+  ),
+  (
+    version: '1.2.0',
+    title: 'Siapin berkas lebih cepat',
+    items: [
+      'Berkas Portal: CPNS/PPPK, Prakerja, lamaran kerja.',
+      'KTP Depan-Belakang jadi satu halaman.',
+      'PDF ke Gambar.',
+      'Tampilan Kompres Foto & PDF lebih ringkas.',
+    ],
+  ),
+  (
+    version: '1.1.0',
+    title: 'Rilis publik pertama',
+    items: [
+      'Kompres & konversi foto dan PDF dengan target ukuran.',
+      'Pas foto, Hapus EXIF, Scan Dokumen, Foto ke PDF, Gabung & Pisah PDF.',
+      'Pembaruan dari dalam aplikasi.',
+    ],
+  ),
+];
+
+const _kSeenKey = 'whats_new_seen_version';
+
+abstract final class WhatsNew {
+  /// Tampilkan sekali setelah update. Instal baru (baru lihat perkenalan)
+  /// tidak perlu melihatnya.
+  static Future<void> maybeShow(BuildContext context, {required bool freshInstall}) async {
+    final prefs = await SharedPreferences.getInstance();
+    final current = (await PackageInfo.fromPlatform()).version;
+    final seen = prefs.getString(_kSeenKey);
+    await prefs.setString(_kSeenKey, current);
+    if (freshInstall || seen == current || !context.mounted) return;
+    final entry = kChangelog.where((e) => e.version == current).firstOrNull;
+    if (entry == null) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Yang baru di v${entry.version}'),
+        content: SingleChildScrollView(child: _Items(entry.items)),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChangelogScreen()));
+            },
+            child: const Text('Semua versi'),
+          ),
+          FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Oke')),
+        ],
+      ),
+    );
+  }
+}
+
+class _Items extends StatelessWidget {
+  final List<String> items;
+  const _Items(this.items);
+
+  @override
+  Widget build(BuildContext context) {
+    final text = AppColors.textPrimary(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final i in items)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('•  ', style: AppTextStyles.body.copyWith(color: text)),
+                Expanded(child: Text(i, style: AppTextStyles.body.copyWith(color: text, height: 1.4))),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Riwayat semua versi.
+class ChangelogScreen extends StatelessWidget {
+  const ChangelogScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final text = AppColors.textPrimary(context);
+    final sub = AppColors.textSub(context);
+    return Scaffold(
+      backgroundColor: AppColors.bg(context),
+      appBar: const CustomAppBar(title: 'Riwayat Versi'),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          for (final e in kChangelog) ...[
+            Text('v${e.version}', style: AppTextStyles.headline.copyWith(fontSize: 18, color: text)),
+            Text(e.title, style: AppTextStyles.bodySmall.copyWith(color: sub)),
+            const SizedBox(height: 10),
+            _Items(e.items),
+            const SizedBox(height: 20),
+          ],
+        ],
+      ),
+    );
+  }
+}

@@ -11,6 +11,13 @@ import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.multipdf.PDFMergerUtility
 import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
+import com.tom_roush.pdfbox.pdmodel.PDPage
+import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
+import com.tom_roush.pdfbox.util.Matrix
+import com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission
+import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
+import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import io.flutter.embedding.android.FlutterActivity
@@ -217,6 +224,162 @@ private val UPDATE_CHANNEL = "com.nihkompress.app/update"
                             runOnUiThread { result.success(splitResult) }
                         } catch (e: Exception) {
                             runOnUiThread { result.error("SPLIT_ERROR", e.localizedMessage, null) }
+                        }
+                    }
+                }
+
+                "stampImageOnPdf" -> {
+                    val filePath = call.argument<String>("filePath")
+                    val outputPath = call.argument<String>("outputPath")
+                    val imagePath = call.argument<String>("imagePath")
+                    val page = call.argument<Int>("page") ?: 1
+                    val pageList = call.argument<List<Int>>("pages")
+                    val x = call.argument<Double>("x") ?: 0.0
+                    val y = call.argument<Double>("y") ?: 0.0
+                    val w = call.argument<Double>("w") ?: 0.3
+                    val h = call.argument<Double>("h") ?: 0.1
+                    if (filePath == null || outputPath == null || imagePath == null) {
+                        result.error("INVALID_ARGUMENT", "Argumen tanda tangan tidak valid", null)
+                        return@setMethodCallHandler
+                    }
+                    thread {
+                        try {
+                            PDDocument.load(File(filePath)).use { doc ->
+                                val image = PDImageXObject.createFromFile(imagePath, doc)
+                                val targets = (pageList ?: listOf(page)).filter { it in 1..doc.numberOfPages }.distinct()
+                                for (pn in targets) {
+                                val pg = doc.getPage(pn - 1)
+                                val box = pg.cropBox
+                                PDPageContentStream(doc, pg, PDPageContentStream.AppendMode.APPEND, true, true).use { cs ->
+                                    // Halaman yang diputar: koordinat tampilan dipetakan ke koordinat asli.
+                                    val rot = ((pg.rotation % 360) + 360) % 360
+                                    val pw = box.width; val ph = box.height
+                                    val (dx, dy, dw, dh) = when (rot) {
+                                        90 -> listOf(y * pw, x * ph, h * pw, w * ph)
+                                        180 -> listOf((1 - x - w) * pw, y * ph, w * pw, h * ph)
+                                        270 -> listOf((1 - y - h) * pw, (1 - x - w) * ph, h * pw, w * ph)
+                                        else -> listOf(x * pw, (1 - y - h) * ph, w * pw, h * ph)
+                                    }.map { it.toFloat() }
+                                    if (rot == 0 || rot == 180) {
+                                        cs.drawImage(image, box.lowerLeftX + dx, box.lowerLeftY + dy, dw, dh)
+                                    } else {
+                                        cs.saveGraphicsState()
+                                        val m = com.tom_roush.pdfbox.util.Matrix()
+                                        if (rot == 90) {
+                                            m.translate(box.lowerLeftX + dx + dw, box.lowerLeftY + dy)
+                                            m.rotate(Math.toRadians(90.0))
+                                        } else {
+                                            m.translate(box.lowerLeftX + dx, box.lowerLeftY + dy + dh)
+                                            m.rotate(Math.toRadians(-90.0))
+                                        }
+                                        m.scale(dh, dw)
+                                        cs.drawImage(image, m)
+                                        cs.restoreGraphicsState()
+                                    }
+                                }
+                                }
+                                doc.save(File(outputPath))
+                            }
+                            runOnUiThread { result.success(true) }
+                        } catch (e: InvalidPasswordException) {
+                            runOnUiThread { result.error("WRONG_PASSWORD", "PDF terkunci", null) }
+                        } catch (e: Exception) {
+                            runOnUiThread { result.error("SIGN_ERROR", e.localizedMessage, null) }
+                        }
+                    }
+                }
+
+                "organizePdf" -> {
+                    val filePath = call.argument<String>("filePath")
+                    val outputPath = call.argument<String>("outputPath")
+                    val order = call.argument<List<Int>>("order")
+                    val turns = call.argument<List<Int>>("rotations")
+                    val numbers = call.argument<Boolean>("pageNumbers") ?: false
+                    if (filePath == null || outputPath == null || order == null || order.isEmpty()) {
+                        result.error("INVALID_ARGUMENT", "Argumen atur halaman tidak valid", null)
+                        return@setMethodCallHandler
+                    }
+                    thread {
+                        try {
+                            PDDocument.load(File(filePath)).use { src ->
+                                PDDocument().use { out ->
+                                    order.forEachIndexed { i, n ->
+                                        if (n in 1..src.numberOfPages) {
+                                            val pg = out.importPage(src.getPage(n - 1))
+                                            val add = turns?.getOrNull(i) ?: 0
+                                            pg.rotation = (((pg.rotation + add) % 360) + 360) % 360
+                                        }
+                                    }
+                                    if (numbers) {
+                                        val total = out.numberOfPages
+                                        for (i in 0 until total) drawPageNumber(out, out.getPage(i), "${i + 1} / $total")
+                                    }
+                                    out.save(File(outputPath))
+                                }
+                            }
+                            runOnUiThread { result.success(true) }
+                        } catch (e: InvalidPasswordException) {
+                            runOnUiThread { result.error("WRONG_PASSWORD", "PDF terkunci", null) }
+                        } catch (e: Exception) {
+                            runOnUiThread { result.error("ORGANIZE_ERROR", e.localizedMessage, null) }
+                        }
+                    }
+                }
+
+                "deviceMemoryMb" -> {
+                    val am = getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+                    val info = android.app.ActivityManager.MemoryInfo()
+                    am.getMemoryInfo(info)
+                    result.success((info.totalMem / (1024 * 1024)).toInt())
+                }
+
+                "isPdfLocked" -> {
+                    val filePath = call.argument<String>("filePath")
+                    if (filePath == null) {
+                        result.error("INVALID_ARGUMENT", "filePath kosong", null)
+                        return@setMethodCallHandler
+                    }
+                    thread {
+                        val locked = try {
+                            PDDocument.load(File(filePath)).use { false }
+                        } catch (e: InvalidPasswordException) {
+                            true
+                        } catch (e: Exception) {
+                            false
+                        }
+                        runOnUiThread { result.success(locked) }
+                    }
+                }
+
+                "lockPdf", "unlockPdf" -> {
+                    val filePath = call.argument<String>("filePath")
+                    val outputPath = call.argument<String>("outputPath")
+                    val password = call.argument<String>("password")
+                    if (filePath == null || outputPath == null || password.isNullOrEmpty()) {
+                        result.error("INVALID_ARGUMENT", "Argumen password PDF tidak valid", null)
+                        return@setMethodCallHandler
+                    }
+                    val lock = call.method == "lockPdf"
+                    thread {
+                        try {
+                            if (lock) {
+                                PDDocument.load(File(filePath)).use { doc ->
+                                    val policy = StandardProtectionPolicy(password, password, AccessPermission())
+                                    policy.encryptionKeyLength = 128
+                                    doc.protect(policy)
+                                    doc.save(File(outputPath))
+                                }
+                            } else {
+                                PDDocument.load(File(filePath), password).use { doc ->
+                                    doc.isAllSecurityToBeRemoved = true
+                                    doc.save(File(outputPath))
+                                }
+                            }
+                            runOnUiThread { result.success(true) }
+                        } catch (e: InvalidPasswordException) {
+                            runOnUiThread { result.error("WRONG_PASSWORD", "Password salah", null) }
+                        } catch (e: Exception) {
+                            runOnUiThread { result.error("PASSWORD_ERROR", e.localizedMessage, null) }
                         }
                     }
                 }
@@ -514,6 +677,34 @@ private val UPDATE_CHANNEL = "com.nihkompress.app/update"
             "pageCount" to actualPages,
             "resultBytes" to outputFile.length()
         )
+    }
+
+    /** Nomor halaman di tengah bawah sesuai tampilan, juga untuk halaman yang diputar. */
+    private fun drawPageNumber(doc: PDDocument, pg: PDPage, label: String) {
+        val box = pg.cropBox
+        val rot = ((pg.rotation % 360) + 360) % 360
+        val visW = if (rot == 90 || rot == 270) box.height else box.width
+        val size = 10f
+        val font = PDType1Font.HELVETICA
+        val tw = font.getStringWidth(label) / 1000f * size
+        // Posisi dalam koordinat tampilan (kiri bawah = 0,0).
+        val vx = (visW - tw) / 2f
+        val vy = 18f
+        val m = Matrix()
+        when (rot) {
+            90 -> { m.translate(box.lowerLeftX + box.width - vy, box.lowerLeftY + vx); m.rotate(Math.toRadians(90.0)) }
+            180 -> { m.translate(box.lowerLeftX + box.width - vx, box.lowerLeftY + box.height - vy); m.rotate(Math.toRadians(180.0)) }
+            270 -> { m.translate(box.lowerLeftX + vy, box.lowerLeftY + box.height - vx); m.rotate(Math.toRadians(270.0)) }
+            else -> m.translate(box.lowerLeftX + vx, box.lowerLeftY + vy)
+        }
+        PDPageContentStream(doc, pg, PDPageContentStream.AppendMode.APPEND, true, true).use { cs ->
+            cs.beginText()
+            cs.setFont(font, size)
+            cs.setNonStrokingColor(0.25f, 0.25f, 0.3f)
+            cs.setTextMatrix(m)
+            cs.showText(label)
+            cs.endText()
+        }
     }
 
     private fun splitPdfDocument(filePath: String, outputPath: String, pages: List<Int>): Map<String, Any> {

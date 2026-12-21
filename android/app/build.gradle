@@ -91,4 +91,6 @@ flutter {
 dependencies {
     // Apache 2.0 open-source engine for PDF manipulation & compression without rasterization
     implementation 'com.tom-roush:pdfbox-android:2.0.27.0'
+    // Dibutuhkan plugin kamera (CameraX) saat kompilasi
+    implementation 'androidx.concurrent:concurrent-futures:1.2.0'
 }

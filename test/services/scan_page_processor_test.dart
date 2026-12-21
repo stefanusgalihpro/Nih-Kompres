@@ -39,4 +39,20 @@ void main() {
     expect(paper.b, greaterThan(240));
     expect((paper.r - paper.b).abs(), lessThan(8));
   });
+
+  test('Ajaib removes a shadow: dark and bright paper end up equally white', () {
+    final im = img.Image(width: 400, height: 300);
+    for (final p in im) {
+      // Kertas 230 di kanan, bayangan 120 di kiri (bertahap).
+      final v = 120 + (110 * p.x / 399);
+      p..r = v..g = v * 0.97..b = v * 0.9;
+    }
+    img.fillRect(im, x1: 40, y1: 140, x2: 360, y2: 150, color: img.ColorRgb8(20, 20, 90));
+    final out = ScanPageProcessor.magicClean(im);
+    expect(out.getPixel(10, 30).r, greaterThan(235), reason: 'area bayangan jadi putih');
+    expect(out.getPixel(390, 30).r, greaterThan(235));
+    final ink = out.getPixel(200, 145);
+    expect(ink.r, lessThan(90), reason: 'tinta tetap gelap');
+    expect(ink.b, greaterThan(ink.r), reason: 'warna tinta tetap biru');
+  });
 }

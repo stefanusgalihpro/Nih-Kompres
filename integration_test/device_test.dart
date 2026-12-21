@@ -22,6 +22,11 @@ import 'package:nih_kompress/services/pdf/pdf_converter_service.dart';
 import 'package:nih_kompress/services/pdf/pdf_merge_service.dart';
 import 'package:nih_kompress/services/pdf/pdf_split_service.dart';
 import 'package:nih_kompress/services/pdf/pdf_to_image_service.dart';
+import 'package:nih_kompress/services/pdf/pdf_password_service.dart';
+import 'package:nih_kompress/services/pdf/pdf_sign_service.dart';
+import 'package:nih_kompress/services/pdf/pdf_organize_service.dart';
+import 'package:nih_kompress/services/ocr/ocr_service.dart';
+import 'package:nih_kompress/services/image/background_replace_service.dart';
 import 'package:path_provider/path_provider.dart';
 
 late Directory dir;
@@ -78,6 +83,67 @@ void main() {
     expect(img.decodeJpg(File(pages.first).readAsBytesSync()), isNotNull);
   });
 
+  testWidgets('PDF password lock, wrong password, unlock; signature stamp', (t) async {
+    final pdf = await makePdf('pw', 2);
+    final svc = PdfPasswordService();
+    expect(await svc.isLocked(pdf), isFalse);
+    final locked = '${dir.path}/pw_locked.pdf';
+    await svc.lock(pdf, locked, 'rahasia123');
+    expect(await svc.isLocked(locked), isTrue);
+    await expectLater(svc.unlock(locked, '${dir.path}/x.pdf', 'salah'), throwsA(isA<WrongPasswordException>()));
+    final open = '${dir.path}/pw_open.pdf';
+    await svc.unlock(locked, open, 'rahasia123');
+    expect(await svc.isLocked(open), isFalse);
+    expect((await PdfCompressorService().inspectPdf(open)).pageCount, 2);
+
+    final sig = img.Image(width: 300, height: 100, numChannels: 4);
+    img.fillRect(sig, x1: 10, y1: 40, x2: 290, y2: 60, color: img.ColorRgba8(20, 30, 90, 255));
+    final png = '${dir.path}/sig.png';
+    File(png).writeAsBytesSync(img.encodePng(sig));
+    final signed = '${dir.path}/signed.pdf';
+    await PdfSignService().stamp(pdfPath: pdf, outputPath: signed, pngPath: png, page: 2, x: 0.5, y: 0.8, w: 0.3, h: 0.07);
+    final pages = await PdfToImageService().render(signed, '${dir.path}/signed_pages');
+    final p2 = img.decodeJpg(File(pages[1]).readAsBytesSync())!;
+    final c = p2.getPixel((p2.width * 0.65).round(), (p2.height * 0.835).round());
+    expect(c.b, greaterThan(c.r + 20), reason: 'tinta biru tanda tangan muncul di halaman 2');
+  });
+
+  testWidgets('Organize: reorder, rotate, delete, page numbers', (t) async {
+    final pdf = await makePdf('org', 3);
+    final out = '${dir.path}/org_out.pdf';
+    await PdfOrganizeService().organize(input: pdf, output: out, order: [3, 1], rotations: [90, 0], pageNumbers: true);
+    expect((await PdfCompressorService().inspectPdf(out)).pageCount, 2);
+    final pages = await PdfToImageService().render(out, '${dir.path}/org_pages');
+    final first = img.decodeJpg(File(pages[0]).readAsBytesSync())!;
+    expect(first.width, greaterThan(first.height), reason: 'halaman 1 diputar 90°');
+  });
+
+  testWidgets('OCR reads text and the PDF gets a hidden text layer', (t) async {
+    final im = img.Image(width: 1200, height: 500);
+    img.fill(im, color: img.ColorRgb8(255, 255, 255));
+    img.drawString(im, 'NIH KOMPRESS 2026', font: img.arial48, x: 100, y: 200, color: img.ColorRgb8(0, 0, 0));
+    final path = '${dir.path}/ocr.jpg';
+    File(path).writeAsBytesSync(img.encodeJpg(im));
+    final reader = OcrService();
+    final r = await reader.read(path);
+    await reader.close();
+    expect(r.text.toUpperCase(), contains('KOMPRESS'));
+    expect(r.lines, isNotEmpty);
+    final pdf = await PdfConverterService().imagesToPdf(imagePaths: [path], ocr: {path: r.lines}, outputPath: '${dir.path}/ocr.pdf');
+    final info = await PdfCompressorService().inspectPdf(pdf.path);
+    expect(info.hasSearchableText, isTrue, reason: 'PDF punya teks');
+  });
+
+  testWidgets('Selfie segmentation runs on device', (t) async {
+    final path = noisyPhoto('selfie.jpg', 600, 800);
+    final work = '${dir.path}/selfie_work.jpg';
+    await BackgroundReplaceService.prepare(path, work);
+    final mask = await BackgroundReplaceService().segment(work);
+    expect(mask.confidences.length, mask.width * mask.height);
+    final out = await BackgroundReplaceService.compose(work, mask, 0x1C5DAB);
+    expect(img.decodeJpg(out), isNotNull);
+  });
+
   testWidgets('Huge photo is downscaled natively', (t) async {
     final bytes = File(noisyPhoto('huge.jpg', 6000, 4000)).readAsBytesSync();
     final out = await const NativeImageDownscaler().downscaleIfHuge(bytes);
@@ -129,14 +195,23 @@ void main() {
       await t.tap(find.text('Lewati'));
       await t.pumpAndSettle();
     }
+    // Tutup catatan "Yang baru" bila muncul.
+    if (find.text('Oke').evaluate().isNotEmpty) {
+      await t.tap(find.text('Oke'));
+      await t.pumpAndSettle();
+    }
     for (final title in [
       'Kompres Foto', 'Kompres PDF', 'Berkas Portal', 'Scan Dokumen', 'Ubah Format',
       'Potong & Putar', 'Hapus EXIF', 'KTP Depan-Belakang', 'Foto ke PDF', 'Gabung PDF',
-      'Pisah PDF', 'PDF ke Gambar',
+      'Pisah PDF', 'PDF ke Gambar', 'Tandai KTP', 'Hapus Tanda Scan', 'Tanda Tangan PDF', 'Password PDF', 'Latar Pas Foto', 'Salin Teks', 'Atur Halaman PDF',
     ]) {
       final f = find.text(title);
       if (f.evaluate().isEmpty) {
-        await t.scrollUntilVisible(f, 300, scrollable: find.byType(Scrollable).first);
+        try {
+          await t.scrollUntilVisible(f, 300, scrollable: find.byType(Scrollable).first, maxScrolls: 15);
+        } catch (_) {
+          await t.scrollUntilVisible(f, -300, scrollable: find.byType(Scrollable).first, maxScrolls: 30);
+        }
       }
       await t.tap(f.first);
       await t.pumpAndSettle();

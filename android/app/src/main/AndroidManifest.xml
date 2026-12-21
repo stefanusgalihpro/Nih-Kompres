@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Internet HANYA untuk cek & unduh versi baru dari GitHub Releases (cek otomatis bisa dimatikan).
          Semua berkas tetap diproses 100% di perangkat dan tidak pernah diunggah. -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -14,6 +15,19 @@
         android:label="Nih Kompress"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- Janji "lokal": ML Kit membawa pengirim statistik Google
+             (datatransport). Pengirimnya dicopot supaya tidak ada data
+             pemakaian yang keluar dari HP. OCR & pas foto tetap jalan. -->
+        <service
+            android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
+            tools:node="remove" />
+        <service
+            android:name="com.google.android.datatransport.runtime.scheduling.jobscheduling.JobInfoSchedulerService"
+            tools:node="remove" />
+        <receiver
+            android:name="com.google.android.datatransport.runtime.scheduling.jobscheduling.AlarmManagerSchedulerBroadcastReceiver"
+            tools:node="remove" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

@@ -29,7 +29,7 @@ void main() {
 
   testWidgets('Homepage renders Nih Kompress branding, Quick Compress, and More Tools',
       (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.physicalSize = const Size(1080, 3400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
       tester.view.resetPhysicalSize();
@@ -58,7 +58,7 @@ void main() {
     expect(find.text(AppStrings.convertImageTitle), findsOneWidget);
     expect(find.text(AppStrings.imageToPdfTitle), findsOneWidget);
     expect(find.text(AppStrings.mergePdfTitle), findsOneWidget);
-    expect(find.byType(SoftToolTile), findsNWidgets(10));
+    expect(find.byType(SoftToolTile), findsNWidgets(17));
 
     // 4. Verifikasi Navigasi Bottom Navigation
     expect(find.text(AppStrings.navHome), findsOneWidget);

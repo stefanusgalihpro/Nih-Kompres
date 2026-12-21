@@ -7,7 +7,7 @@ abstract final class AppStrings {
   // Studio & kredit pembuat. Ganti nilai di sini bila nama berubah.
   static const String studioName = 'ORCA STUDIO';
   static const String creatorName = 'stefanusgalihpro';
-  static const String creatorCredit = 'Ide & konsep: $creatorName';
+  static const String creatorCredit = 'vibe coding by $creatorName';
   static const String studioMark = 'Sebuah karya $studioName';
 
   // Masukan pengguna

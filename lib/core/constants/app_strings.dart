@@ -8,7 +8,6 @@ abstract final class AppStrings {
   static const String studioName = 'ORCA STUDIO';
   static const String creatorName = 'stefanusgalihpro';
   static const String creatorCredit = 'vibe coding by $creatorName';
-  static const String studioMark = 'Sebuah karya $studioName';
 
   // Masukan pengguna
   static const String feedbackUrl = 'https://github.com/stefanusgalihpro/Nih-Kompres/issues/new';

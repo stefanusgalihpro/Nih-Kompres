@@ -565,13 +565,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ],
             ),
           ),
-          const SizedBox(height: AppDimensions.spaceM),
-          Center(
-            child: Text(
-              AppStrings.studioMark,
-              style: AppTextStyles.bodySmall.copyWith(color: subColor),
-            ),
-          ),
           const SizedBox(height: 80.0),
         ],
       ),

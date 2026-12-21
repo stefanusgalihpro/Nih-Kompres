@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_dimensions.dart';
 import '../../../core/constants/app_strings.dart';
@@ -6,10 +7,11 @@ import '../../../core/theme/text_styles.dart';
 import '../ktp_combine/ktp_combine_screen.dart';
 import '../pdf_to_image/pdf_to_image_screen.dart';
 import '../portal/portal_presets_screen.dart';
+import 'home_shortcuts.dart';
 import 'widgets/quick_compress_card.dart';
 import 'widgets/soft_tool_tile.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends ConsumerWidget {
   final VoidCallback? onSettingsTap;
   final VoidCallback? onCompressImageTap;
   final VoidCallback? onCompressPdfTap;
@@ -38,8 +40,27 @@ class HomeScreen extends StatelessWidget {
   void _push(BuildContext context, Widget screen) =>
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
 
+  void _openTool(BuildContext context, HomeTool tool) {
+    final VoidCallback? action = switch (tool) {
+      HomeTool.compressImage => onCompressImageTap,
+      HomeTool.compressPdf => onCompressPdfTap,
+      HomeTool.portal => () => _push(context, const PortalPresetsScreen()),
+      HomeTool.scan => onScanDocumentTap,
+      HomeTool.convert => onConvertImageTap,
+      HomeTool.crop => onCropRotateTap,
+      HomeTool.exif => onExifCleanerTap,
+      HomeTool.ktp => () => _push(context, const KtpCombineScreen()),
+      HomeTool.imageToPdf => onImageToPdfTap,
+      HomeTool.merge => onMergePdfTap,
+      HomeTool.split => onSplitPdfTap,
+      HomeTool.pdfToImage => () => _push(context, const PdfToImageScreen()),
+    };
+    action?.call();
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final shortcuts = ref.watch(homeShortcutsProvider);
     final textColor = AppColors.textPrimary(context);
     final subColor = AppColors.textSub(context);
 
@@ -133,43 +154,34 @@ class HomeScreen extends StatelessWidget {
                   AppDimensions.spaceL,
                   AppDimensions.spaceS,
                 ),
-                child: Text(
-                  AppStrings.sectionQuickCompress,
-                  style: AppTextStyles.title.copyWith(
-                    fontSize: 15.0,
-                    fontWeight: FontWeight.w700,
-                    color: textColor,
-                  ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        AppStrings.sectionQuickCompress,
+                        style: AppTextStyles.title.copyWith(
+                          fontSize: 15.0,
+                          fontWeight: FontWeight.w700,
+                          color: textColor,
+                        ),
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => ShortcutEditorSheet.show(context),
+                      icon: Icon(Icons.edit_outlined, size: 16.0, color: subColor),
+                      label: Text('Atur', style: AppTextStyles.bodySmall.copyWith(color: subColor, fontWeight: FontWeight.w600)),
+                      style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                    ),
+                  ],
                 ),
               ),
             ),
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spaceL),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: QuickCompressCard(
-                        title: AppStrings.compressImageTitle,
-                        description: AppStrings.compressImageDesc,
-                        icon: Icons.photo_size_select_small_rounded,
-                        lightBackgroundColor: AppColors.lavender,
-                        darkBackgroundColor: AppColors.darkLavender,
-                        onTap: onCompressImageTap ?? () {},
-                      ),
-                    ),
-                    const SizedBox(width: AppDimensions.spaceM),
-                    Expanded(
-                      child: QuickCompressCard(
-                        title: AppStrings.compressPdfTitle,
-                        description: AppStrings.compressPdfDesc,
-                        icon: Icons.picture_as_pdf_rounded,
-                        lightBackgroundColor: AppColors.softPink,
-                        darkBackgroundColor: AppColors.darkPink,
-                        onTap: onCompressPdfTap ?? () {},
-                      ),
-                    ),
-                  ],
+                child: _ShortcutGrid(
+                  tools: shortcuts,
+                  onTap: (t) => _openTool(context, t),
                 ),
               ),
             ),
@@ -355,5 +367,48 @@ class HomeScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Kartu shortcut: dua per baris, warna lavender dan pink bergantian
+/// (palet terkunci). Baris ganjil terakhir melebar penuh.
+class _ShortcutGrid extends StatelessWidget {
+  final List<HomeTool> tools;
+  final ValueChanged<HomeTool> onTap;
+  const _ShortcutGrid({required this.tools, required this.onTap});
+
+  Widget _card(int i) {
+    final t = tools[i];
+    // Pola papan catur: tetangga selalu beda warna.
+    final pink = ((i ~/ 2) + i % 2).isOdd;
+    return QuickCompressCard(
+      title: t.cardTitle,
+      description: t.description,
+      icon: t.icon,
+      lightBackgroundColor: pink ? AppColors.softPink : AppColors.lavender,
+      darkBackgroundColor: pink ? AppColors.darkPink : AppColors.darkLavender,
+      onTap: () => onTap(t),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = <Widget>[];
+    for (var i = 0; i < tools.length; i += 2) {
+      if (rows.isNotEmpty) rows.add(const SizedBox(height: AppDimensions.spaceM));
+      rows.add(IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: _card(i)),
+            if (i + 1 < tools.length) ...[
+              const SizedBox(width: AppDimensions.spaceM),
+              Expanded(child: _card(i + 1)),
+            ],
+          ],
+        ),
+      ));
+    }
+    return Column(children: rows);
   }
 }

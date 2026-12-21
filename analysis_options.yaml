@@ -1,0 +1,8 @@
+analyzer:
+  errors:
+    # Flutter 3.50 menandai package:flutter/material.dart deprecated
+    # (pindah ke material_ui). Migrasi menyeluruh dikerjakan terpisah.
+    deprecated_member_use: ignore
+  exclude:
+    - build/**
+    - android/**

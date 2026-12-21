@@ -15,7 +15,9 @@ import '../../shared_widgets/rounded_card.dart';
 /// Kunci PDF dengan password, atau buka PDF yang password-nya kamu tahu
 /// (misalnya rekening koran atau slip gaji).
 class PdfPasswordScreen extends StatefulWidget {
-  const PdfPasswordScreen({super.key});
+  /// PDF yang langsung dibuka, misalnya dari tombol "Lanjut" di alat lain.
+  final String? initialPath;
+  const PdfPasswordScreen({super.key, this.initialPath});
 
   @override
   State<PdfPasswordScreen> createState() => _PdfPasswordScreenState();
@@ -44,13 +46,25 @@ class _PdfPasswordScreenState extends State<PdfPasswordScreen> {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
   }
 
+  @override
+  void initState() {
+    super.initState();
+    final p = widget.initialPath;
+    if (p != null) WidgetsBinding.instance.addPostFrameCallback((_) => _open(p, p.split(RegExp(r'[\\/]')).last));
+  }
+
   Future<void> _pick() async {
     final files = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['pdf']);
     final path = files.isEmpty ? null : files.first.path;
     if (path == null || !mounted) return;
+    await _open(path, files.first.name);
+  }
+
+  Future<void> _open(String path, String name) async {
+    if (!mounted) return;
     setState(() {
       _path = path;
-      _name = files.first.name;
+      _name = name;
       _locked = null;
       _saved = null;
       _error = null;
@@ -115,7 +129,7 @@ class _PdfPasswordScreenState extends State<PdfPasswordScreen> {
     final locked = _locked;
     return Scaffold(
       backgroundColor: AppColors.bg(context),
-      appBar: const CustomAppBar(title: 'Password PDF'),
+      appBar: const CustomAppBar(title: 'Kunci PDF'),
       body: ListView(
         padding: const EdgeInsets.all(AppDimensions.spaceL),
         children: [

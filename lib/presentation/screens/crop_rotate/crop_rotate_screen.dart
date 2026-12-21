@@ -17,6 +17,7 @@ import '../../../services/storage/file_saver_service.dart';
 import '../../../services/storage/file_sharing_service.dart';
 import '../../shared_widgets/custom_app_bar.dart';
 import '../../shared_widgets/result_summary_card.dart';
+import '../../shared_widgets/next_steps.dart';
 import '../../shared_widgets/rounded_card.dart';
 
 enum CropAspectPreset {
@@ -369,6 +370,8 @@ class _CropRotateScreenState extends State<CropRotateScreen> {
                 if (_savedFile != null)
                   ResultSummaryCard(
                     fileName: _savedFile!.uri.pathSegments.last,
+                    outputPath: _savedFile!.path,
+                          exceptNext: NextStep.cropImage,
                     originalBytes: _originalBytes,
                     resultBytes: _savedFile!.lengthSync(),
                     onOpen: () => FileSharingService.openFile(_savedFile!.path),

@@ -16,7 +16,9 @@ import 'signature_pad_screen.dart';
 
 /// Tempel tanda tangan ke PDF. Isi PDF lain tidak diubah.
 class PdfSignScreen extends StatefulWidget {
-  const PdfSignScreen({super.key});
+  /// PDF yang langsung dibuka, misalnya dari tombol "Lanjut" di alat lain.
+  final String? initialPath;
+  const PdfSignScreen({super.key, this.initialPath});
 
   @override
   State<PdfSignScreen> createState() => _PdfSignScreenState();
@@ -42,14 +44,26 @@ class _PdfSignScreenState extends State<PdfSignScreen> {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
   }
 
+  @override
+  void initState() {
+    super.initState();
+    final p = widget.initialPath;
+    if (p != null) WidgetsBinding.instance.addPostFrameCallback((_) => _open(p, p.split(RegExp(r'[\\/]')).last));
+  }
+
   Future<void> _pickPdf() async {
     final files = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['pdf']);
     final path = files.isEmpty ? null : files.first.path;
     if (path == null || !mounted) return;
+    await _open(path, files.first.name);
+  }
+
+  Future<void> _open(String path, String name) async {
+    if (!mounted) return;
     setState(() {
       _busy = true;
       _pdf = path;
-      _name = files.first.name;
+      _name = name;
       _saved = null;
     });
     try {
@@ -69,7 +83,7 @@ class _PdfSignScreenState extends State<PdfSignScreen> {
     } on UnsupportedError catch (e) {
       _snack(e.message ?? 'Fitur ini butuh HP Android.');
     } catch (_) {
-      _snack('PDF tidak bisa dibuka. Kalau terkunci, buka dulu di Password PDF.');
+      _snack('PDF tidak bisa dibuka. Kalau terkunci, buka dulu lewat Kunci PDF.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }

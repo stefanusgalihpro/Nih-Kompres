@@ -212,6 +212,7 @@ class _PdfSplitScreenState extends State<PdfSplitScreen> {
           if (_resultFile != null)
             ResultSummaryCard(
               fileName: _resultFile!.uri.pathSegments.last,
+              outputPath: _resultFile!.path,
               originalBytes: _originalBytes,
               resultBytes: _resultFile!.lengthSync(),
               onOpen: () => FileSharingService.openFile(_resultFile!.path),

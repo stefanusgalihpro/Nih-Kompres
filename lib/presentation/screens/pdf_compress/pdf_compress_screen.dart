@@ -14,6 +14,7 @@ import '../../../services/storage/file_saver_service.dart';
 import '../../../services/storage/file_sharing_service.dart';
 import '../../shared_widgets/custom_app_bar.dart';
 import '../../shared_widgets/result_summary_card.dart';
+import '../../shared_widgets/next_steps.dart';
 import '../../shared_widgets/rounded_card.dart';
 
 class PdfCompressScreen extends StatefulWidget {
@@ -354,6 +355,8 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
             const SizedBox(height: AppDimensions.spaceS),
             ResultSummaryCard(
               fileName: _selectedFileName ?? 'dokumen.pdf',
+              outputPath: _compressionResult!.outputPath,
+              exceptNext: NextStep.compressPdf,
               originalBytes: _compressionResult!.originalBytes,
               resultBytes: _compressionResult!.resultBytes,
               qualityNotice: _compressionResult!.alreadyOptimal && _compressionResult!.targetMet == null

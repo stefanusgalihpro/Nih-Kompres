@@ -5,35 +5,74 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../../core/theme/text_styles.dart';
 
-/// Semua alat yang bisa dijadikan shortcut di Beranda.
+/// Kelompok alat di Beranda, disusun menurut tujuan pengguna.
+enum ToolGroup {
+  berkas('Siapkan Berkas Daftar'),
+  scan('Scan & Teks'),
+  foto('Foto'),
+  pdf('PDF');
+
+  final String label;
+  const ToolGroup(this.label);
+}
+
+/// Semua alat di Beranda: satu sumber untuk grup, pencarian, dan shortcut.
 enum HomeTool {
-  compressImage(AppStrings.compressImageTitle, AppStrings.compressImageDesc, Icons.photo_size_select_small_rounded),
-  compressPdf(AppStrings.compressPdfTitle, AppStrings.compressPdfDesc, Icons.picture_as_pdf_rounded),
-  portal('Berkas Portal', 'CPNS, Prakerja, lamaran', Icons.assignment_turned_in_outlined),
-  scan(AppStrings.scanDocumentTitle, AppStrings.scanDocumentDesc, Icons.document_scanner_outlined),
-  convert(AppStrings.convertImageTitle, AppStrings.convertImageDesc, Icons.transform_rounded),
-  crop(AppStrings.cropRotateTitle, AppStrings.cropRotateDesc, Icons.crop_rotate_rounded),
-  exif(AppStrings.exifCleanerTitle, AppStrings.exifCleanerDesc, Icons.privacy_tip_outlined),
-  ktp('KTP Depan-Belakang', 'Satu halaman siap unggah', Icons.badge_outlined),
-  imageToPdf(AppStrings.imageToPdfTitle, AppStrings.imageToPdfDesc, Icons.collections_bookmark_outlined),
-  merge(AppStrings.mergePdfTitle, AppStrings.mergePdfDesc, Icons.call_merge_rounded),
-  split(AppStrings.splitPdfTitle, AppStrings.splitPdfDesc, Icons.content_cut_rounded),
-  pdfToImage('PDF ke Gambar', 'Tiap halaman jadi JPG', Icons.image_outlined),
-  stamp('Tandai KTP', 'Aman dari pinjol & penyalahgunaan', Icons.verified_user_outlined),
-  cleanMark('Hapus Tanda Scan', 'Buang tulisan CamScanner', Icons.auto_fix_high_outlined),
-  sign('Tanda Tangan PDF', 'Gambar atau foto tanda tangan', Icons.draw_outlined),
-  password('Password PDF', 'Kunci atau buka password', Icons.lock_outline_rounded),
-  organize('Atur Halaman PDF', 'Putar, hapus, urutkan, nomori', Icons.view_agenda_outlined),
-  ocr('Salin Teks', 'Ambil tulisan dari foto/PDF', Icons.text_snippet_outlined),
-  pasFotoBg('Latar Pas Foto', 'Merah, biru, atau putih', Icons.portrait_outlined);
+  portal('Berkas Pendaftaran', 'Untuk CPNS, BPJS, dan lamaran',
+      Icons.assignment_turned_in_outlined, ToolGroup.berkas, 'cpns prakerja lamaran kerja portal unggah upload daftar'),
+  ktp('Gabung KTP', 'Depan & belakang dalam 1 halaman', Icons.badge_outlined, ToolGroup.berkas,
+      'ktp kk identitas depan belakang bolak balik'),
+  stamp('Tandai KTP', 'Cegah salinan disalahgunakan', Icons.verified_user_outlined, ToolGroup.berkas,
+      'watermark tanda air pinjol aman ktp dokumen'),
+  pasFotoBg('Latar Pas Foto', 'Ganti jadi merah, biru, atau putih', Icons.portrait_outlined, ToolGroup.berkas,
+      'pas foto background latar merah biru putih 3x4 4x6'),
+  scan(AppStrings.scanDocumentTitle, AppStrings.scanDocumentDesc, Icons.document_scanner_outlined, ToolGroup.scan,
+      'kamera scanner camscanner kertas foto dokumen'),
+  ocr('Salin Teks', 'Ambil tulisan dari foto atau PDF', Icons.text_snippet_outlined, ToolGroup.scan,
+      'ocr teks tulisan copy salin baca'),
+  cleanMark('Hapus Tanda Scan', 'Buang tulisan CamScanner', Icons.auto_fix_high_outlined, ToolGroup.scan,
+      'camscanner watermark tanda hapus'),
+  compressImage(AppStrings.compressImageTitle, AppStrings.compressImageDesc, Icons.photo_size_select_small_rounded,
+      ToolGroup.foto, 'kecilkan perkecil ukuran kb mb foto gambar jpg png kompres'),
+  convert(AppStrings.convertImageTitle, AppStrings.convertImageDesc, Icons.swap_horiz_rounded, ToolGroup.foto,
+      'jpg png webp heic format ubah konversi'),
+  crop(AppStrings.cropRotateTitle, AppStrings.cropRotateDesc, Icons.crop_rotate_rounded, ToolGroup.foto,
+      'crop potong putar rotasi rasio'),
+  exif(AppStrings.exifCleanerTitle, AppStrings.exifCleanerDesc, Icons.privacy_tip_outlined, ToolGroup.foto,
+      'exif lokasi gps privasi metadata'),
+  viewPdf('Lihat PDF', 'Baca PDF di dalam aplikasi', Icons.chrome_reader_mode_outlined, ToolGroup.pdf,
+      'lihat baca buka viewer pdf'),
+  compressPdf(AppStrings.compressPdfTitle, AppStrings.compressPdfDesc, Icons.picture_as_pdf_rounded, ToolGroup.pdf,
+      'kecilkan perkecil ukuran kb mb pdf kompres'),
+  imageToPdf(AppStrings.imageToPdfTitle, AppStrings.imageToPdfDesc, Icons.collections_bookmark_outlined, ToolGroup.pdf,
+      'foto gambar jpg jadi pdf'),
+  merge(AppStrings.mergePdfTitle, AppStrings.mergePdfDesc, Icons.call_merge_rounded, ToolGroup.pdf,
+      'gabung satukan merge pdf'),
+  split(AppStrings.splitPdfTitle, AppStrings.splitPdfDesc, Icons.content_cut_rounded, ToolGroup.pdf,
+      'pisah split ambil halaman pdf'),
+  pdfToImage('PDF ke Gambar', 'Tiap halaman jadi JPG', Icons.image_outlined, ToolGroup.pdf,
+      'pdf jadi foto gambar jpg'),
+  organize('Atur Halaman PDF', 'Urutkan, putar, beri nomor', Icons.view_agenda_outlined, ToolGroup.pdf,
+      'urutkan putar hapus nomor halaman pdf'),
+  sign('Tanda Tangan PDF', 'Tempel tanda tangan di PDF', Icons.draw_outlined, ToolGroup.pdf,
+      'ttd tanda tangan paraf sign pdf'),
+  password('Kunci PDF', 'Pasang atau buka password', Icons.lock_outline_rounded, ToolGroup.pdf,
+      'password sandi kunci buka pdf');
 
   final String title;
   final String description;
   final IconData icon;
-  const HomeTool(this.title, this.description, this.icon);
+  final ToolGroup group;
+  final String keywords;
+  const HomeTool(this.title, this.description, this.icon, this.group, this.keywords);
 
-  /// Judul pendek untuk kartu besar (satu baris).
-  String get cardTitle => this == HomeTool.ktp ? 'KTP Bolak-balik' : title;
+  String get cardTitle => title;
+
+  /// Cocok dengan kata kunci pencarian (semua kata harus ada).
+  bool matches(String query) {
+    final hay = '${title.toLowerCase()} ${description.toLowerCase()} $keywords';
+    return query.toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).every(hay.contains);
+  }
 }
 
 const kMaxShortcuts = 4;

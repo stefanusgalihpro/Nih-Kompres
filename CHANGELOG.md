@@ -3,6 +3,18 @@
 Semua perubahan Nih Kompress per versi. Detail lengkap tiap rilis ada di `docs/releases/`.
 Di aplikasi: Pengaturan → Riwayat Versi.
 
+## v1.3.1
+Lebih mudah dipakai.
+- Cari alat langsung dari Beranda, misalnya ketik "pdf kecil" atau "pas foto".
+- Alat dikelompokkan menurut tujuan: Siapkan Berkas Daftar, Scan & Teks, Foto, PDF.
+- Lihat PDF langsung di aplikasi, bisa dicubit untuk memperbesar.
+- Lanjutkan dengan: hasil bisa langsung dikompres, ditandatangani, atau dikunci.
+- Semua layar punya tombol kembali.
+- Teks tidak lagi terpotong di HP kecil atau saat huruf diperbesar.
+- Nama alat lebih mudah dipahami, misalnya Hapus Info Foto dan Kunci PDF.
+- Pengaturan lebih rapi, dan versi aplikasi tampil dengan benar.
+- Kredit: vibe coding by stefanusgalihpro.
+
 ## v1.3.0
 Big update: scanner baru & alat dokumen.
 - Scan pakai kamera langsung: tepi kertas terlihat, jepret otomatis, banyak halaman.

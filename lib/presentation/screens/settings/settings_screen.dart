@@ -1,3 +1,4 @@
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:open_filex/open_filex.dart';
@@ -99,11 +100,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         backgroundColor: AppColors.card(context),
         shape: RoundedRectangleBorder(borderRadius: AppDimensions.roundedLarge),
         title: Text(
-          'Kosongkan Folder Output?',
+          'Hapus semua hasil?',
           style: AppTextStyles.title.copyWith(color: AppColors.textPrimary(context)),
         ),
         content: Text(
-          'Semua berkas hasil kompresi, konversi, potong, dan scan di folder NihKompress (${FileSizeFormatter.formatBytes(_outputFilesSizeBytes)}) akan dihapus permanen dari penyimpanan perangkat.',
+          'Semua berkas hasil olahan di folder NihKompress (${FileSizeFormatter.formatBytes(_outputFilesSizeBytes)}) akan dihapus permanen. Tindakan ini tidak bisa dibatalkan.',
           style: AppTextStyles.body.copyWith(color: AppColors.textSub(context)),
         ),
         actions: [
@@ -164,7 +165,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     const Icon(Icons.folder_special_rounded, color: AppColors.deepMauve, size: 28.0),
                     const SizedBox(width: AppDimensions.spaceM),
                     Text(
-                      'Lokasi Berkas Nih Kompress',
+                      'Lokasi penyimpanan',
                       style: AppTextStyles.title.copyWith(
                         fontSize: 16.0,
                         color: AppColors.textPrimary(context),
@@ -174,7 +175,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 const SizedBox(height: AppDimensions.spaceM),
                 Text(
-                  'Berkas hasil olahan disimpan rapi di:',
+                  'Berkas hasil disimpan di:',
                   style: AppTextStyles.body.copyWith(color: AppColors.textSub(context)),
                 ),
                 const SizedBox(height: AppDimensions.spaceS),
@@ -247,7 +248,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     color: textColor,
                   ),
                   title: Text(
-                    'Mode Gelap',
+                    'Mode gelap',
                     style: AppTextStyles.title.copyWith(fontSize: 14.0, color: textColor),
                   ),
                   subtitle: Text(
@@ -264,164 +265,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           const SizedBox(height: AppDimensions.spaceL),
 
-          // Privasi & Pemrosesan
-          _SectionLabel('Privasi & Pemrosesan', textColor),
-          const SizedBox(height: AppDimensions.spaceS),
-          RoundedCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                SwitchListTile(
-                  secondary: Icon(Icons.privacy_tip_outlined, color: textColor),
-                  title: Text(
-                    'Hapus EXIF Otomatis',
-                    style: AppTextStyles.title.copyWith(fontSize: 14.0, color: textColor),
-                  ),
-                  subtitle: Text(
-                    'Bersihkan lokasi GPS & info kamera saat kompresi',
-                    style: AppTextStyles.bodySmall.copyWith(color: subColor),
-                  ),
-                  value: exifDefault,
-                  activeThumbColor: AppColors.mediumPurple,
-                  onChanged: (val) =>
-                      ref.read(exifCleanDefaultProvider.notifier).setEnabled(val),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: Icon(Icons.security_rounded, color: textColor),
-                  title: Text(
-                    AppStrings.settingsPrivacy,
-                    style: AppTextStyles.title.copyWith(fontSize: 14.0, color: textColor),
-                  ),
-                  subtitle: Text(
-                    AppStrings.settingsPrivacyDesc,
-                    style: AppTextStyles.bodySmall.copyWith(color: subColor),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppDimensions.spaceL),
-
-          // Penyimpanan & Cache
-          _SectionLabel('Penyimpanan & Cache', textColor),
-          const SizedBox(height: AppDimensions.spaceS),
-          RoundedCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                ListTile(
-                  leading: Icon(Icons.cleaning_services_outlined, color: textColor),
-                  title: Text(
-                    'Bersihkan Cache',
-                    style: AppTextStyles.title.copyWith(fontSize: 14.0, color: textColor),
-                  ),
-                  subtitle: Text(
-                    'Ukuran sementara: ${FileSizeFormatter.formatBytes(_cacheSizeBytes)}',
-                    style: AppTextStyles.bodySmall.copyWith(color: subColor),
-                  ),
-                  trailing: _isCleaningCache
-                      ? const SizedBox(
-                          width: 20.0,
-                          height: 20.0,
-                          child: CircularProgressIndicator(strokeWidth: 2.0),
-                        )
-                      : TextButton(
-                          onPressed: _cacheSizeBytes > 0 ? _clearCache : null,
-                          child: const Text('Bersihkan'),
-                        ),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: Icon(Icons.delete_outline_rounded, color: Colors.redAccent.shade200),
-                  title: Text(
-                    'Kosongkan Folder Output',
-                    style: AppTextStyles.title.copyWith(fontSize: 14.0, color: textColor),
-                  ),
-                  subtitle: Text(
-                    'Total berkas hasil: ${FileSizeFormatter.formatBytes(_outputFilesSizeBytes)}',
-                    style: AppTextStyles.bodySmall.copyWith(color: subColor),
-                  ),
-                  trailing: _isClearingOutput
-                      ? const SizedBox(
-                          width: 20.0,
-                          height: 20.0,
-                          child: CircularProgressIndicator(strokeWidth: 2.0),
-                        )
-                      : TextButton(
-                          onPressed: _outputFilesSizeBytes > 0 ? _confirmClearOutputFiles : null,
-                          child: Text(
-                            'Kosongkan',
-                            style: TextStyle(
-                              color: _outputFilesSizeBytes > 0 ? Colors.redAccent : subColor,
-                            ),
-                          ),
-                        ),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: Icon(Icons.folder_outlined, color: textColor),
-                  title: Text(
-                    'Lokasi Output',
-                    style: AppTextStyles.title.copyWith(fontSize: 14.0, color: textColor),
-                  ),
-                  subtitle: Text(
-                    'Foto: Pictures/NihKompress\nDokumen: Download/NihKompress',
-                    style: AppTextStyles.bodySmall.copyWith(color: subColor),
-                  ),
-                  trailing: Icon(Icons.arrow_forward_ios_rounded, size: 14.0, color: subColor),
-                  isThreeLine: true,
-                  onTap: _openOutputFolder,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppDimensions.spaceL),
-
-          // Pembaruan
-          _SectionLabel('Pembaruan', textColor),
-          const SizedBox(height: AppDimensions.spaceS),
-          RoundedCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                SwitchListTile(
-                  secondary: Icon(Icons.system_update_outlined, color: textColor),
-                  title: Text(
-                    'Beri Tahu Versi Baru',
-                    style: AppTextStyles.title.copyWith(fontSize: 14.0, color: textColor),
-                  ),
-                  subtitle: Text(
-                    'Cek GitHub sekali sehari. Tidak ada berkas yang dikirim.',
-                    style: AppTextStyles.bodySmall.copyWith(color: subColor),
-                  ),
-                  value: ref.watch(updateAutoCheckProvider),
-                  activeThumbColor: AppColors.mediumPurple,
-                  onChanged: (val) => ref.read(updateAutoCheckProvider.notifier).setEnabled(val),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: Icon(Icons.refresh_rounded, color: textColor),
-                  title: Text(
-                    'Cek Pembaruan Sekarang',
-                    style: AppTextStyles.title.copyWith(fontSize: 14.0, color: textColor),
-                  ),
-                  trailing: _isCheckingUpdate
-                      ? const SizedBox(
-                          width: 18.0,
-                          height: 18.0,
-                          child: CircularProgressIndicator(strokeWidth: 2.0),
-                        )
-                      : null,
-                  onTap: _isCheckingUpdate ? null : _checkUpdateNow,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppDimensions.spaceL),
-
           // Kualitas proses
-          _SectionLabel('Kualitas Hasil', textColor),
+          _SectionLabel('Kualitas hasil', textColor),
           const SizedBox(height: AppDimensions.spaceS),
           RoundedCard(
             child: Column(
@@ -448,8 +293,164 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           const SizedBox(height: AppDimensions.spaceL),
 
+          // Privasi & Pemrosesan
+          _SectionLabel('Privasi', textColor),
+          const SizedBox(height: AppDimensions.spaceS),
+          RoundedCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                SwitchListTile(
+                  secondary: Icon(Icons.privacy_tip_outlined, color: textColor),
+                  title: Text(
+                    'Hapus info foto otomatis',
+                    style: AppTextStyles.title.copyWith(fontSize: 14.0, color: textColor),
+                  ),
+                  subtitle: Text(
+                    'Buang lokasi GPS dan data kamera saat mengompres',
+                    style: AppTextStyles.bodySmall.copyWith(color: subColor),
+                  ),
+                  value: exifDefault,
+                  activeThumbColor: AppColors.mediumPurple,
+                  onChanged: (val) =>
+                      ref.read(exifCleanDefaultProvider.notifier).setEnabled(val),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: Icon(Icons.security_rounded, color: textColor),
+                  title: Text(
+                    AppStrings.settingsPrivacy,
+                    style: AppTextStyles.title.copyWith(fontSize: 14.0, color: textColor),
+                  ),
+                  subtitle: Text(
+                    AppStrings.settingsPrivacyDesc,
+                    style: AppTextStyles.bodySmall.copyWith(color: subColor),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppDimensions.spaceL),
+
+          // Penyimpanan & Cache
+          _SectionLabel('Penyimpanan', textColor),
+          const SizedBox(height: AppDimensions.spaceS),
+          RoundedCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                ListTile(
+                  leading: Icon(Icons.cleaning_services_outlined, color: textColor),
+                  title: Text(
+                    'Hapus berkas sementara',
+                    style: AppTextStyles.title.copyWith(fontSize: 14.0, color: textColor),
+                  ),
+                  subtitle: Text(
+                    'Terpakai ${FileSizeFormatter.formatBytes(_cacheSizeBytes)}',
+                    style: AppTextStyles.bodySmall.copyWith(color: subColor),
+                  ),
+                  trailing: _isCleaningCache
+                      ? const SizedBox(
+                          width: 20.0,
+                          height: 20.0,
+                          child: CircularProgressIndicator(strokeWidth: 2.0),
+                        )
+                      : TextButton(
+                          onPressed: _cacheSizeBytes > 0 ? _clearCache : null,
+                          child: const Text('Bersihkan'),
+                        ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: Icon(Icons.delete_outline_rounded, color: Colors.redAccent.shade200),
+                  title: Text(
+                    'Hapus semua hasil',
+                    style: AppTextStyles.title.copyWith(fontSize: 14.0, color: textColor),
+                  ),
+                  subtitle: Text(
+                    'Terpakai ${FileSizeFormatter.formatBytes(_outputFilesSizeBytes)}',
+                    style: AppTextStyles.bodySmall.copyWith(color: subColor),
+                  ),
+                  trailing: _isClearingOutput
+                      ? const SizedBox(
+                          width: 20.0,
+                          height: 20.0,
+                          child: CircularProgressIndicator(strokeWidth: 2.0),
+                        )
+                      : TextButton(
+                          onPressed: _outputFilesSizeBytes > 0 ? _confirmClearOutputFiles : null,
+                          child: Text(
+                            'Hapus',
+                            style: TextStyle(
+                              color: _outputFilesSizeBytes > 0 ? Colors.redAccent : subColor,
+                            ),
+                          ),
+                        ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: Icon(Icons.folder_outlined, color: textColor),
+                  title: Text(
+                    'Lokasi penyimpanan',
+                    style: AppTextStyles.title.copyWith(fontSize: 14.0, color: textColor),
+                  ),
+                  subtitle: Text(
+                    'Foto: Pictures/NihKompress\nDokumen: Download/NihKompress',
+                    style: AppTextStyles.bodySmall.copyWith(color: subColor),
+                  ),
+                  trailing: Icon(Icons.arrow_forward_ios_rounded, size: 14.0, color: subColor),
+                  isThreeLine: true,
+                  onTap: _openOutputFolder,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppDimensions.spaceL),
+
+          // Pembaruan
+          _SectionLabel('Pembaruan', textColor),
+          const SizedBox(height: AppDimensions.spaceS),
+          RoundedCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                SwitchListTile(
+                  secondary: Icon(Icons.system_update_outlined, color: textColor),
+                  title: Text(
+                    'Beri tahu versi baru',
+                    style: AppTextStyles.title.copyWith(fontSize: 14.0, color: textColor),
+                  ),
+                  subtitle: Text(
+                    'Dicek sekali sehari. Tidak ada berkas yang dikirim.',
+                    style: AppTextStyles.bodySmall.copyWith(color: subColor),
+                  ),
+                  value: ref.watch(updateAutoCheckProvider),
+                  activeThumbColor: AppColors.mediumPurple,
+                  onChanged: (val) => ref.read(updateAutoCheckProvider.notifier).setEnabled(val),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: Icon(Icons.refresh_rounded, color: textColor),
+                  title: Text(
+                    'Cek pembaruan',
+                    style: AppTextStyles.title.copyWith(fontSize: 14.0, color: textColor),
+                  ),
+                  trailing: _isCheckingUpdate
+                      ? const SizedBox(
+                          width: 18.0,
+                          height: 18.0,
+                          child: CircularProgressIndicator(strokeWidth: 2.0),
+                        )
+                      : null,
+                  onTap: _isCheckingUpdate ? null : _checkUpdateNow,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppDimensions.spaceL),
+
           // Masukan
-          _SectionLabel('Bantu Kembangkan', textColor),
+          _SectionLabel('Dukungan', textColor),
           const SizedBox(height: AppDimensions.spaceS),
           RoundedCard(
             padding: EdgeInsets.zero,
@@ -477,7 +478,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 style: AppTextStyles.title.copyWith(fontSize: 14.0, color: textColor),
               ),
               subtitle: Text(
-                'Kalau Nih Kompress kebantu, boleh traktir seikhlasnya',
+                'Dukung pengembangan aplikasi, seikhlasnya',
                 style: AppTextStyles.bodySmall.copyWith(color: subColor),
               ),
               trailing: Icon(Icons.chevron_right_rounded, color: subColor),
@@ -489,13 +490,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const SizedBox(height: AppDimensions.spaceL),
 
           // Tentang Aplikasi
-          _SectionLabel('Tentang Aplikasi', textColor),
+          _SectionLabel('Tentang', textColor),
           const SizedBox(height: AppDimensions.spaceS),
           RoundedCard(
             padding: EdgeInsets.zero,
             child: ListTile(
               leading: Icon(Icons.history_edu_rounded, color: textColor),
-              title: Text('Riwayat Versi',
+              title: Text('Riwayat versi',
                   style: AppTextStyles.title.copyWith(fontSize: 14.0, color: textColor)),
               subtitle: Text('Apa saja yang berubah tiap update',
                   style: AppTextStyles.bodySmall.copyWith(color: subColor)),
@@ -539,9 +540,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       color: AppColors.accentLavender(context),
                       borderRadius: AppDimensions.roundedSmall,
                     ),
-                    child: Text(
-                      AppStrings.settingsVersion,
-                      style: AppTextStyles.badge.copyWith(color: textColor),
+                    child: FutureBuilder<PackageInfo>(
+                      future: PackageInfo.fromPlatform(),
+                      builder: (_, snap) => Text(
+                        snap.hasData ? 'v${snap.data!.version}' : '',
+                        style: AppTextStyles.badge.copyWith(color: textColor),
+                      ),
                     ),
                   ),
                 ),

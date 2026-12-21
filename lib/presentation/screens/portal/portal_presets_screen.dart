@@ -29,7 +29,7 @@ class PortalPresetsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bg(context),
-      appBar: const CustomAppBar(title: 'Berkas Portal'),
+      appBar: const CustomAppBar(title: 'Berkas Pendaftaran'),
       body: ListView(
         padding: const EdgeInsets.all(AppDimensions.spaceL),
         children: [

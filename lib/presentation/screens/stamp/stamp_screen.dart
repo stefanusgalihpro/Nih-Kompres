@@ -151,7 +151,7 @@ class _StampScreenState extends State<StampScreen> {
     final sub = AppColors.textSub(context);
     return Scaffold(
       backgroundColor: AppColors.bg(context),
-      appBar: const CustomAppBar(title: 'Tandai KTP & Dokumen'),
+      appBar: const CustomAppBar(title: 'Tandai KTP'),
       body: ListView(
         padding: const EdgeInsets.all(AppDimensions.spaceL),
         children: [

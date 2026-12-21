@@ -380,6 +380,7 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
           if (_generatedPdf != null) ...[
             ResultSummaryCard(
               fileName: _generatedPdf!.uri.pathSegments.last,
+              outputPath: _generatedPdf!.path,
               originalBytes: _totalOriginalBytes,
               resultBytes: _generatedPdf!.lengthSync(),
               onOpen: () => FileSharingService.openFile(_generatedPdf!.path),

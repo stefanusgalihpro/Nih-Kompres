@@ -93,8 +93,6 @@ class QuickCompressCard extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                   color: textColor,
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
               ),
               const SizedBox(height: 3.0),
               Text(
@@ -104,8 +102,6 @@ class QuickCompressCard extends StatelessWidget {
                   color: subColor,
                   height: 1.3,
                 ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
               ),
             ],
           ),

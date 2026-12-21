@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nih_kompress/presentation/screens/home/home_shortcuts.dart';
 import 'package:nih_kompress/app.dart';
 import 'package:nih_kompress/core/constants/app_strings.dart';
 import 'package:nih_kompress/presentation/screens/home/widgets/quick_compress_card.dart';
@@ -29,7 +30,7 @@ void main() {
 
   testWidgets('Homepage renders Nih Kompress branding, Quick Compress, and More Tools',
       (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1080, 3400);
+    tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
       tester.view.resetPhysicalSize();
@@ -46,19 +47,27 @@ void main() {
     // 1. Verifikasi Branding & Header
     expect(find.text(AppStrings.appName), findsOneWidget);
 
-    // 2. Verifikasi 2 Hero Cards di Utama
-    expect(find.text(AppStrings.sectionQuickCompress), findsOneWidget);
-    expect(find.text(AppStrings.compressImageTitle), findsOneWidget);
-    expect(find.text(AppStrings.compressPdfTitle), findsOneWidget);
+    // 2. Pintasan di atas
+    expect(find.text('Pintasan'), findsOneWidget);
     expect(find.byType(QuickCompressCard), findsNWidgets(2));
+    expect(find.text(AppStrings.compressImageTitle), findsWidgets);
 
-    // 3. Verifikasi Alat Gambar & Alat Dokumen PDF
-    expect(find.text(AppStrings.sectionImageTools), findsOneWidget);
-    expect(find.text(AppStrings.sectionPdfTools), findsOneWidget);
-    expect(find.text(AppStrings.convertImageTitle), findsOneWidget);
-    expect(find.text(AppStrings.imageToPdfTitle), findsOneWidget);
-    expect(find.text(AppStrings.mergePdfTitle), findsOneWidget);
-    expect(find.byType(SoftToolTile), findsNWidgets(17));
+    // 3. Alat dikelompokkan menurut tujuan
+    expect(find.text(ToolGroup.berkas.label), findsOneWidget);
+    expect(find.text(ToolGroup.scan.label), findsOneWidget);
+    expect(find.byType(SoftToolTile), findsWidgets);
+
+    // 3b. Pencarian: "pas foto" hanya menampilkan alat yang cocok
+    await tester.enterText(find.byType(TextField), 'pas foto');
+    await tester.pump();
+    expect(find.text('Hasil pencarian'), findsOneWidget);
+    expect(find.text(HomeTool.pasFotoBg.title), findsOneWidget);
+    expect(find.text(HomeTool.merge.title), findsNothing);
+    await tester.enterText(find.byType(TextField), 'zzzz');
+    await tester.pump();
+    expect(find.textContaining('Tidak ada alat yang cocok'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pump();
 
     // 4. Verifikasi Navigasi Bottom Navigation
     expect(find.text(AppStrings.navHome), findsOneWidget);

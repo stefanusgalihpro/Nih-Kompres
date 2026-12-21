@@ -130,7 +130,7 @@ class _WatermarkCleanScreenState extends State<WatermarkCleanScreen> {
     final sub = AppColors.textSub(context);
     return Scaffold(
       backgroundColor: AppColors.bg(context),
-      appBar: const CustomAppBar(title: 'Hapus Tanda CamScanner'),
+      appBar: const CustomAppBar(title: 'Hapus Tanda Scan'),
       body: ListView(
         padding: const EdgeInsets.all(AppDimensions.spaceL),
         children: [

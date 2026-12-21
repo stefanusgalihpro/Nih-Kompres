@@ -23,6 +23,7 @@ import 'package:nih_kompress/services/pdf/pdf_split_service.dart';
 import 'package:nih_kompress/services/pdf/pdf_to_image_service.dart';
 import 'package:nih_kompress/services/pdf/pdf_password_service.dart';
 import 'package:nih_kompress/services/pdf/pdf_sign_service.dart';
+import 'package:nih_kompress/presentation/screens/home/home_shortcuts.dart';
 import 'package:nih_kompress/services/pdf/pdf_organize_service.dart';
 import 'package:nih_kompress/services/ocr/ocr_service.dart';
 import 'package:nih_kompress/services/image/background_replace_service.dart';
@@ -199,11 +200,7 @@ void main() {
       await t.tap(find.text('Oke'));
       await t.pumpAndSettle();
     }
-    for (final title in [
-      'Kompres Foto', 'Kompres PDF', 'Berkas Portal', 'Scan Dokumen', 'Ubah Format',
-      'Potong & Putar', 'Hapus EXIF', 'KTP Depan-Belakang', 'Foto ke PDF', 'Gabung PDF',
-      'Pisah PDF', 'PDF ke Gambar', 'Tandai KTP', 'Hapus Tanda Scan', 'Tanda Tangan PDF', 'Password PDF', 'Latar Pas Foto', 'Salin Teks', 'Atur Halaman PDF',
-    ]) {
+    for (final title in [for (final t in HomeTool.values) t.title]) {
       final f = find.text(title);
       if (f.evaluate().isEmpty) {
         try {

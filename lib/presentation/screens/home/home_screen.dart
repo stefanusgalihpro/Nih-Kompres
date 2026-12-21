@@ -13,12 +13,13 @@ import '../pdf_sign/pdf_sign_screen.dart';
 import '../stamp/stamp_screen.dart';
 import '../watermark_clean/watermark_clean_screen.dart';
 import '../pdf_to_image/pdf_to_image_screen.dart';
+import '../pdf_viewer/pdf_viewer_screen.dart';
 import '../portal/portal_presets_screen.dart';
 import 'home_shortcuts.dart';
 import 'widgets/quick_compress_card.dart';
 import 'widgets/soft_tool_tile.dart';
 
-class HomeScreen extends ConsumerWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   final VoidCallback? onSettingsTap;
   final VoidCallback? onCompressImageTap;
   final VoidCallback? onCompressPdfTap;
@@ -44,22 +45,83 @@ class HomeScreen extends ConsumerWidget {
     this.onSplitPdfTap,
   });
 
+  @override
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  final _search = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Widget _sectionTitle(String label, Color color) => SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+              AppDimensions.spaceL, AppDimensions.spaceL, AppDimensions.spaceL, AppDimensions.spaceS),
+          child: Text(label,
+              style: AppTextStyles.title.copyWith(fontSize: 15.0, fontWeight: FontWeight.w700, color: color)),
+        ),
+      );
+
+  /// Dua kolom; tinggi tiap baris ikut isi supaya teks tidak terpotong
+  /// di HP kecil atau dengan huruf besar.
+  Widget _toolGrid(BuildContext context, List<HomeTool> tools) {
+    Widget tile(int i) {
+      final t = tools[i];
+      final pink = ((i ~/ 2) + i % 2).isOdd;
+      return SoftToolTile(
+        title: t.title,
+        description: t.description,
+        icon: t.icon,
+        lightTint: pink ? AppColors.softPink : AppColors.lavender,
+        darkTint: pink ? AppColors.darkPink : AppColors.darkLavender,
+        onTap: () => _openTool(context, t),
+      );
+    }
+
+    return SliverPadding(
+      padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spaceL),
+      sliver: SliverList.separated(
+        itemCount: (tools.length + 1) ~/ 2,
+        separatorBuilder: (_, __) => const SizedBox(height: AppDimensions.spaceS + 2),
+        itemBuilder: (_, row) {
+          final i = row * 2;
+          return IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: tile(i)),
+                const SizedBox(width: AppDimensions.spaceS + 2),
+                Expanded(child: i + 1 < tools.length ? tile(i + 1) : const SizedBox()),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   void _push(BuildContext context, Widget screen) =>
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
 
   void _openTool(BuildContext context, HomeTool tool) {
     final VoidCallback? action = switch (tool) {
-      HomeTool.compressImage => onCompressImageTap,
-      HomeTool.compressPdf => onCompressPdfTap,
+      HomeTool.compressImage => widget.onCompressImageTap,
+      HomeTool.compressPdf => widget.onCompressPdfTap,
       HomeTool.portal => () => _push(context, const PortalPresetsScreen()),
-      HomeTool.scan => onScanDocumentTap,
-      HomeTool.convert => onConvertImageTap,
-      HomeTool.crop => onCropRotateTap,
-      HomeTool.exif => onExifCleanerTap,
+      HomeTool.scan => widget.onScanDocumentTap,
+      HomeTool.convert => widget.onConvertImageTap,
+      HomeTool.crop => widget.onCropRotateTap,
+      HomeTool.exif => widget.onExifCleanerTap,
       HomeTool.ktp => () => _push(context, const KtpCombineScreen()),
-      HomeTool.imageToPdf => onImageToPdfTap,
-      HomeTool.merge => onMergePdfTap,
-      HomeTool.split => onSplitPdfTap,
+      HomeTool.imageToPdf => widget.onImageToPdfTap,
+      HomeTool.merge => widget.onMergePdfTap,
+      HomeTool.split => widget.onSplitPdfTap,
       HomeTool.pdfToImage => () => _push(context, const PdfToImageScreen()),
       HomeTool.stamp => () => _push(context, const StampScreen()),
       HomeTool.cleanMark => () => _push(context, const WatermarkCleanScreen()),
@@ -67,13 +129,15 @@ class HomeScreen extends ConsumerWidget {
       HomeTool.password => () => _push(context, const PdfPasswordScreen()),
       HomeTool.organize => () => _push(context, const PdfOrganizeScreen()),
       HomeTool.ocr => () => _push(context, const OcrScreen()),
+      HomeTool.viewPdf => () => _push(context, const PdfViewerScreen()),
       HomeTool.pasFotoBg => () => _push(context, const PasFotoBackgroundScreen()),
     };
     action?.call();
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    final found = [for (final t in HomeTool.values) if (t.matches(_query)) t];
     final shortcuts = ref.watch(homeShortcutsProvider);
     final textColor = AppColors.textPrimary(context);
     final subColor = AppColors.textSub(context);
@@ -138,7 +202,7 @@ class HomeScreen extends ConsumerWidget {
                       ),
                     ),
                     IconButton(
-                      onPressed: onSettingsTap,
+                      onPressed: widget.onSettingsTap,
                       tooltip: AppStrings.settingsTitle,
                       icon: Container(
                         padding: const EdgeInsets.all(8.0),
@@ -172,7 +236,7 @@ class HomeScreen extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        AppStrings.sectionQuickCompress,
+                        'Pintasan',
                         style: AppTextStyles.title.copyWith(
                           fontSize: 15.0,
                           fontWeight: FontWeight.w700,
@@ -200,239 +264,63 @@ class HomeScreen extends ConsumerWidget {
               ),
             ),
 
-            // Section: Siapin Berkas (pendaftaran & dokumen)
+            // Pencarian alat
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(
-                  AppDimensions.spaceL,
-                  AppDimensions.spaceL,
-                  AppDimensions.spaceL,
-                  AppDimensions.spaceS,
-                ),
-                child: Text(
-                  'Siapin Berkas',
-                  style: AppTextStyles.title.copyWith(
-                    fontSize: 15.0,
-                    fontWeight: FontWeight.w700,
-                    color: textColor,
+                    AppDimensions.spaceL, AppDimensions.spaceL, AppDimensions.spaceL, AppDimensions.spaceXS),
+                child: TextField(
+                  controller: _search,
+                  onChanged: (v) => setState(() => _query = v.trim()),
+                  textInputAction: TextInputAction.search,
+                  style: AppTextStyles.body.copyWith(color: textColor),
+                  decoration: InputDecoration(
+                    hintText: 'Cari alat, misal "pdf kecil" atau "pas foto"',
+                    hintStyle: AppTextStyles.body.copyWith(color: subColor),
+                    prefixIcon: Icon(Icons.search_rounded, color: subColor),
+                    suffixIcon: _query.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Hapus pencarian',
+                            icon: Icon(Icons.close_rounded, color: subColor),
+                            onPressed: () => setState(() {
+                              _search.clear();
+                              _query = '';
+                            }),
+                          ),
+                    filled: true,
+                    fillColor: AppColors.card(context),
+                    contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                    border: OutlineInputBorder(
+                      borderRadius: AppDimensions.roundedMedium,
+                      borderSide: BorderSide(color: AppColors.border(context)),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: AppDimensions.roundedMedium,
+                      borderSide: BorderSide(color: AppColors.border(context)),
+                    ),
                   ),
                 ),
               ),
             ),
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spaceL),
-              sliver: SliverGrid.count(
-                crossAxisCount: 2,
-                mainAxisSpacing: AppDimensions.spaceS + 2,
-                crossAxisSpacing: AppDimensions.spaceS + 2,
-                childAspectRatio: 1.85,
-                children: [
-                  SoftToolTile(
-                    title: 'Berkas Portal',
-                    description: 'CPNS, Prakerja, lamaran',
-                    icon: Icons.assignment_turned_in_outlined,
-                    lightTint: AppColors.softPink,
-                    darkTint: AppColors.darkPink,
-                    onTap: () => _push(context, const PortalPresetsScreen()),
+            if (_query.isNotEmpty) ...[
+              _sectionTitle('Hasil pencarian', textColor),
+              if (found.isEmpty)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spaceL),
+                    child: Text('Tidak ada alat yang cocok. Coba kata lain, misal "kompres" atau "ktp".',
+                        style: AppTextStyles.body.copyWith(color: subColor)),
                   ),
-                  SoftToolTile(
-                    title: AppStrings.scanDocumentTitle,
-                    description: AppStrings.scanDocumentDesc,
-                    icon: Icons.document_scanner_outlined,
-                    lightTint: AppColors.lavender,
-                    darkTint: AppColors.darkLavender,
-                    onTap: onScanDocumentTap ?? () {},
-                  ),
-                  SoftToolTile(
-                    title: HomeTool.stamp.title,
-                    description: HomeTool.stamp.description,
-                    icon: HomeTool.stamp.icon,
-                    lightTint: AppColors.lavender,
-                    darkTint: AppColors.darkLavender,
-                    onTap: () => _push(context, const StampScreen()),
-                  ),
-                  SoftToolTile(
-                    title: HomeTool.cleanMark.title,
-                    description: HomeTool.cleanMark.description,
-                    icon: HomeTool.cleanMark.icon,
-                    lightTint: AppColors.softPink,
-                    darkTint: AppColors.darkPink,
-                    onTap: () => _push(context, const WatermarkCleanScreen()),
-                  ),
-                ],
-              ),
-            ),
-
-            // Section: Alat Gambar
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppDimensions.spaceL,
-                  AppDimensions.spaceL,
-                  AppDimensions.spaceL,
-                  AppDimensions.spaceS,
-                ),
-                child: Text(
-                  AppStrings.sectionImageTools,
-                  style: AppTextStyles.title.copyWith(
-                    fontSize: 15.0,
-                    fontWeight: FontWeight.w700,
-                    color: textColor,
-                  ),
-                ),
-              ),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spaceL),
-              sliver: SliverGrid.count(
-                crossAxisCount: 2,
-                mainAxisSpacing: AppDimensions.spaceS + 2,
-                crossAxisSpacing: AppDimensions.spaceS + 2,
-                childAspectRatio: 1.85,
-                children: [
-                  SoftToolTile(
-                    title: AppStrings.convertImageTitle,
-                    description: AppStrings.convertImageDesc,
-                    icon: Icons.transform_rounded,
-                    lightTint: AppColors.lilac.withValues(alpha: 0.6),
-                    darkTint: AppColors.darkLilac,
-                    onTap: onConvertImageTap ?? () {},
-                  ),
-                  SoftToolTile(
-                    title: AppStrings.cropRotateTitle,
-                    description: AppStrings.cropRotateDesc,
-                    icon: Icons.crop_rotate_rounded,
-                    lightTint: AppColors.lavender,
-                    darkTint: AppColors.darkLavender,
-                    onTap: onCropRotateTap ?? () {},
-                  ),
-                  SoftToolTile(
-                    title: AppStrings.exifCleanerTitle,
-                    description: AppStrings.exifCleanerDesc,
-                    icon: Icons.privacy_tip_outlined,
-                    lightTint: AppColors.softPink,
-                    darkTint: AppColors.darkPink,
-                    onTap: onExifCleanerTap ?? () {},
-                  ),
-                  SoftToolTile(
-                    title: 'KTP Depan-Belakang',
-                    description: 'Satu halaman siap unggah',
-                    icon: Icons.badge_outlined,
-                    lightTint: AppColors.lavender,
-                    darkTint: AppColors.darkLavender,
-                    onTap: () => _push(context, const KtpCombineScreen()),
-                  ),
-                  SoftToolTile(
-                    title: HomeTool.pasFotoBg.title,
-                    description: HomeTool.pasFotoBg.description,
-                    icon: HomeTool.pasFotoBg.icon,
-                    lightTint: AppColors.softPink,
-                    darkTint: AppColors.darkPink,
-                    onTap: () => _push(context, const PasFotoBackgroundScreen()),
-                  ),
-                  SoftToolTile(
-                    title: HomeTool.ocr.title,
-                    description: HomeTool.ocr.description,
-                    icon: HomeTool.ocr.icon,
-                    lightTint: AppColors.lavender,
-                    darkTint: AppColors.darkLavender,
-                    onTap: () => _push(context, const OcrScreen()),
-                  ),
-                ],
-              ),
-            ),
-
-            // Section: Alat Dokumen PDF
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppDimensions.spaceL,
-                  AppDimensions.spaceL,
-                  AppDimensions.spaceL,
-                  AppDimensions.spaceS,
-                ),
-                child: Text(
-                  AppStrings.sectionPdfTools,
-                  style: AppTextStyles.title.copyWith(
-                    fontSize: 15.0,
-                    fontWeight: FontWeight.w700,
-                    color: textColor,
-                  ),
-                ),
-              ),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(
-                AppDimensions.spaceL,
-                0.0,
-                AppDimensions.spaceL,
-                AppDimensions.spaceXL,
-              ),
-              sliver: SliverGrid.count(
-                crossAxisCount: 2,
-                mainAxisSpacing: AppDimensions.spaceS + 2,
-                crossAxisSpacing: AppDimensions.spaceS + 2,
-                childAspectRatio: 1.85,
-                children: [
-                  SoftToolTile(
-                    title: AppStrings.imageToPdfTitle,
-                    description: AppStrings.imageToPdfDesc,
-                    icon: Icons.collections_bookmark_outlined,
-                    lightTint: AppColors.softPink,
-                    darkTint: AppColors.darkPink,
-                    onTap: onImageToPdfTap ?? () {},
-                  ),
-                  SoftToolTile(
-                    title: AppStrings.mergePdfTitle,
-                    description: AppStrings.mergePdfDesc,
-                    icon: Icons.call_merge_rounded,
-                    lightTint: AppColors.lilac.withValues(alpha: 0.6),
-                    darkTint: AppColors.darkLilac,
-                    onTap: onMergePdfTap ?? () {},
-                  ),
-                  SoftToolTile(
-                    title: AppStrings.splitPdfTitle,
-                    description: AppStrings.splitPdfDesc,
-                    icon: Icons.content_cut_rounded,
-                    lightTint: AppColors.lavender,
-                    darkTint: AppColors.darkLavender,
-                    onTap: onSplitPdfTap ?? () {},
-                  ),
-                  SoftToolTile(
-                    title: 'PDF ke Gambar',
-                    description: 'Tiap halaman jadi JPG',
-                    icon: Icons.image_outlined,
-                    lightTint: AppColors.softPink,
-                    darkTint: AppColors.darkPink,
-                    onTap: () => _push(context, const PdfToImageScreen()),
-                  ),
-                  SoftToolTile(
-                    title: HomeTool.sign.title,
-                    description: HomeTool.sign.description,
-                    icon: HomeTool.sign.icon,
-                    lightTint: AppColors.lavender,
-                    darkTint: AppColors.darkLavender,
-                    onTap: () => _push(context, const PdfSignScreen()),
-                  ),
-                  SoftToolTile(
-                    title: HomeTool.password.title,
-                    description: HomeTool.password.description,
-                    icon: HomeTool.password.icon,
-                    lightTint: AppColors.softPink,
-                    darkTint: AppColors.darkPink,
-                    onTap: () => _push(context, const PdfPasswordScreen()),
-                  ),
-                  SoftToolTile(
-                    title: HomeTool.organize.title,
-                    description: HomeTool.organize.description,
-                    icon: HomeTool.organize.icon,
-                    lightTint: AppColors.lavender,
-                    darkTint: AppColors.darkLavender,
-                    onTap: () => _push(context, const PdfOrganizeScreen()),
-                  ),
-                ],
-              ),
-            ),
+                )
+              else
+                _toolGrid(context, found),
+            ] else
+              for (final g in ToolGroup.values) ...[
+                _sectionTitle(g.label, textColor),
+                _toolGrid(context, [for (final t in HomeTool.values) if (t.group == g) t]),
+              ],
+            const SliverToBoxAdapter(child: SizedBox(height: AppDimensions.spaceXL)),
           ],
         ),
       ),

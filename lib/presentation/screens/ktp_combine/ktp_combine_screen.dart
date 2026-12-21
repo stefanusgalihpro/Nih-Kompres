@@ -110,7 +110,7 @@ class _KtpCombineScreenState extends State<KtpCombineScreen> {
     final ready = _front != null && _back != null && !_busy;
     return Scaffold(
       backgroundColor: AppColors.bg(context),
-      appBar: const CustomAppBar(title: 'KTP Depan-Belakang'),
+      appBar: const CustomAppBar(title: 'Gabung KTP'),
       body: ListView(
         padding: const EdgeInsets.all(AppDimensions.spaceL),
         children: [

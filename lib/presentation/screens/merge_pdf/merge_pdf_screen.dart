@@ -187,6 +187,7 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spaceL),
                 child: ResultSummaryCard(
                   fileName: _mergedPdfFile!.uri.pathSegments.last,
+                  outputPath: _mergedPdfFile!.path,
                   originalBytes: _selectedFiles.fold<int>(
                     0,
                     (sum, f) => sum + (f.lengthSync() ?? (f.path != null && File(f.path!).existsSync() ? File(f.path!).lengthSync() : 0)),

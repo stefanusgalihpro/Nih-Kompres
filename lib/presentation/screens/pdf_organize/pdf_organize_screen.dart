@@ -58,7 +58,7 @@ class _PdfOrganizeScreenState extends State<PdfOrganizeScreen> {
     } on UnsupportedError catch (e) {
       _snack(e.message ?? 'Fitur ini butuh HP Android.');
     } catch (_) {
-      _snack('PDF tidak bisa dibuka. Kalau terkunci, buka dulu di Password PDF.');
+      _snack('PDF tidak bisa dibuka. Kalau terkunci, buka dulu lewat Kunci PDF.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }

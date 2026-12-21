@@ -259,6 +259,7 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
                 padding: const EdgeInsets.all(AppDimensions.spaceL),
                 child: ResultSummaryCard(
                   fileName: _generatedPdfFile!.uri.pathSegments.last,
+                  outputPath: _generatedPdfFile!.path,
                   originalBytes: _selectedFiles.fold<int>(
                     0,
                     (sum, f) => sum + (f.lengthSync() ?? (f.path != null && File(f.path!).existsSync() ? File(f.path!).lengthSync() : 0)),

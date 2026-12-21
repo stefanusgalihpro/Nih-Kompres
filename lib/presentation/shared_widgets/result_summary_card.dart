@@ -4,6 +4,8 @@ import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_dimensions.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/text_styles.dart';
+import 'next_steps.dart';
+import '../screens/pdf_viewer/pdf_viewer_screen.dart';
 import '../../core/utils/file_size_formatter.dart';
 import 'rounded_card.dart';
 
@@ -16,11 +18,17 @@ class ResultSummaryCard extends StatelessWidget {
   final VoidCallback? onShare;
   final VoidCallback? onCompare;
 
+  /// Berkas hasil; bila diisi, tampil pilihan "Lanjutkan dengan".
+  final String? outputPath;
+  final NextStep? exceptNext;
+
   const ResultSummaryCard({
     super.key,
     required this.fileName,
     required this.originalBytes,
     required this.resultBytes,
+    this.outputPath,
+    this.exceptNext,
     this.qualityNotice,
     this.onOpen,
     this.onShare,
@@ -175,7 +183,13 @@ class ResultSummaryCard extends StatelessWidget {
                   child: OutlinedButton.icon(
                     onPressed: () {
                       HapticFeedback.lightImpact();
-                      onOpen!();
+                      // PDF dibuka di penampil bawaan Nih Kompress.
+                      final p = outputPath;
+                      if (p != null && p.toLowerCase().endsWith('.pdf')) {
+                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => PdfViewerScreen(path: p)));
+                      } else {
+                        onOpen!();
+                      }
                     },
                     icon: const Icon(Icons.visibility_outlined, size: 16.0),
                     label: const Text(AppStrings.open),
@@ -208,6 +222,7 @@ class ResultSummaryCard extends StatelessWidget {
                 ),
             ],
           ),
+          if (outputPath != null) NextSteps(path: outputPath!, except: exceptNext),
         ],
       ),
     );

@@ -148,7 +148,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         shape: RoundedRectangleBorder(borderRadius: AppDimensions.roundedLarge),
         title: Text(context.tr('Kosongkan Semua Riwayat?', 'Clear All History?'), style: context.text.title),
         content: Text(
-          context.tr('Semua catatan riwayat pemrosesan akan dihapus. Berkas yang sudah kamu simpan tetap aman di HP.', 'All history entries will be removed. Files you saved stay on your phone.'),
+          context.tr('Semua catatan riwayat akan dihapus. Berkas yang sudah disimpan tetap ada di HP.', 'All history entries will be removed. Files you saved stay on your phone.'),
         ),
         actions: [
           TextButton(

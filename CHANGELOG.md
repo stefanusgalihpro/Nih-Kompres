@@ -3,6 +3,15 @@
 Semua perubahan Nih Kompress per versi. Detail lengkap tiap rilis ada di `docs/releases/`.
 Di aplikasi: Pengaturan → Riwayat Versi.
 
+## v1.3.2
+Hasil scan lebih rapi.
+- Hasil scan tidak lagi miring: dokumen mendatar yang difoto dengan HP tegak diputar otomatis sesuai arah tulisannya.
+- Foto ke PDF: ukuran kertas dan orientasi halaman kini dipilih lewat ikon (Otomatis, Tegak, Mendatar).
+- Kartu pilih berkas kini bertanda "Unggah".
+- Kartu Potong & Putar kini sejajar di atas seperti layar lain.
+- Nama alat diseragamkan: "PDF ke Gambar" menjadi "PDF ke Foto", sepasang dengan "Foto ke PDF".
+- Bahasa di layar alat dibuat lebih profesional, misalnya "Keperluan" dan "Tingkat kompresi".
+
 ## v1.3.1
 Lebih mudah dipakai.
 - Cari alat langsung dari Beranda, misalnya ketik "pdf kecil" atau "pas foto".

@@ -14,6 +14,7 @@ import '../../../services/pdf/pdf_models.dart';
 import '../../../services/pdf/pdf_split_service.dart';
 import '../../../services/storage/file_saver_service.dart';
 import '../../../services/storage/file_sharing_service.dart';
+import '../../shared_widgets/upload_hint.dart';
 import '../../shared_widgets/custom_app_bar.dart';
 import '../../shared_widgets/result_summary_card.dart';
 import '../../shared_widgets/rounded_card.dart';
@@ -117,7 +118,7 @@ class _PdfSplitScreenState extends State<PdfSplitScreen> {
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(context.tr('${pages.length} halaman berhasil diekstrak!', '${pages.length} page(s) extracted.')),
+            content: Text(context.tr('${pages.length} halaman berhasil diekstrak.', '${pages.length} page(s) extracted.')),
             backgroundColor: AppColors.deepMauve,
           ),
         );
@@ -173,10 +174,12 @@ class _PdfSplitScreenState extends State<PdfSplitScreen> {
                 Text(
                   _fileName != null
                       ? '${FileSizeFormatter.formatBytes(_originalBytes)} • ${_inspection?.pageCount ?? '?'} ${context.tr('Halaman', 'Pages')}'
-                      : context.tr('Ekstrak halaman tertentu menjadi dokumen PDF baru', 'Extract selected pages into a new PDF'),
+                      : context.tr('Ambil halaman tertentu menjadi PDF baru.', 'Extract selected pages into a new PDF'),
                   style: context.text.bodySmall.copyWith(color: subColor),
                   textAlign: TextAlign.center,
                 ),
+                const SizedBox(height: AppDimensions.spaceM),
+                const UploadHint(),
               ],
             ),
           ),

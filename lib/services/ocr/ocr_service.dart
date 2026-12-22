@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'dart:ui' show Rect;
+import 'dart:ui' show Offset, Rect;
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import '../image/image_header.dart';
 
@@ -7,7 +7,9 @@ import '../image/image_header.dart';
 class OcrLine {
   final String text;
   final Rect box;
-  const OcrLine(this.text, this.box);
+  /// Arah baca baris (dari awal ke akhir teks) dalam piksel gambar.
+  final Offset direction;
+  const OcrLine(this.text, this.box, [this.direction = Offset.zero]);
 }
 
 class OcrResult {
@@ -30,10 +32,15 @@ class OcrService {
       for (final b in res.blocks) {
         for (final l in b.lines) {
           final bb = l.boundingBox;
+          final cp = l.cornerPoints;
+          final dir = cp.length >= 2
+              ? Offset((cp[1].x - cp[0].x).toDouble(), (cp[1].y - cp[0].y).toDouble())
+              : Offset.zero;
           lines.add(OcrLine(
             l.text,
             Rect.fromLTRB(bb.left / size.width, bb.top / size.height, bb.right / size.width,
                 bb.bottom / size.height),
+            dir,
           ));
         }
       }

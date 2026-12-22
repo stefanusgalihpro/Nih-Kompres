@@ -14,6 +14,7 @@ import '../../../services/image/image_batch_processor.dart';
 import '../../../services/image/image_models.dart';
 import '../../../services/storage/file_saver_service.dart';
 import '../../../services/storage/file_sharing_service.dart';
+import '../../shared_widgets/upload_hint.dart';
 import '../../shared_widgets/custom_app_bar.dart';
 import '../../shared_widgets/preset_selector_chip.dart';
 import '../../shared_widgets/result_summary_card.dart';
@@ -136,7 +137,7 @@ class _ImageConvertScreenState extends State<ImageConvertScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              context.tr('Konversi format selesai! ${_completedItems.length} gambar berhasil diubah ke ${_targetFormat.label}.', 'Done. ${_completedItems.length} image(s) converted to ${_targetFormat.label}.'),
+              context.tr('${_completedItems.length} gambar berhasil diubah ke ${_targetFormat.label}.', 'Done. ${_completedItems.length} image(s) converted to ${_targetFormat.label}.'),
             ),
             backgroundColor: AppColors.deepMauve,
           ),
@@ -209,10 +210,12 @@ class _ImageConvertScreenState extends State<ImageConvertScreen> {
                     ),
                     const SizedBox(height: AppDimensions.spaceXS),
                     Text(
-                      context.tr('Pilih foto JPG, PNG, atau WebP yang ingin dikonversi', 'Choose JPG, PNG, or WebP photos to convert'),
+                      context.tr('Pilih foto JPG, PNG, atau WebP yang ingin dikonversi.', 'Choose JPG, PNG, or WebP photos to convert'),
                       style: context.text.bodySmall,
                       textAlign: TextAlign.center,
                     ),
+                    const SizedBox(height: AppDimensions.spaceM),
+                    const UploadHint(),
                   ],
                 ),
               ),

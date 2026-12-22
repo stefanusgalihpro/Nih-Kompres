@@ -136,7 +136,7 @@ class _WatermarkCleanScreenState extends State<WatermarkCleanScreen> {
         padding: const EdgeInsets.all(AppDimensions.spaceL),
         children: [
           Text(
-            context.tr('Buang tulisan "Scanned with CamScanner" di pojok kanan bawah hasil scan kamu. Bagian lain halaman tidak diubah.', 'Remove the "Scanned with CamScanner" text from the bottom-right corner of your scans. The rest of the page is unchanged.'),
+            context.tr('Hapus tulisan "Scanned with CamScanner" di pojok kanan bawah hasil scan. Bagian lain halaman tidak diubah.', 'Remove the "Scanned with CamScanner" text from the bottom-right corner of your scans. The rest of the page is unchanged.'),
             style: AppTextStyles.body.copyWith(color: sub),
           ),
           const SizedBox(height: AppDimensions.spaceL),

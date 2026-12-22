@@ -157,11 +157,11 @@ class _StampScreenState extends State<StampScreen> {
         padding: const EdgeInsets.all(AppDimensions.spaceL),
         children: [
           Text(
-            context.tr('Kasih tulisan pengaman di atas foto KTP, KK, atau slip gaji sebelum dikirim. Kalau bocor, salinannya nggak bisa dipakai buat pinjol atau keperluan lain.', 'Add a safety mark over a photo of your ID card, family card, or payslip before sending it. If it leaks, the copy cannot be reused for loans or anything else.'),
+            context.tr('Tambahkan tulisan pengaman pada foto KTP, KK, atau slip gaji sebelum dikirim. Jika tersebar, salinan tersebut tidak dapat disalahgunakan untuk pinjaman online atau keperluan lain.', 'Add a safety mark over a photo of your ID card, family card, or payslip before sending it. If it leaks, the copy cannot be reused for loans or anything else.'),
             style: AppTextStyles.body.copyWith(color: sub),
           ),
           const SizedBox(height: AppDimensions.spaceL),
-          Text(context.tr('Untuk apa?', 'What is it for?'), style: AppTextStyles.title.copyWith(fontSize: 14, color: text)),
+          Text(context.tr('Keperluan', 'Purpose'), style: AppTextStyles.title.copyWith(fontSize: 14, color: text)),
           const SizedBox(height: AppDimensions.spaceS),
           Wrap(
             spacing: 8,

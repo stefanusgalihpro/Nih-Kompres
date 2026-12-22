@@ -193,7 +193,7 @@ class _PasFotoBackgroundScreenState extends State<PasFotoBackgroundScreen> {
                 if (p != null) _snack(context.tr('Foto tersimpan di Pictures/NihKompress.', 'Photo saved to Pictures/NihKompress.'));
               },
               icon: const Icon(Icons.save_alt_rounded),
-              label: Text(context.tr('Simpan saja', 'Just save')),
+              label: Text(context.tr('Simpan', 'Save')),
             ),
           ],
         ],

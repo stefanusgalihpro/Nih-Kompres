@@ -12,6 +12,7 @@ import '../../../data/models/processed_file_item.dart';
 import '../../../services/pdf/pdf_merge_service.dart';
 import '../../../services/storage/file_saver_service.dart';
 import '../../../services/storage/file_sharing_service.dart';
+import '../../shared_widgets/upload_hint.dart';
 import '../../shared_widgets/custom_app_bar.dart';
 import '../../shared_widgets/result_summary_card.dart';
 import '../../shared_widgets/rounded_card.dart';
@@ -100,7 +101,7 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(context.tr('Semua dokumen PDF berhasil disatukan!', 'PDFs merged.')),
+            content: Text(context.tr('PDF berhasil digabungkan.', 'PDFs merged.')),
             backgroundColor: AppColors.deepMauve,
           ),
         );
@@ -175,6 +176,8 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
                       style: context.text.bodySmall,
                       textAlign: TextAlign.center,
                     ),
+                    const SizedBox(height: AppDimensions.spaceM),
+                    const UploadHint(),
                   ],
                 ),
               ),

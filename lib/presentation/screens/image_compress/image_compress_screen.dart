@@ -15,6 +15,7 @@ import '../../../services/image/image_batch_processor.dart';
 import '../../../services/image/image_models.dart';
 import '../../../services/storage/file_saver_service.dart';
 import '../../../services/storage/file_sharing_service.dart';
+import '../../shared_widgets/upload_hint.dart';
 import '../../shared_widgets/custom_app_bar.dart';
 import '../../shared_widgets/result_summary_card.dart';
 import '../compare/before_after_screen.dart';
@@ -208,7 +209,7 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionTitle(context.tr('Untuk apa?', 'What is it for?')),
+        _sectionTitle(context.tr('Keperluan', 'Purpose')),
         SizedBox(
           width: double.infinity,
           child: SegmentedButton<_Purpose>(
@@ -225,7 +226,7 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
         ),
         SizedBox(height: AppDimensions.spaceL),
         if (purpose == _Purpose.save) ...[
-          _sectionTitle(context.tr('Seberapa kecil?', 'How small?')),
+          _sectionTitle(context.tr('Tingkat kompresi', 'Compression level')),
           SizedBox(
             width: double.infinity,
             child: SegmentedButton<CompressionPresetType>(
@@ -250,13 +251,13 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
           ),
           _hint(switch (_selectedPreset) {
             CompressionPresetType.small =>
-              context.tr('Sekitar 100 KB per foto. Paling hemat untuk chat dan email.', 'About 100 KB per photo. Smallest, for chat and email.'),
+              context.tr('Sekitar 100 KB per foto. Cocok untuk pesan dan email.', 'About 100 KB per photo. Smallest, for chat and email.'),
             CompressionPresetType.large =>
               context.tr('Sekitar 500 KB per foto. Detail tetap tajam.', 'About 500 KB per photo. Details stay sharp.'),
             CompressionPresetType.custom =>
-              context.tr('Memakai batas ukuran yang kamu atur di bawah.', 'Uses the size limit you set below.'),
+              context.tr('Menggunakan batas ukuran yang Anda atur di bawah.', 'Uses the size limit you set below.'),
             _ =>
-              context.tr('Sekitar 300 KB per foto. Pilihan aman untuk kebanyakan keperluan.', 'About 300 KB per photo. A safe choice for most uses.'),
+              context.tr('Sekitar 300 KB per foto. Direkomendasikan untuk sebagian besar keperluan.', 'About 300 KB per photo. A safe choice for most uses.'),
           }),
           _buildAdvanced(),
         ] else if (purpose == _Purpose.passport) ...[
@@ -442,7 +443,7 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              context.tr('Kompresi selesai! ${_completedItems.length} gambar berhasil diproses.', 'Done. ${_completedItems.length} image(s) compressed.'),
+              context.tr('${_completedItems.length} gambar berhasil dikompres.', 'Done. ${_completedItems.length} image(s) compressed.'),
             ),
             backgroundColor: AppColors.deepMauve,
           ),
@@ -525,10 +526,12 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
                     ),
                     const SizedBox(height: AppDimensions.spaceXS),
                     Text(
-                      context.tr('Pilih satu atau banyak foto (JPG, PNG, WebP)', 'Choose one or more photos (JPG, PNG, WebP)'),
+                      context.tr('Pilih satu atau beberapa foto (JPG, PNG, WebP).', 'Choose one or more photos (JPG, PNG, WebP)'),
                       style: context.text.bodySmall,
                       textAlign: TextAlign.center,
                     ),
+                    const SizedBox(height: AppDimensions.spaceM),
+                    const UploadHint(),
                   ],
                 ),
               ),

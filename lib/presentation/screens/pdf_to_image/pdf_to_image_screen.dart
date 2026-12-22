@@ -89,12 +89,12 @@ class _PdfToImageScreenState extends State<PdfToImageScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bg(context),
-      appBar: CustomAppBar(title: context.tr('PDF ke Gambar', 'PDF to Image')),
+      appBar: CustomAppBar(title: context.tr('PDF ke Foto', 'PDF to Photo')),
       body: ListView(
         padding: const EdgeInsets.all(AppDimensions.spaceL),
         children: [
           Text(
-            context.tr('Setiap halaman PDF disimpan sebagai gambar JPG di folder Pictures/NihKompress. Cocok untuk portal yang hanya menerima gambar.', 'Each PDF page is saved as a JPG in Pictures/NihKompress. Useful for portals that only accept images.'),
+            context.tr('Setiap halaman PDF disimpan sebagai foto JPG di folder Pictures/NihKompress. Cocok untuk portal yang hanya menerima foto.', 'Each PDF page is saved as a JPG in Pictures/NihKompress. Useful for portals that only accept images.'),
             style: context.text.bodySmall,
           ),
           const SizedBox(height: AppDimensions.spaceL),
@@ -112,7 +112,7 @@ class _PdfToImageScreenState extends State<PdfToImageScreen> {
             ),
           ),
           const SizedBox(height: AppDimensions.spaceL),
-          Text(context.tr('Kualitas gambar', 'Image quality'), style: context.text.title.copyWith(fontSize: 14.0)),
+          Text(context.tr('Kualitas foto', 'Photo quality'), style: context.text.title.copyWith(fontSize: 14.0)),
           SizedBox(height: AppDimensions.spaceS),
           SegmentedButton<bool>(
             segments: [
@@ -124,7 +124,7 @@ class _PdfToImageScreenState extends State<PdfToImageScreen> {
           ),
           const SizedBox(height: AppDimensions.spaceXS),
           Text(
-            _sharp ? context.tr('Teks kecil lebih jelas, ukuran file lebih besar.', 'Small text is clearer; files are larger.') : context.tr('Pas untuk unggah dan dibaca di HP.', 'Good for uploading and reading on a phone.'),
+            _sharp ? context.tr('Teks kecil lebih jelas, ukuran file lebih besar.', 'Small text is clearer; files are larger.') : context.tr('Cocok untuk diunggah dan dibaca di HP.', 'Good for uploading and reading on a phone.'),
             style: context.text.bodySmall,
           ),
           const SizedBox(height: AppDimensions.spaceL),
@@ -133,14 +133,14 @@ class _PdfToImageScreenState extends State<PdfToImageScreen> {
             icon: _busy
                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.image_outlined),
-            label: Text(_busy ? context.tr('Mengubah…', 'Converting…') : context.tr('Ubah ke Gambar', 'Convert to Images')),
+            label: Text(_busy ? context.tr('Mengubah…', 'Converting…') : context.tr('Ubah ke Foto', 'Convert to Photos')),
           ),
           if (_results.isNotEmpty) ...[
             const SizedBox(height: AppDimensions.spaceL),
             Row(
               children: [
                 Expanded(
-                  child: Text(context.tr('${_results.length} gambar tersimpan', '${_results.length} image(s) saved'),
+                  child: Text(context.tr('${_results.length} foto tersimpan', '${_results.length} photo(s) saved'),
                       style: context.text.title.copyWith(fontSize: 14.0)),
                 ),
                 TextButton.icon(

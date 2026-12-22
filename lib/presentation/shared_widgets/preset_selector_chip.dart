@@ -8,6 +8,8 @@ class PresetSelectorChip<T> extends StatelessWidget {
   final T groupValue;
   final String title;
   final String? subtitle;
+  /// Bila diisi, chip tampil sebagai ikon besar dengan label di bawahnya.
+  final IconData? icon;
   final ValueChanged<T> onSelected;
 
   const PresetSelectorChip({
@@ -16,6 +18,7 @@ class PresetSelectorChip<T> extends StatelessWidget {
     required this.groupValue,
     required this.title,
     this.subtitle,
+    this.icon,
     required this.onSelected,
   });
 
@@ -36,8 +39,8 @@ class PresetSelectorChip<T> extends StatelessWidget {
         borderRadius: AppDimensions.roundedMedium,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppDimensions.spaceM,
+          padding: EdgeInsets.symmetric(
+            horizontal: icon != null ? AppDimensions.spaceXS : AppDimensions.spaceM,
             vertical: AppDimensions.spaceS + 2,
           ),
           decoration: BoxDecoration(
@@ -48,7 +51,28 @@ class PresetSelectorChip<T> extends StatelessWidget {
               width: _isSelected ? 1.5 : 1.0,
             ),
           ),
-          child: Column(
+          child: icon != null
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon, size: 28, color: _isSelected ? textColor : subColor),
+                    const SizedBox(height: 4),
+                    // Satu baris; di layar sempit huruf mengecil, tidak terpotong.
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        style: AppTextStyles.chip.copyWith(
+                          fontSize: 13,
+                          fontWeight: _isSelected ? FontWeight.w700 : FontWeight.w500,
+                          color: textColor,
+                        ),
+                      ),
+                    ),
+                  ],
+                )
+              : Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

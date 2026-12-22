@@ -20,6 +20,8 @@ class DocxParser {
   /// Penampung gambar mengambang saat membaca header/footer.
   List<DocxFloat>? _floats;
   DocxPage _pageInfo = const DocxPage();
+  /// sectPr milik tiap penanda akhir bagian.
+  final Map<DocxSectionBreak, XmlElement> _sectMarks = {};
   bool _inHeader = true;
   // Status field (PAGE, NUMPAGES) di paragraf yang sedang dibaca.
   int _fldDepth = 0;
@@ -109,24 +111,65 @@ class DocxParser {
     if (tab != null && tab > 0) _defaultTab = tab / 20;
 
     final body = _child(doc, 'body');
-    final sect = _kids(body, 'sectPr').lastOrNull;
-    _pageInfo = _page(sect);
     final blocks = _blocks(body, null);
-    final headers = <String, DocxHeaderFooter>{}, footers = <String, DocxHeaderFooter>{};
-    for (final ref in sect?.childElements ?? const <XmlElement>[]) {
-      final isHeader = ref.name.local == 'headerReference';
-      if (!isHeader && ref.name.local != 'footerReference') continue;
-      final target = _rels[_attr(ref, 'id') ?? ''];
-      if (target == null) continue;
-      final part = _headerFooter(_resolve(target), isHeader);
-      if (part != null) (isHeader ? headers : footers)[_attr(ref, 'type') ?? 'default'] = part;
+    // Pisah per bagian: sectPr di paragraf menutup bagian sebelumnya,
+    // sectPr di akhir body menutup bagian terakhir.
+    final groups = <(List<DocxBlock>, XmlElement?)>[];
+    var current = <DocxBlock>[];
+    for (final b in blocks) {
+      if (b is DocxSectionBreak) {
+        groups.add((current, _sectMarks[b]));
+        current = [];
+      } else {
+        current.add(b);
+      }
+    }
+    groups.add((current, _kids(body, 'sectPr').lastOrNull));
+
+    final sections = <DocxSection>[];
+    var headers = <String, DocxHeaderFooter>{}, footers = <String, DocxHeaderFooter>{};
+    for (final (part, sect) in groups) {
+      final page = _page(sect);
+      _pageInfo = page;
+      // Header yang tidak ditulis diwarisi dari bagian sebelumnya.
+      headers = Map.of(headers);
+      footers = Map.of(footers);
+      for (final ref in sect?.childElements ?? const <XmlElement>[]) {
+        final isHeader = ref.name.local == 'headerReference';
+        if (!isHeader && ref.name.local != 'footerReference') continue;
+        final target = _rels[_attr(ref, 'id') ?? ''];
+        if (target == null) continue;
+        final hf = _headerFooter(_resolve(target), isHeader);
+        if (hf != null) (isHeader ? headers : footers)[_attr(ref, 'type') ?? 'default'] = hf;
+      }
+      final last = sections.lastOrNull;
+      final continuous = _attr(_child(sect, 'type'), 'val') == 'continuous';
+      if (last != null &&
+          continuous &&
+          (last.page.width - page.width).abs() < 1 &&
+          (last.page.height - page.height).abs() < 1) {
+        // Bagian bersambung di kertas yang sama: tidak pindah halaman.
+        sections[sections.length - 1] = DocxSection(
+          page: last.page,
+          blocks: [...last.blocks, ...part],
+          headers: last.headers,
+          footers: last.footers,
+          titlePage: last.titlePage,
+          pageStart: last.pageStart,
+        );
+        continue;
+      }
+      sections.add(DocxSection(
+        page: page,
+        blocks: part,
+        headers: headers,
+        footers: footers,
+        titlePage: _on(_child(sect, 'titlePg')),
+        pageStart: int.tryParse(_attr(_child(sect, 'pgNumType'), 'start') ?? ''),
+      ));
     }
     return DocxDocument(
-      page: _pageInfo,
-      blocks: blocks,
-      headers: headers,
-      footers: footers,
-      titlePage: _on(_child(sect, 'titlePg')),
+      sections: sections,
       evenAndOdd: _on(_child(settings, 'evenAndOddHeaders')),
       defaultTab: _defaultTab,
       embeddedFonts: _embeddedFonts(),
@@ -188,6 +231,25 @@ class DocxParser {
 
     return DocxFloat(image, place('positionH', true), place('positionV', false),
         behind: _attr(anchor, 'behindDoc') == '1');
+  }
+
+  DocxAnchor _anchor(XmlElement anchor, DocxImage image) {
+    final ph = _child(anchor, 'positionH'), pv = _child(anchor, 'positionV');
+    double? off(XmlElement? p) {
+      final v = double.tryParse(_child(p, 'posOffset')?.innerText.trim() ?? '');
+      return v == null ? null : v / 12700;
+    }
+
+    return DocxAnchor(
+      image,
+      hFrom: _attr(ph, 'relativeFrom') ?? 'column',
+      vFrom: _attr(pv, 'relativeFrom') ?? 'paragraph',
+      x: off(ph),
+      y: off(pv),
+      hAlign: _child(ph, 'align')?.innerText.trim(),
+      vAlign: _child(pv, 'align')?.innerText.trim(),
+      behind: _attr(anchor, 'behindDoc') == '1',
+    );
   }
 
   /// Huruf tertanam (Simpan huruf dalam berkas di Word). Berkas .odttf
@@ -352,7 +414,17 @@ class DocxParser {
             if (last is DocxParagraph) out[out.length - 1] = _withSpaceAfter(last, 0);
             props.before = 0;
           }
-          out.addAll(_paragraph(e, props, tableStyle));
+          final sect = _child(_child(e, 'pPr'), 'sectPr');
+          final paras = _paragraph(e, props, tableStyle);
+          // Paragraf kosong yang hanya memuat pemisah bagian tidak tampil di Word.
+          final onlyMark = sect != null &&
+              paras.every((b) => b is DocxParagraph && b.isEmpty && b.inlines.every((i) => i is! DocxAnchor));
+          if (!onlyMark) out.addAll(paras);
+          if (sect != null) {
+            final mark = DocxSectionBreak();
+            _sectMarks[mark] = sect;
+            out.add(mark);
+          }
           prevStyle = style;
           prevContextual = props.contextual;
         case 'tbl':
@@ -651,6 +723,10 @@ class DocxParser {
           final anchor = name == 'drawing' ? _child(c, 'anchor') : null;
           if (image != null && anchor != null && _floats != null) {
             _floats!.add(_float(anchor, image));
+          } else if (image != null && anchor != null && _child(anchor, 'wrapNone') != null) {
+            // Di depan/belakang teks: melayang tanpa mendorong teks. Gambar
+            // dengan bungkus teks (persegi, atas-bawah) tetap sebaris.
+            out.add(_anchor(anchor, image));
           } else if (image != null) {
             out.add(image);
           }

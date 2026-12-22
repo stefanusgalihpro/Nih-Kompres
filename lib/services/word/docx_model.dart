@@ -3,12 +3,9 @@ import 'dart:typed_data';
 /// Isi dokumen Word yang sudah dibaca, siap disusun menjadi PDF.
 /// Satuan panjang: point (1/72 inci).
 class DocxDocument {
-  final DocxPage page;
-  final List<DocxBlock> blocks;
-  /// Header dan footer, kunci 'default', 'first', 'even'.
-  final Map<String, DocxHeaderFooter> headers, footers;
-  /// Halaman pertama memakai header/footer 'first'.
-  final bool titlePage;
+  /// Bagian dokumen (section). Tiap bagian punya ukuran kertas, margin, dan
+  /// header/footer sendiri, dan dimulai di halaman baru.
+  final List<DocxSection> sections;
   /// Halaman genap memakai header/footer 'even'.
   final bool evenAndOdd;
   /// Jarak tab bawaan.
@@ -16,27 +13,52 @@ class DocxDocument {
   /// Huruf yang tertanam di dokumen, kunci 'nama keluarga huruf kecil-r|b|i|bi'.
   final Map<String, Uint8List> embeddedFonts;
   const DocxDocument({
-    required this.page,
-    required this.blocks,
-    this.headers = const {},
-    this.footers = const {},
-    this.titlePage = false,
+    required this.sections,
     this.evenAndOdd = false,
     this.defaultTab = 36,
     this.embeddedFonts = const {},
   });
 
+  /// Kertas bagian pertama.
+  DocxPage get page => sections.first.page;
+  /// Seluruh isi dokumen, semua bagian berurutan.
+  List<DocxBlock> get blocks => [for (final s in sections) ...s.blocks];
+  bool get titlePage => sections.first.titlePage;
+
   /// Ada footer yang memuat nomor halaman.
-  bool get pageNumbers => footers.values.any((f) => f.hasPageField);
+  bool get pageNumbers => sections.any((s) => s.footers.values.any((f) => f.hasPageField));
 
-  /// Header/footer untuk halaman ke-[page] (mulai 1), atau null.
-  DocxHeaderFooter? headerFor(int page) => _pick(headers, page);
-  DocxHeaderFooter? footerFor(int page) => _pick(footers, page);
+  /// Header/footer bagian pertama untuk halaman ke-[page] (mulai 1).
+  DocxHeaderFooter? headerFor(int page) => sections.first.headerFor(page, page, evenAndOdd);
+  DocxHeaderFooter? footerFor(int page) => sections.first.footerFor(page, page, evenAndOdd);
+}
 
-  DocxHeaderFooter? _pick(Map<String, DocxHeaderFooter> m, int page) {
+class DocxSection {
+  final DocxPage page;
+  final List<DocxBlock> blocks;
+  /// Header dan footer, kunci 'default', 'first', 'even'.
+  final Map<String, DocxHeaderFooter> headers, footers;
+  /// Halaman pertama bagian ini memakai header/footer 'first'.
+  final bool titlePage;
+  /// Nomor halaman pertama bagian ini bila dimulai ulang.
+  final int? pageStart;
+  const DocxSection({
+    required this.page,
+    required this.blocks,
+    this.headers = const {},
+    this.footers = const {},
+    this.titlePage = false,
+    this.pageStart,
+  });
+
+  /// [local] halaman ke berapa di bagian ini, [number] nomor halamannya.
+  DocxHeaderFooter? headerFor(int local, int number, bool evenAndOdd) => _pick(headers, local, number, evenAndOdd);
+  DocxHeaderFooter? footerFor(int local, int number, bool evenAndOdd) => _pick(footers, local, number, evenAndOdd);
+
+  DocxHeaderFooter? _pick(Map<String, DocxHeaderFooter> m, int local, int number, bool evenAndOdd) {
     // Halaman pertama khusus tanpa header 'first' berarti kosong.
-    if (titlePage && page == 1) return m['first'];
-    if (evenAndOdd && page.isEven) return m['even'];
+    if (titlePage && local == 1) return m['first'];
+    if (evenAndOdd && number.isEven) return m['even'];
     return m['default'];
   }
 }
@@ -97,6 +119,12 @@ sealed class DocxBlock {
 
 class DocxPageBreak extends DocxBlock {
   const DocxPageBreak();
+}
+
+/// Akhir bagian dokumen; hanya dipakai saat membaca, dipisah menjadi
+/// [DocxSection].
+class DocxSectionBreak extends DocxBlock {
+  DocxSectionBreak();
 }
 
 enum DocxAlign { left, center, right, justify }
@@ -168,7 +196,7 @@ class DocxParagraph extends DocxBlock {
     this.frame = false,
   });
 
-  bool get isEmpty => inlines.every((i) => i is DocxText && i.text.trim().isEmpty);
+  bool get isEmpty => inlines.every((i) => i is DocxAnchor || (i is DocxText && i.text.trim().isEmpty));
 }
 
 enum DocxFontKind { sans, serif, mono }
@@ -217,6 +245,23 @@ class DocxImage extends DocxInline {
   final Uint8List bytes;
   final double width, height;
   const DocxImage(this.bytes, this.width, this.height);
+}
+
+/// Gambar mengambang di isi dokumen (di depan atau di belakang teks),
+/// misalnya tanda tangan atau stempel. Tidak mendorong teks.
+class DocxAnchor extends DocxInline {
+  final DocxImage image;
+  /// Acuan mendatar: 'page', 'margin', 'column', 'leftMargin', 'rightMargin'.
+  final String hFrom;
+  /// Acuan tegak: 'page', 'margin', 'topMargin', 'paragraph', 'line'.
+  final String vFrom;
+  /// Jarak dari acuan dalam point, atau null bila memakai [hAlign]/[vAlign].
+  final double? x, y;
+  /// 'left', 'center', 'right' / 'top', 'center', 'bottom'.
+  final String? hAlign, vAlign;
+  final bool behind;
+  const DocxAnchor(this.image,
+      {this.hFrom = 'column', this.vFrom = 'paragraph', this.x, this.y, this.hAlign, this.vAlign, this.behind = false});
 }
 
 /// Nomor halaman (PAGE) atau jumlah halaman (NUMPAGES).

@@ -24,6 +24,8 @@ class DocxPdfRenderer {
   final Map<String, double> _ascents = {};
   /// Nomor halaman dan jumlah halaman saat menyusun header/footer.
   int? _pageNo, _pageCount;
+  /// Kertas bagian yang sedang disusun.
+  DocxPage _page = const DocxPage();
   /// Widget isi pertama di tiap halaman (untuk aturan spasi di awal halaman).
   final Map<Object, Object> _firstOnPage = {};
 
@@ -74,16 +76,44 @@ class DocxPdfRenderer {
 
   /// Mengembalikan isi PDF dan jumlah halamannya.
   Future<(Uint8List, int)> render() async {
-    final page = doc.page;
     final pdf = pw.Document(creator: 'Nih Kompress', producer: 'Nih Kompress');
-    final content = doc.blocks.isEmpty
+    for (final section in doc.sections) {
+      _addSection(pdf, section);
+    }
+    final bytes = await pdf.save();
+    return (bytes, pdf.document.pdfPageList.pages.length);
+  }
+
+  /// Satu bagian dokumen: kertas, margin, dan header/footer sendiri,
+  /// selalu mulai di halaman baru.
+  void _addSection(pw.Document pdf, DocxSection section) {
+    final page = section.page;
+    _page = page;
+    final content = section.blocks.isEmpty
         ? <pw.Widget>[pw.SizedBox()]
-        : _blocks(doc.blocks, page.contentWidth, flow: true);
+        : _blocks(section.blocks, page.contentWidth, flow: true);
     // Header dan footer mulai di jaraknya dari tepi kertas. Isinya yang
     // lebih tinggi dari margin mendorong isi halaman, seperti di Word.
     final headerTop = page.header.clamp(0, page.marginTop).toDouble();
     final footerBottom = page.footer.clamp(0, page.marginBottom).toDouble();
-    final hasFloats = [...doc.headers.values, ...doc.footers.values].any((h) => h.floats.isNotEmpty);
+    final hasFloats = [...section.headers.values, ...section.footers.values].any((h) => h.floats.isNotEmpty);
+    int? first; // nomor halaman dokumen tempat bagian ini mulai
+    (int, int) where(pw.Context ctx) {
+      first ??= ctx.pageNumber;
+      final local = ctx.pageNumber - first! + 1;
+      return (local, section.pageStart == null ? ctx.pageNumber : section.pageStart! + local - 1);
+    }
+
+    DocxHeaderFooter? headerOf(pw.Context ctx) {
+      final (local, number) = where(ctx);
+      return section.headerFor(local, number, doc.evenAndOdd);
+    }
+
+    DocxHeaderFooter? footerOf(pw.Context ctx) {
+      final (local, number) = where(ctx);
+      return section.footerFor(local, number, doc.evenAndOdd);
+    }
+
     pdf.addPage(pw.MultiPage(
       pageTheme: pw.PageTheme(
         pageFormat: PdfPageFormat(
@@ -95,22 +125,24 @@ class DocxPdfRenderer {
           marginRight: page.marginRight,
         ),
         theme: pw.ThemeData.withFont(base: _font(const DocxRunStyle(size: 11))),
-        buildBackground: hasFloats ? (ctx) => _floatLayer(ctx, behind: true) : null,
-        buildForeground: hasFloats ? (ctx) => _floatLayer(ctx, behind: false) : null,
+        buildBackground: hasFloats ? (ctx) => _floatLayer(page, [headerOf(ctx), footerOf(ctx)], behind: true) : null,
+        buildForeground: hasFloats ? (ctx) => _floatLayer(page, [headerOf(ctx), footerOf(ctx)], behind: false) : null,
       ),
-      header: (ctx) => _headerFooterArea(doc.headerFor(ctx.pageNumber), ctx, page.marginTop - headerTop, top: true),
-      footer: (ctx) => _headerFooterArea(doc.footerFor(ctx.pageNumber), ctx, page.marginBottom - footerBottom, top: false),
+      header: (ctx) =>
+          _headerFooterArea(page, headerOf(ctx), ctx, where(ctx).$2, page.marginTop - headerTop, top: true),
+      footer: (ctx) =>
+          _headerFooterArea(page, footerOf(ctx), ctx, where(ctx).$2, page.marginBottom - footerBottom, top: false),
       maxPages: 2000,
       build: (_) => content,
     ));
-    final bytes = await pdf.save();
-    return (bytes, pdf.document.pdfPageList.pages.length);
   }
 
-  pw.Widget _headerFooterArea(DocxHeaderFooter? hf, pw.Context ctx, double minHeight, {required bool top}) {
-    _pageNo = ctx.pageNumber;
+  pw.Widget _headerFooterArea(DocxPage page, DocxHeaderFooter? hf, pw.Context ctx, int number, double minHeight,
+      {required bool top}) {
+    _page = page;
+    _pageNo = number;
     _pageCount = ctx.pagesCount;
-    final children = hf == null ? const <pw.Widget>[] : _blocks(hf.blocks, doc.page.contentWidth);
+    final children = hf == null ? const <pw.Widget>[] : _blocks(hf.blocks, page.contentWidth);
     _pageNo = null;
     _pageCount = null;
     return pw.Container(
@@ -125,14 +157,14 @@ class DocxPdfRenderer {
   }
 
   /// Gambar mengambang header/footer (misalnya logo) di posisi tetap.
-  pw.Widget _floatLayer(pw.Context ctx, {required bool behind}) {
-    final n = ctx.pageNumber;
-    final items = [...?doc.headerFor(n)?.floats, ...?doc.footerFor(n)?.floats].where((f) => f.behind == behind);
+  pw.Widget _floatLayer(DocxPage page, List<DocxHeaderFooter?> parts, {required bool behind}) {
+    _page = page;
+    final items = [for (final p in parts) ...?p?.floats].where((f) => f.behind == behind);
     if (items.isEmpty) return pw.SizedBox();
     return pw.FullPage(
       ignoreMargins: true,
       child: pw.Stack(children: [
-        for (final f in items) pw.Positioned(left: f.x, top: f.y, child: _imageWidget(f.image, doc.page.width)),
+        for (final f in items) pw.Positioned(left: f.x, top: f.y, child: _imageWidget(f.image, page.width)),
       ]),
     );
   }
@@ -285,6 +317,8 @@ class DocxPdfRenderer {
 
     for (final (index, b) in blocks.indexed) {
       switch (b) {
+        case DocxSectionBreak():
+          break;
         case DocxPageBreak():
           if (!inCell) out.add(pw.NewPage());
           pendingAfter = 0;
@@ -335,7 +369,7 @@ class DocxPdfRenderer {
     ];
   }
 
-  double get _bodyHeight => doc.page.height - doc.page.marginTop - doc.page.marginBottom;
+  double get _bodyHeight => _page.height - _page.marginTop - _page.marginBottom;
 
   /// Perkiraan jumlah baris paragraf.
   int _estimateLines(DocxParagraph p, double width) {
@@ -381,7 +415,7 @@ class DocxPdfRenderer {
         return g + first * _lineTarget(next, next.baseStyle);
       case DocxTable():
         return p.spaceAfter + 16;
-      case DocxPageBreak():
+      case DocxPageBreak() || DocxSectionBreak():
         return 0;
     }
   }
@@ -451,10 +485,16 @@ class DocxPdfRenderer {
         p.widowControl &&
         body is pw.RichText &&
         texts.isNotEmpty &&
-        p.inlines.every((i) => i is DocxText || i is DocxField) &&
+        p.inlines.every((i) => i is DocxText || i is DocxField || i is DocxAnchor) &&
         texts.every((t) => t.style.size == texts.first.style.size && t.style.vertical == 0);
     final style = uniform ? texts.first.style : p.baseStyle;
+    final anchors = [
+      for (final a in p.inlines.whereType<DocxAnchor>())
+        (a, pw.Image(pw.MemoryImage(a.image.bytes), width: a.image.width, height: a.image.height, fit: pw.BoxFit.fill)),
+    ];
     final indent = _Indent(
+      page: _page,
+      anchors: anchors,
       left: left,
       right: right,
       label: labelWidget,
@@ -477,7 +517,7 @@ class DocxPdfRenderer {
   }
 
   pw.Widget _imageWidget(DocxImage i, double maxWidth) {
-    final maxHeight = doc.page.height - doc.page.marginTop - doc.page.marginBottom - 40;
+    final maxHeight = _page.height - _page.marginTop - _page.marginBottom - 40;
     var w = i.width, h = i.height;
     if (w > maxWidth) {
       h = h * maxWidth / w;
@@ -555,7 +595,7 @@ class DocxPdfRenderer {
           spans.add(pw.WidgetSpan(child: _imageWidget(i, width)));
         case DocxField():
           spans.add(pw.TextSpan(text: _fieldText(i), style: _style(i.style, _extraLine(p, i.style))));
-        case DocxInlineBreak():
+        case DocxAnchor() || DocxInlineBreak():
           break;
       }
     }
@@ -846,10 +886,16 @@ class _Indent extends pw.Widget with pw.SpanningWidget {
   /// baris [extra] (tidak ada setelah baris terakhir).
   final bool widow;
   final double step, extra;
+  /// Gambar mengambang milik paragraf ini dan ukuran kertasnya.
+  final List<(DocxAnchor, pw.Image)> anchors;
+  final DocxPage page;
   bool _labelPainted = false;
+  bool _anchorsPainted = false;
   bool _empty = false;
 
   _Indent({
+    this.anchors = const [],
+    this.page = const DocxPage(),
     required this.left,
     required this.right,
     required this.child,
@@ -898,6 +944,9 @@ class _Indent extends pw.Widget with pw.SpanningWidget {
     final cb = child.box!;
     child.box = PdfRect(left, 0, cb.width, cb.height);
     label?.layout(context, pw.BoxConstraints(maxWidth: labelOffset > 0 ? labelOffset + left : maxW));
+    for (final (_, img) in anchors) {
+      img.layout(context, const pw.BoxConstraints());
+    }
     box = PdfRect(0, 0, constraints.hasBoundedWidth ? maxW : cb.width + left + right, cb.height);
   }
 
@@ -909,7 +958,11 @@ class _Indent extends pw.Widget with pw.SpanningWidget {
     context.canvas
       ..saveContext()
       ..setTransform(mat);
+    final paintAnchors = anchors.isNotEmpty && !_anchorsPainted;
+    _anchorsPainted = true;
+    if (paintAnchors) _paintAnchors(context, behind: true);
     child.paint(context);
+    if (paintAnchors) _paintAnchors(context, behind: false);
     final l = label;
     if (l != null && !_labelPainted) {
       _labelPainted = true;
@@ -919,6 +972,50 @@ class _Indent extends pw.Widget with pw.SpanningWidget {
       l.paint(context);
     }
     context.canvas.restoreContext();
+  }
+
+  /// Menggambar tanda tangan/stempel di posisinya. Koordinat setempat
+  /// diubah dari posisi mutlak kertas memakai transformasi kanvas.
+  void _paintAnchors(pw.Context context, {required bool behind}) {
+    final m = context.canvas.getTransform();
+    final ox = m.storage[12], oy = m.storage[13];
+    final w = box!.width, h = box!.height;
+    // Tepi atas paragraf diukur dari atas kertas.
+    final paraTop = page.height - (oy + h);
+    for (final (a, img) in anchors) {
+      if (a.behind != behind) continue;
+      final iw = a.image.width, ih = a.image.height;
+      final (hs, hz) = switch (a.hFrom) {
+        'page' => (0.0, page.width),
+        'margin' => (page.marginLeft, page.contentWidth),
+        'leftMargin' || 'insideMargin' => (0.0, page.marginLeft),
+        'rightMargin' || 'outsideMargin' => (page.width - page.marginRight, page.marginRight),
+        _ => (ox, w), // kolom/karakter: area paragraf ini
+      };
+      final x = hs +
+          (a.x ??
+              switch (a.hAlign) {
+                'center' => (hz - iw) / 2,
+                'right' || 'outside' => hz - iw,
+                _ => 0.0,
+              });
+      final (vs, vz) = switch (a.vFrom) {
+        'page' => (0.0, page.height),
+        'margin' => (page.marginTop, page.height - page.marginTop - page.marginBottom),
+        'topMargin' => (0.0, page.marginTop),
+        'bottomMargin' => (page.height - page.marginBottom, page.marginBottom),
+        _ => (paraTop, 0.0), // paragraf/baris
+      };
+      final top = vs +
+          (a.y ??
+              switch (a.vAlign) {
+                'center' => (vz - ih) / 2,
+                'bottom' || 'outside' => vz - ih,
+                _ => 0.0,
+              });
+      img.box = PdfRect(x - ox, page.height - top - ih - oy, iw, ih);
+      img.paint(context);
+    }
   }
 
   @override

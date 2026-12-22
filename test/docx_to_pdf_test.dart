@@ -191,6 +191,8 @@ void main() {
       ('probe', 3),
       ('kop_surat', 2),
       ('laporan', 6),
+      ('tanda_tangan', 1),
+      ('multi_bagian', 3),
     ]) {
       final (pdf, pages) = await DocxToPdfService.convertBytes(File('test/fixtures/$n.docx').readAsBytesSync(), fonts);
       expect(pdf.length, greaterThan(1000));
@@ -219,5 +221,30 @@ void main() {
     final headings = _paras(lap).where((p) => _text(p).startsWith('Bab '));
     expect(headings, isNotEmpty);
     expect(headings.every((p) => p.keepNext && p.keepLines), isTrue);
+  });
+
+  test('tanda tangan/stempel mengambang dan dokumen beberapa bagian', () {
+    final tt = DocxParser.parse(File('test/fixtures/tanda_tangan.docx').readAsBytesSync());
+    final anchors = tt.blocks.whereType<DocxParagraph>().expand((p) => p.inlines.whereType<DocxAnchor>()).toList();
+    expect(anchors, hasLength(2));
+    final sig = anchors.firstWhere((a) => !a.behind);
+    expect(sig.vFrom, 'paragraph');
+    expect(sig.x, closeTo(310, 1));
+    final stamp = anchors.firstWhere((a) => a.behind);
+    expect((stamp.hFrom, stamp.vFrom), ('page', 'page'));
+    // Gambar mengambang tidak dihitung sebagai gambar sebaris.
+    expect(tt.blocks.whereType<DocxParagraph>().expand((p) => p.inlines.whereType<DocxImage>()), isEmpty);
+
+    final mb = DocxParser.parse(File('test/fixtures/multi_bagian.docx').readAsBytesSync());
+    // Bagian bersambung digabung; tersisa tegak, mendatar, tegak.
+    expect(mb.sections, hasLength(3));
+    expect(mb.sections[1].page.width, greaterThan(mb.sections[1].page.height));
+    expect(mb.sections[2].page.width, lessThan(mb.sections[2].page.height));
+    String headerText(DocxSection s) =>
+        s.headerFor(1, 1, false)!.blocks.whereType<DocxParagraph>().map(_text).join();
+    expect(headerText(mb.sections[1]), 'Header bagian 3');
+    expect(headerText(mb.sections[2]), 'Header bagian 4');
+    // Footer nomor halaman diwarisi dari bagian pertama.
+    expect(mb.sections.every((s) => s.footerFor(1, 1, false)?.hasPageField ?? false), isTrue);
   });
 }

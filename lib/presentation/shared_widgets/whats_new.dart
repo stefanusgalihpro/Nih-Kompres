@@ -16,6 +16,8 @@ const List<({String version, String title, List<String> items})> kChangelog = [
       'Halaman pertama yang berbeda (misalnya sampul tanpa nomor halaman) dan logo yang diletakkan bebas di header ikut terbawa.',
       'Pemenggalan halaman mengikuti Word: judul tidak tertinggal sendirian di bawah halaman, dan tidak ada satu baris paragraf yang tertinggal sendirian.',
       'Paragraf panjang kini bersambung ke halaman berikutnya seperti di Word, tidak lagi pindah utuh dan menyisakan ruang kosong.',
+      'Tanda tangan dan stempel yang diletakkan di depan atau di belakang teks muncul di tempatnya tanpa menggeser tulisan.',
+      'Dokumen dengan beberapa bagian, misalnya satu halaman mendatar untuk tabel lebar di tengah laporan, kini memakai ukuran kertas dan header masing-masing bagian.',
     ],
   ),
   (

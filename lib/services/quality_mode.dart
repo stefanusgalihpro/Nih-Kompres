@@ -7,8 +7,8 @@ enum QualityMode {
       'Adapts to your phone. High quality is used when RAM is 6 GB or more.'),
   saver('Hemat', 'Proses paling ringan. Cocok untuk HP dengan RAM kecil.', 'Light',
       'Lightest processing. Best for phones with less memory.'),
-  high('Tinggi', 'Scan hingga 4000 px dan PDF ke Gambar 300 DPI. Proses lebih lama.', 'High',
-      'Scans up to 4000 px and PDF to Image at 300 DPI. Takes longer.');
+  high('Tinggi', 'Scan hingga 4000 px dan PDF ke Foto 300 DPI. Proses lebih lama.', 'High',
+      'Scans up to 4000 px and PDF to Photo at 300 DPI. Takes longer.');
 
   final String label;
   final String description;

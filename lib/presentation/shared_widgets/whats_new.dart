@@ -16,6 +16,7 @@ const List<({String version, String title, List<String> items})> kChangelog = [
       'Foto ke PDF: ukuran kertas dan orientasi halaman kini dipilih lewat ikon (Otomatis, Tegak, Mendatar).',
       'Kartu pilih berkas kini bertanda "Ketuk untuk unggah".',
       'Kartu Potong & Putar kini sejajar di atas seperti layar lain.',
+      'Nama alat diseragamkan: "PDF ke Gambar" menjadi "PDF ke Foto", sepasang dengan "Foto ke PDF".',
       'Bahasa di layar alat dibuat lebih profesional, misalnya "Keperluan" dan "Tingkat kompresi".',
     ],
   ),

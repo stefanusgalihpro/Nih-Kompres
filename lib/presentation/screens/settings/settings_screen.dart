@@ -309,7 +309,7 @@ class _QualityPage extends ConsumerWidget {
       title: context.tr('Kualitas hasil', 'Output quality'),
       children: [
         _Group(
-          label: context.tr('Berlaku untuk scan dan PDF ke Gambar', 'Applies to scans and PDF to Image'),
+          label: context.tr('Berlaku untuk scan dan PDF ke Foto', 'Applies to scans and PDF to Photo'),
           rows: [
             for (final m in QualityMode.values)
               _Row(

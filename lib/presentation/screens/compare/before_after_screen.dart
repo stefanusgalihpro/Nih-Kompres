@@ -1,3 +1,4 @@
+import '../../../core/l10n/app_lang.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
@@ -38,7 +39,7 @@ class _BeforeAfterScreenState extends State<BeforeAfterScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.bg(context),
-      appBar: const CustomAppBar(title: 'Sebelum & Sesudah', showBackButton: true),
+      appBar: CustomAppBar(title: context.tr('Sebelum & Sesudah', 'Before & After'), showBackButton: true),
       body: Column(
         children: [
           Expanded(
@@ -72,13 +73,13 @@ class _BeforeAfterScreenState extends State<BeforeAfterScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    _Label('◀ Asli', FileSizeFormatter.formatBytes(originalSize), textColor, subColor),
-                    _Label('Hasil ▶', FileSizeFormatter.formatBytes(resultSize), textColor, subColor),
+                    _Label(context.tr('◀ Asli', '◀ Original'), FileSizeFormatter.formatBytes(originalSize), textColor, subColor),
+                    _Label(context.tr('Hasil ▶', 'Result ▶'), FileSizeFormatter.formatBytes(resultSize), textColor, subColor),
                   ],
                 ),
                 const SizedBox(height: AppDimensions.spaceS),
                 Text(
-                  'Geser slider untuk membandingkan. Cubit gambar untuk zoom ke detail.',
+                  context.tr('Geser slider untuk membandingkan. Cubit gambar untuk zoom ke detail.', 'Drag the slider to compare. Pinch to zoom into details.'),
                   style: AppTextStyles.bodySmall.copyWith(color: subColor),
                   textAlign: TextAlign.center,
                 ),

@@ -1,3 +1,4 @@
+import '../../../core/l10n/app_lang.dart';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -45,7 +46,7 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal memilih dokumen PDF: $e')),
+          SnackBar(content: Text(context.tr('Gagal memilih dokumen PDF: $e', 'Could not pick the PDF: $e'))),
         );
       }
     }
@@ -54,7 +55,7 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
   Future<void> _startMerge() async {
     if (_selectedFiles.length < 2) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Pilih minimal 2 berkas PDF untuk digabungkan')),
+        SnackBar(content: Text(context.tr('Pilih minimal 2 berkas PDF untuk digabungkan', 'Choose at least 2 PDFs to merge'))),
       );
       return;
     }
@@ -98,8 +99,8 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Semua dokumen PDF berhasil disatukan!'),
+          SnackBar(
+            content: Text(context.tr('Semua dokumen PDF berhasil disatukan!', 'PDFs merged.')),
             backgroundColor: AppColors.deepMauve,
           ),
         );
@@ -110,7 +111,7 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal menggabungkan PDF: $e')),
+          SnackBar(content: Text(context.tr('Gagal menggabungkan PDF: $e', 'Could not merge the PDFs: $e'))),
         );
       }
     }
@@ -121,13 +122,13 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
     return Scaffold(
       backgroundColor: AppColors.bg(context),
       appBar: CustomAppBar(
-        title: AppStrings.mergePdfTitle,
+        title: context.tr(AppStrings.mergePdfTitle, 'Merge PDF'),
         showBackButton: true,
         actions: [
           if (_selectedFiles.isNotEmpty && !_isProcessing)
             IconButton(
               icon: Icon(Icons.delete_sweep_outlined, color: AppColors.textPrimary(context)),
-              tooltip: 'Kosongkan',
+              tooltip: context.tr('Kosongkan', 'Clear'),
               onPressed: () {
                 setState(() {
                   _selectedFiles.clear();
@@ -165,12 +166,12 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
                     ),
                     const SizedBox(height: AppDimensions.spaceM),
                     Text(
-                      'Pilih Berkas PDF',
+                      context.tr('Pilih Berkas PDF', 'Choose PDF Files'),
                       style: context.text.title.copyWith(fontSize: 16.0),
                     ),
                     const SizedBox(height: AppDimensions.spaceXS),
                     Text(
-                      'Pilih minimal 2 dokumen PDF untuk disatukan menjadi satu berkas rapi.',
+                      context.tr('Pilih minimal 2 dokumen PDF untuk disatukan menjadi satu berkas rapi.', 'Choose at least 2 PDFs to combine into one file.'),
                       style: context.text.bodySmall,
                       textAlign: TextAlign.center,
                     ),
@@ -197,14 +198,14 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
                     final ok = await FileSharingService.openFile(_mergedPdfFile!.path);
                     if (!ok && context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Tidak dapat membuka dokumen PDF')),
+                        SnackBar(content: Text(context.tr('Tidak dapat membuka dokumen PDF', 'Could not open the PDF'))),
                       );
                     }
                   },
                   onShare: () async {
                     await FileSharingService.shareFile(
                       _mergedPdfFile!.path,
-                      text: 'Dokumen PDF digabungkan dengan Nih Kompress',
+                      text: context.tr('Dokumen PDF digabungkan dengan Nih Kompress', 'PDF merged with Nih Kompress'),
                     );
                   },
                 ),
@@ -225,10 +226,10 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'Urutan Dokumen (${_selectedFiles.length})',
+                      context.tr('Urutan Dokumen (${_selectedFiles.length})', 'Document Order (${_selectedFiles.length})'),
                       style: context.text.headline.copyWith(fontSize: 16.0),
                     ),
-                    Text('Geser untuk atur urutan', style: context.text.bodySmall),
+                    Text(context.tr('Geser untuk atur urutan', 'Drag to reorder'), style: context.text.bodySmall),
                   ],
                 ),
               ),
@@ -323,7 +324,7 @@ class _MergePdfScreenState extends State<MergePdfScreen> {
                     onPressed: _startMerge,
                     icon: Icon(Icons.call_merge_rounded, color: AppColors.card(context)),
                     label: Text(
-                      'Gabungkan ${_selectedFiles.length} PDF Sekarang',
+                      context.tr('Gabungkan ${_selectedFiles.length} PDF Sekarang', 'Merge ${_selectedFiles.length} PDFs Now'),
                       style: context.text.button.copyWith(color: AppColors.card(context)),
                     ),
                   ),

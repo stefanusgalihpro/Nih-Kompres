@@ -1,3 +1,4 @@
+import '../../../core/l10n/app_lang.dart';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
@@ -25,16 +26,16 @@ class PasFotoBackgroundScreen extends StatefulWidget {
 
 class _PasFotoBackgroundScreenState extends State<PasFotoBackgroundScreen> {
   // Warna latar pas foto yang umum dipakai.
-  static const _colors = <(String, int)>[
-    ('Merah', 0xDB1514),
-    ('Biru', 0x1C5DAB),
-    ('Putih', 0xFFFFFF),
+  List<(String, int)> get _colors => <(String, int)>[
+    (context.tr('Merah', 'Red'), 0xDB1514),
+    (context.tr('Biru', 'Blue'), 0x1C5DAB),
+    (context.tr('Putih', 'White'), 0xFFFFFF),
   ];
 
   String? _work;
   String _name = '';
   SegmentationMask? _mask;
-  int _color = _colors.first.$2;
+  int _color = 0xDB1514;
   Uint8List? _result;
   bool _busy = false;
   String? _savedPath;
@@ -63,7 +64,7 @@ class _PasFotoBackgroundScreenState extends State<PasFotoBackgroundScreen> {
     } on FormatException catch (e) {
       _snack(e.message);
     } catch (_) {
-      _snack('Gagal memproses foto. Pakai foto setengah badan yang jelas.');
+      _snack(context.tr('Gagal memproses foto. Pakai foto setengah badan yang jelas.', 'Could not process the photo. Use a clear half-body photo.'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -103,20 +104,20 @@ class _PasFotoBackgroundScreenState extends State<PasFotoBackgroundScreen> {
     final text = AppColors.textPrimary(context);
     return Scaffold(
       backgroundColor: AppColors.bg(context),
-      appBar: const CustomAppBar(title: 'Ganti Latar Pas Foto'),
+      appBar: CustomAppBar(title: context.tr('Ganti Latar Pas Foto', 'Change ID Photo Background')),
       body: ListView(
         padding: const EdgeInsets.all(AppDimensions.spaceL),
         children: [
-          Text('Pilih foto setengah badan, latarnya diganti otomatis. Diproses di HP.',
+          Text(context.tr('Pilih foto setengah badan, latarnya diganti otomatis. Diproses di HP.', 'Choose a half-body photo; the background is replaced automatically, on your phone.'),
               style: AppTextStyles.body.copyWith(color: sub)),
           const SizedBox(height: AppDimensions.spaceL),
           OutlinedButton.icon(
             onPressed: _busy ? null : _pick,
             icon: const Icon(Icons.portrait_rounded),
-            label: Text(_work == null ? 'Pilih foto' : 'Ganti foto'),
+            label: Text(_work == null ? context.tr('Pilih foto', 'Choose photo') : context.tr('Ganti foto', 'Change photo')),
           ),
           const SizedBox(height: AppDimensions.spaceL),
-          Text('Warna latar', style: AppTextStyles.title.copyWith(fontSize: 14, color: text)),
+          Text(context.tr('Warna latar', 'Background color'), style: AppTextStyles.title.copyWith(fontSize: 14, color: text)),
           const SizedBox(height: AppDimensions.spaceS),
           Row(
             children: [
@@ -168,7 +169,7 @@ class _PasFotoBackgroundScreenState extends State<PasFotoBackgroundScreen> {
               ),
             ),
             const SizedBox(height: AppDimensions.spaceS),
-            Text('Cek tepi rambut. Hasil terbaik dari foto dengan latar polos dan cahaya rata.',
+            Text(context.tr('Cek tepi rambut. Hasil terbaik dari foto dengan latar polos dan cahaya rata.', 'Check the hair edges. Best results come from a plain background and even lighting.'),
                 style: AppTextStyles.bodySmall.copyWith(color: sub)),
             const SizedBox(height: AppDimensions.spaceL),
             FilledButton.icon(
@@ -183,16 +184,16 @@ class _PasFotoBackgroundScreenState extends State<PasFotoBackgroundScreen> {
                 ));
               },
               icon: const Icon(Icons.crop_portrait_rounded),
-              label: const Text('Lanjut atur ukuran pas foto'),
+              label: Text(context.tr('Lanjut atur ukuran pas foto', 'Continue to ID photo size')),
             ),
             const SizedBox(height: AppDimensions.spaceS),
             OutlinedButton.icon(
               onPressed: () async {
                 final p = await _save();
-                if (p != null) _snack('Foto tersimpan di Pictures/NihKompress.');
+                if (p != null) _snack(context.tr('Foto tersimpan di Pictures/NihKompress.', 'Photo saved to Pictures/NihKompress.'));
               },
               icon: const Icon(Icons.save_alt_rounded),
-              label: const Text('Simpan saja'),
+              label: Text(context.tr('Simpan saja', 'Just save')),
             ),
           ],
         ],

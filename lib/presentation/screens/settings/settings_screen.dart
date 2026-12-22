@@ -281,8 +281,8 @@ class _AppearancePage extends ConsumerWidget {
               _Row(
                 icon: Icons.translate_rounded,
                 title: l.nativeName,
-                subtitle: l == AppLang.en ? context.tr('Beta: sebagian layar alat masih berbahasa Indonesia',
-                    'Beta: some tool screens are still in Indonesian') : null,
+                subtitle: l == AppLang.en ? context.tr('Catatan pembaruan tetap berbahasa Indonesia',
+                    'Release notes stay in Indonesian') : null,
                 trailing: Icon(
                   l == current ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
                   color: l == current ? AppColors.deepMauve : AppColors.textSub(context),

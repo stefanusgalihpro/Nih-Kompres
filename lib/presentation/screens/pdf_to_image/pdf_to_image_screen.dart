@@ -1,3 +1,4 @@
+import '../../../core/l10n/app_lang.dart';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -67,13 +68,13 @@ class _PdfToImageScreenState extends State<PdfToImageScreen> {
         outDir.deleteSync(recursive: true);
       } catch (_) {}
       if (mounted) setState(() => _results.addAll(saved));
-      if (saved.isEmpty) _snack('PDF ini tidak punya halaman.');
+      if (saved.isEmpty) _snack(context.tr('PDF ini tidak punya halaman.', 'This PDF has no pages.'));
     } on FormatException catch (e) {
       _snack(e.message);
     } on UnsupportedError catch (e) {
-      _snack(e.message ?? 'Fitur ini butuh HP Android.');
+      _snack(e.message ?? context.tr('Fitur ini butuh HP Android.', 'This feature needs an Android phone.'));
     } catch (_) {
-      _snack('Gagal mengubah PDF. Coba berkas lain.');
+      _snack(context.tr('Gagal mengubah PDF. Coba berkas lain.', 'Could not convert the PDF. Try another file.'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -88,13 +89,12 @@ class _PdfToImageScreenState extends State<PdfToImageScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bg(context),
-      appBar: const CustomAppBar(title: 'PDF ke Gambar'),
+      appBar: CustomAppBar(title: context.tr('PDF ke Gambar', 'PDF to Image')),
       body: ListView(
         padding: const EdgeInsets.all(AppDimensions.spaceL),
         children: [
           Text(
-            'Setiap halaman PDF disimpan sebagai gambar JPG di folder Pictures/NihKompress. '
-            'Cocok untuk portal yang hanya menerima gambar.',
+            context.tr('Setiap halaman PDF disimpan sebagai gambar JPG di folder Pictures/NihKompress. Cocok untuk portal yang hanya menerima gambar.', 'Each PDF page is saved as a JPG in Pictures/NihKompress. Useful for portals that only accept images.'),
             style: context.text.bodySmall,
           ),
           const SizedBox(height: AppDimensions.spaceL),
@@ -102,29 +102,29 @@ class _PdfToImageScreenState extends State<PdfToImageScreen> {
             padding: EdgeInsets.zero,
             child: ListTile(
               leading: Icon(Icons.picture_as_pdf_outlined, color: AppColors.textPrimary(context)),
-              title: Text(_pdfName ?? 'Pilih berkas PDF', style: context.text.title.copyWith(fontSize: 14.0)),
+              title: Text(_pdfName ?? context.tr('Pilih berkas PDF', 'Choose a PDF'), style: context.text.title.copyWith(fontSize: 14.0)),
               subtitle: _pdfPath == null
                   ? null
                   : Text(FileSizeFormatter.formatBytes(_pdfSize), style: context.text.bodySmall),
-              trailing: Text(_pdfPath == null ? 'Pilih' : 'Ganti',
+              trailing: Text(_pdfPath == null ? context.tr('Pilih', 'Choose') : context.tr('Ganti', 'Change'),
                   style: context.text.title.copyWith(fontSize: 13.0)),
               onTap: _busy ? null : _pick,
             ),
           ),
           const SizedBox(height: AppDimensions.spaceL),
-          Text('Kualitas gambar', style: context.text.title.copyWith(fontSize: 14.0)),
-          const SizedBox(height: AppDimensions.spaceS),
+          Text(context.tr('Kualitas gambar', 'Image quality'), style: context.text.title.copyWith(fontSize: 14.0)),
+          SizedBox(height: AppDimensions.spaceS),
           SegmentedButton<bool>(
-            segments: const [
-              ButtonSegment(value: false, label: Text('Standar')),
-              ButtonSegment(value: true, label: Text('Tajam')),
+            segments: [
+              ButtonSegment(value: false, label: Text(context.tr('Standar', 'Standard'))),
+              ButtonSegment(value: true, label: Text(context.tr('Tajam', 'Sharp'))),
             ],
             selected: {_sharp},
             onSelectionChanged: (v) => setState(() => _sharp = v.first),
           ),
           const SizedBox(height: AppDimensions.spaceXS),
           Text(
-            _sharp ? 'Teks kecil lebih jelas, ukuran file lebih besar.' : 'Pas untuk unggah dan dibaca di HP.',
+            _sharp ? context.tr('Teks kecil lebih jelas, ukuran file lebih besar.', 'Small text is clearer; files are larger.') : context.tr('Pas untuk unggah dan dibaca di HP.', 'Good for uploading and reading on a phone.'),
             style: context.text.bodySmall,
           ),
           const SizedBox(height: AppDimensions.spaceL),
@@ -133,20 +133,20 @@ class _PdfToImageScreenState extends State<PdfToImageScreen> {
             icon: _busy
                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.image_outlined),
-            label: Text(_busy ? 'Mengubah…' : 'Ubah ke Gambar'),
+            label: Text(_busy ? context.tr('Mengubah…', 'Converting…') : context.tr('Ubah ke Gambar', 'Convert to Images')),
           ),
           if (_results.isNotEmpty) ...[
             const SizedBox(height: AppDimensions.spaceL),
             Row(
               children: [
                 Expanded(
-                  child: Text('${_results.length} gambar tersimpan',
+                  child: Text(context.tr('${_results.length} gambar tersimpan', '${_results.length} image(s) saved'),
                       style: context.text.title.copyWith(fontSize: 14.0)),
                 ),
                 TextButton.icon(
                   onPressed: () => FileSharingService.shareFiles([for (final r in _results) r.outputPath]),
                   icon: const Icon(Icons.share_outlined),
-                  label: const Text('Bagikan semua'),
+                  label: Text(context.tr('Bagikan semua', 'Share all')),
                 ),
               ],
             ),
@@ -171,7 +171,7 @@ class _PdfToImageScreenState extends State<PdfToImageScreen> {
                           ),
                         ),
                         const SizedBox(height: AppDimensions.spaceXS),
-                        Text('Hal. ${i + 1} · ${FileSizeFormatter.formatBytes(r.resultBytes)}',
+                        Text(context.tr('Hal. ${i + 1} · ${FileSizeFormatter.formatBytes(r.resultBytes)}', 'Pg. ${i + 1} · ${FileSizeFormatter.formatBytes(r.resultBytes)}'),
                             style: context.text.bodySmall),
                       ],
                     ),

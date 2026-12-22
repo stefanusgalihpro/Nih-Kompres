@@ -1,3 +1,4 @@
+import '../../../core/l10n/app_lang.dart';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -75,7 +76,7 @@ class _PdfPasswordScreenState extends State<PdfPasswordScreen> {
       final locked = await _service.isLocked(path);
       if (mounted) setState(() => _locked = locked);
     } on UnsupportedError catch (e) {
-      _snack(e.message ?? 'Fitur ini butuh HP Android.');
+      _snack(e.message ?? context.tr('Fitur ini butuh HP Android.', 'This feature needs an Android phone.'));
     }
   }
 
@@ -85,11 +86,11 @@ class _PdfPasswordScreenState extends State<PdfPasswordScreen> {
     if (path == null || locked == null) return;
     final pass = _pass.text;
     if (pass.isEmpty) {
-      setState(() => _error = 'Isi password dulu.');
+      setState(() => _error = context.tr('Isi password dulu.', 'Enter a password first.'));
       return;
     }
     if (!locked && pass != _pass2.text) {
-      setState(() => _error = 'Password dan ulangi password beda.');
+      setState(() => _error = context.tr('Password dan ulangi password beda.', 'The passwords do not match.'));
       return;
     }
     setState(() {
@@ -112,11 +113,11 @@ class _PdfPasswordScreenState extends State<PdfPasswordScreen> {
       );
       _pass.clear();
       _pass2.clear();
-      _snack(locked ? 'Password dihapus. PDF tersimpan.' : 'PDF terkunci dan tersimpan.');
+      _snack(locked ? context.tr('Password dihapus. PDF tersimpan.', 'Password removed. PDF saved.') : context.tr('PDF terkunci dan tersimpan.', 'PDF locked and saved.'));
     } on WrongPasswordException {
-      setState(() => _error = 'Password salah. Coba lagi.');
+      setState(() => _error = context.tr('Password salah. Coba lagi.', 'Wrong password. Try again.'));
     } catch (_) {
-      _snack('Gagal memproses PDF.');
+      _snack(context.tr('Gagal memproses PDF.', 'Could not process the PDF.'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -129,20 +130,19 @@ class _PdfPasswordScreenState extends State<PdfPasswordScreen> {
     final locked = _locked;
     return Scaffold(
       backgroundColor: AppColors.bg(context),
-      appBar: const CustomAppBar(title: 'Kunci PDF'),
+      appBar: CustomAppBar(title: context.tr('Kunci PDF', 'PDF Password')),
       body: ListView(
         padding: const EdgeInsets.all(AppDimensions.spaceL),
         children: [
           Text(
-            'Kunci PDF sebelum dikirim, atau hapus password PDF yang kamu tahu password-nya '
-            '(rekening koran, slip gaji) biar bisa diunggah ke portal.',
+            context.tr('Kunci PDF sebelum dikirim, atau hapus password PDF yang kamu tahu password-nya (rekening koran, slip gaji) biar bisa diunggah ke portal.', 'Lock a PDF before sending it, or remove a password you know (bank statements, payslips) so it can be uploaded to a portal.'),
             style: AppTextStyles.body.copyWith(color: sub),
           ),
           const SizedBox(height: AppDimensions.spaceL),
           OutlinedButton.icon(
             onPressed: _busy ? null : _pick,
             icon: const Icon(Icons.picture_as_pdf_outlined),
-            label: Text(_path == null ? 'Pilih PDF' : 'Ganti PDF'),
+            label: Text(_path == null ? context.tr('Pilih PDF', 'Choose PDF') : context.tr('Ganti PDF', 'Change PDF')),
           ),
           if (_path != null) ...[
             const SizedBox(height: AppDimensions.spaceL),
@@ -159,10 +159,10 @@ class _PdfPasswordScreenState extends State<PdfPasswordScreen> {
                             style: AppTextStyles.title.copyWith(fontSize: 14, color: text)),
                         Text(
                           locked == null
-                              ? 'Memeriksa…'
+                              ? context.tr('Memeriksa…', 'Checking…')
                               : locked
-                                  ? 'Terkunci. Masukkan password untuk membukanya.'
-                                  : 'Belum terkunci. Buat password baru.',
+                                  ? context.tr('Terkunci. Masukkan password untuk membukanya.', 'Locked. Enter the password to unlock it.')
+                                  : context.tr('Belum terkunci. Buat password baru.', 'Not locked. Create a new password.'),
                           style: AppTextStyles.bodySmall.copyWith(color: sub),
                         ),
                       ],
@@ -178,7 +178,7 @@ class _PdfPasswordScreenState extends State<PdfPasswordScreen> {
               controller: _pass,
               obscureText: _hide,
               decoration: InputDecoration(
-                labelText: locked ? 'Password PDF' : 'Password baru',
+                labelText: locked ? context.tr('Password PDF', 'PDF password') : context.tr('Password baru', 'New password'),
                 suffixIcon: IconButton(
                   icon: Icon(_hide ? Icons.visibility_rounded : Icons.visibility_off_rounded),
                   onPressed: () => setState(() => _hide = !_hide),
@@ -190,10 +190,10 @@ class _PdfPasswordScreenState extends State<PdfPasswordScreen> {
               TextField(
                 controller: _pass2,
                 obscureText: _hide,
-                decoration: const InputDecoration(labelText: 'Ulangi password'),
+                decoration: InputDecoration(labelText: context.tr('Ulangi password', 'Repeat password')),
               ),
               const SizedBox(height: AppDimensions.spaceS),
-              Text('Simpan password-nya baik-baik. Kalau lupa, PDF tidak bisa dibuka.',
+              Text(context.tr('Simpan password-nya baik-baik. Kalau lupa, PDF tidak bisa dibuka.', 'Keep the password safe. If you forget it, the PDF cannot be opened.'),
                   style: AppTextStyles.bodySmall.copyWith(color: sub)),
             ],
             if (_error != null) ...[
@@ -207,13 +207,13 @@ class _PdfPasswordScreenState extends State<PdfPasswordScreen> {
               FilledButton.icon(
                 onPressed: _run,
                 icon: Icon(locked ? Icons.lock_open_rounded : Icons.lock_rounded),
-                label: Text(locked ? 'Hapus password' : 'Kunci PDF'),
+                label: Text(locked ? context.tr('Hapus password', 'Remove password') : context.tr('Kunci PDF', 'PDF Password')),
               )
             else
               FilledButton.icon(
                 onPressed: () => FileSharingService.shareFiles([_saved!.outputPath]),
                 icon: const Icon(Icons.share_rounded),
-                label: const Text('Bagikan'),
+                label: Text(context.tr('Bagikan', 'Share')),
               ),
           ],
         ],

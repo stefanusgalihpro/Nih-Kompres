@@ -1,3 +1,4 @@
+import '../../../core/l10n/app_lang.dart';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -71,7 +72,7 @@ class _PdfSplitScreenState extends State<PdfSplitScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal memilih PDF: $e')),
+          SnackBar(content: Text(context.tr('Gagal memilih PDF: $e', 'Could not pick the PDF: $e'))),
         );
       }
     }
@@ -83,7 +84,7 @@ class _PdfSplitScreenState extends State<PdfSplitScreen> {
     final pages = PdfSplitService.parsePageRange(_rangeController.text, maxPages);
     if (pages.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Format halaman tidak valid. Contoh: 1-3, 5')),
+        SnackBar(content: Text(context.tr('Format halaman tidak valid. Contoh: 1-3, 5', 'Invalid page format. Example: 1-3, 5'))),
       );
       return;
     }
@@ -116,7 +117,7 @@ class _PdfSplitScreenState extends State<PdfSplitScreen> {
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('${pages.length} halaman berhasil diekstrak!'),
+            content: Text(context.tr('${pages.length} halaman berhasil diekstrak!', '${pages.length} page(s) extracted.')),
             backgroundColor: AppColors.deepMauve,
           ),
         );
@@ -125,7 +126,7 @@ class _PdfSplitScreenState extends State<PdfSplitScreen> {
       if (mounted) {
         setState(() => _isProcessing = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal memisahkan PDF: $e')),
+          SnackBar(content: Text(context.tr('Gagal memisahkan PDF: $e', 'Could not split the PDF: $e'))),
         );
       }
     }
@@ -138,8 +139,8 @@ class _PdfSplitScreenState extends State<PdfSplitScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.bg(context),
-      appBar: const CustomAppBar(
-        title: AppStrings.splitPdfTitle,
+      appBar: CustomAppBar(
+        title: context.tr(AppStrings.splitPdfTitle, 'Split PDF'),
         showBackButton: true,
       ),
       body: ListView(
@@ -163,7 +164,7 @@ class _PdfSplitScreenState extends State<PdfSplitScreen> {
                 ),
                 const SizedBox(height: AppDimensions.spaceM),
                 Text(
-                  _fileName ?? 'Pilih Berkas PDF',
+                  _fileName ?? context.tr('Pilih Berkas PDF', 'Choose PDF Files'),
                   style: context.text.title.copyWith(fontSize: 16.0, color: textColor),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -171,8 +172,8 @@ class _PdfSplitScreenState extends State<PdfSplitScreen> {
                 const SizedBox(height: AppDimensions.spaceXS),
                 Text(
                   _fileName != null
-                      ? '${FileSizeFormatter.formatBytes(_originalBytes)} • ${_inspection?.pageCount ?? '?'} Halaman'
-                      : 'Ekstrak halaman tertentu menjadi dokumen PDF baru',
+                      ? '${FileSizeFormatter.formatBytes(_originalBytes)} • ${_inspection?.pageCount ?? '?'} ${context.tr('Halaman', 'Pages')}'
+                      : context.tr('Ekstrak halaman tertentu menjadi dokumen PDF baru', 'Extract selected pages into a new PDF'),
                   style: context.text.bodySmall.copyWith(color: subColor),
                   textAlign: TextAlign.center,
                 ),
@@ -182,7 +183,7 @@ class _PdfSplitScreenState extends State<PdfSplitScreen> {
           const SizedBox(height: AppDimensions.spaceL),
           if (_filePath != null) ...[
             Text(
-              'Halaman yang Diekstrak',
+              context.tr('Halaman yang Diekstrak', 'Pages to Extract'),
               style: context.text.title.copyWith(fontSize: 15.0, color: textColor),
             ),
             const SizedBox(height: AppDimensions.spaceS),
@@ -190,8 +191,8 @@ class _PdfSplitScreenState extends State<PdfSplitScreen> {
               controller: _rangeController,
               style: TextStyle(color: textColor),
               decoration: InputDecoration(
-                hintText: 'Contoh: 1-3, 5, 8',
-                helperText: 'Pisahkan dengan koma (,) atau tanda hubung (-)',
+                hintText: context.tr('Contoh: 1-3, 5, 8', 'Example: 1-3, 5, 8'),
+                helperText: context.tr('Pisahkan dengan koma (,) atau tanda hubung (-)', 'Separate with commas (,) or hyphens (-)'),
                 filled: true,
                 fillColor: AppColors.card(context),
                 border: OutlineInputBorder(
@@ -218,7 +219,7 @@ class _PdfSplitScreenState extends State<PdfSplitScreen> {
               onOpen: () => FileSharingService.openFile(_resultFile!.path),
               onShare: () => FileSharingService.shareFile(
                 _resultFile!.path,
-                text: 'PDF hasil ekstrak Nih Kompress',
+                text: context.tr('PDF hasil ekstrak Nih Kompress', 'PDF extracted with Nih Kompress'),
               ),
             ),
           const SizedBox(height: 80.0),
@@ -238,7 +239,7 @@ class _PdfSplitScreenState extends State<PdfSplitScreen> {
                   child: ElevatedButton.icon(
                     onPressed: _startSplit,
                     icon: const Icon(Icons.content_cut_rounded),
-                    label: const Text('Ekstrak Halaman PDF'),
+                    label: Text(context.tr('Ekstrak Halaman PDF', 'Extract PDF Pages')),
                   ),
                 ),
               ),

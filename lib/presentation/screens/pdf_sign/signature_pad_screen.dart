@@ -1,3 +1,4 @@
+import '../../../core/l10n/app_lang.dart';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
@@ -45,7 +46,7 @@ class _SignaturePadScreenState extends State<SignaturePadScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bg(context),
-      appBar: const CustomAppBar(title: 'Gambar tanda tangan'),
+      appBar: CustomAppBar(title: context.tr('Gambar tanda tangan', 'Draw signature')),
       body: Column(
         children: [
           Expanded(
@@ -67,8 +68,8 @@ class _SignaturePadScreenState extends State<SignaturePadScreen> {
                       child: CustomPaint(
                         painter: _SigPainter(_strokes, _ink),
                         child: _strokes.isEmpty
-                            ? const Center(
-                                child: Text('Tanda tangan di sini',
+                            ? Center(
+                                child: Text(context.tr('Tanda tangan di sini', 'Sign here'),
                                     style: TextStyle(color: Colors.black38, fontSize: 16)))
                             : const SizedBox.expand(),
                       ),
@@ -84,12 +85,12 @@ class _SignaturePadScreenState extends State<SignaturePadScreen> {
               children: [
                 TextButton(
                   onPressed: _strokes.isEmpty ? null : () => setState(_strokes.clear),
-                  child: const Text('Hapus'),
+                  child: Text(context.tr('Hapus', 'Delete')),
                 ),
                 const Spacer(),
                 FilledButton(
                   onPressed: _strokes.isEmpty ? null : _done,
-                  child: const Text('Pakai'),
+                  child: Text(context.tr('Pakai', 'Use')),
                 ),
               ],
             ),

@@ -63,7 +63,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       _navigateTo(PdfCompressScreen(initialPath: pdf.path));
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Jenis berkas ini belum didukung.')),
+        SnackBar(content: Text(context.tr('Jenis berkas ini belum didukung.', 'This file type is not supported yet.'))),
       );
     }
   }

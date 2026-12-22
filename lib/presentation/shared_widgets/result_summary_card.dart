@@ -1,3 +1,4 @@
+import '../../core/l10n/app_lang.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/constants/app_colors.dart';
@@ -77,7 +78,7 @@ class ResultSummaryCard extends StatelessWidget {
                     ),
                   ),
                   child: Text(
-                    '${AppStrings.savedSpace} ${reduction.toStringAsFixed(0)}%',
+                    '${context.tr(AppStrings.savedSpace, 'Saved')} ${reduction.toStringAsFixed(0)}%',
                     style: AppTextStyles.badge.copyWith(
                       color: textColor,
                       fontWeight: FontWeight.w700,
@@ -100,7 +101,7 @@ class ResultSummaryCard extends StatelessWidget {
                 Column(
                   children: [
                     Text(
-                      AppStrings.originalSize,
+                      context.tr(AppStrings.originalSize, 'Original'),
                       style: AppTextStyles.bodySmall.copyWith(color: subColor),
                     ),
                     const SizedBox(height: 2.0),
@@ -121,7 +122,7 @@ class ResultSummaryCard extends StatelessWidget {
                 Column(
                   children: [
                     Text(
-                      AppStrings.resultSize,
+                      context.tr(AppStrings.resultSize, 'Result'),
                       style: AppTextStyles.bodySmall.copyWith(
                         fontWeight: FontWeight.w600,
                         color: textColor,
@@ -170,7 +171,7 @@ class ResultSummaryCard extends StatelessWidget {
               child: TextButton.icon(
                 onPressed: onCompare,
                 icon: const Icon(Icons.compare_rounded, size: 16.0),
-                label: const Text('Bandingkan Sebelum & Sesudah'),
+                label: Text(context.tr('Bandingkan Sebelum & Sesudah', 'Compare Before & After')),
                 style: TextButton.styleFrom(foregroundColor: textColor),
               ),
             ),
@@ -192,7 +193,7 @@ class ResultSummaryCard extends StatelessWidget {
                       }
                     },
                     icon: const Icon(Icons.visibility_outlined, size: 16.0),
-                    label: const Text(AppStrings.open),
+                    label: Text(context.tr(AppStrings.open, 'Open')),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: textColor,
                       side: const BorderSide(color: AppColors.mediumPurple),
@@ -212,7 +213,7 @@ class ResultSummaryCard extends StatelessWidget {
                       onShare!();
                     },
                     icon: const Icon(Icons.share_outlined, size: 16.0),
-                    label: const Text(AppStrings.share),
+                    label: Text(context.tr(AppStrings.share, 'Share')),
                     style: ElevatedButton.styleFrom(
                       shape: RoundedRectangleBorder(
                         borderRadius: AppDimensions.roundedSmall,

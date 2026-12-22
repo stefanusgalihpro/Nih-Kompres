@@ -1,3 +1,4 @@
+import '../../../core/l10n/app_lang.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
@@ -78,15 +79,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
             ),
             ListTile(
               leading: Icon(Icons.playlist_remove_rounded, color: AppColors.textPrimary(context)),
-              title: Text('Hapus dari riwayat', style: context.text.body),
-              subtitle: Text('Berkas tetap tersimpan di HP', style: context.text.bodySmall),
+              title: Text(context.tr('Hapus dari riwayat', 'Remove from history'), style: context.text.body),
+              subtitle: Text(context.tr('Berkas tetap tersimpan di HP', 'The file stays on your phone'), style: context.text.bodySmall),
               onTap: () => Navigator.of(ctx).pop('history'),
             ),
             if (fileExists)
               ListTile(
                 leading: const Icon(Icons.delete_outline_rounded, color: AppColors.error),
-                title: Text('Hapus berkas juga', style: context.text.body.copyWith(color: AppColors.error)),
-                subtitle: Text('Berkas hasil dihapus dari HP', style: context.text.bodySmall),
+                title: Text(context.tr('Hapus berkas juga', 'Delete the file too'), style: context.text.body.copyWith(color: AppColors.error)),
+                subtitle: Text(context.tr('Berkas hasil dihapus dari HP', 'The result file is deleted from your phone'), style: context.text.bodySmall),
                 onTap: () => Navigator.of(ctx).pop('file'),
               ),
             const SizedBox(height: AppDimensions.spaceS),
@@ -107,22 +108,22 @@ class _HistoryScreenState extends State<HistoryScreen> {
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.card(context),
         shape: RoundedRectangleBorder(borderRadius: AppDimensions.roundedLarge),
-        title: Text(deleteFile ? 'Hapus Berkas?' : 'Hapus Riwayat?', style: context.text.title),
+        title: Text(deleteFile ? context.tr('Hapus Berkas?', 'Delete File?') : context.tr('Hapus Riwayat?', 'Remove from History?'), style: context.text.title),
         content: Text(
           deleteFile
-              ? 'Berkas hasil "${item.originalName}" akan dihapus dari HP dan tidak bisa dikembalikan.'
-              : 'Hapus "${item.originalName}" dari riwayat? Berkasnya tetap tersimpan.',
+              ? context.tr('Berkas hasil "${item.originalName}" akan dihapus dari HP dan tidak bisa dikembalikan.', 'The result file for "${item.originalName}" will be deleted from your phone. This cannot be undone.')
+              : context.tr('Hapus "${item.originalName}" dari riwayat? Berkasnya tetap tersimpan.', 'Remove "${item.originalName}" from history? The file stays saved.'),
           style: context.text.body,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Batal'),
+            child: Text(context.tr('Batal', 'Cancel')),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text('Hapus', style: TextStyle(color: AppColors.card(context))),
+            child: Text(context.tr('Hapus', 'Delete'), style: TextStyle(color: AppColors.card(context))),
           ),
         ],
       ),
@@ -133,7 +134,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       _loadHistory();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(deleteFile ? 'Berkas dihapus' : 'Item dihapus dari riwayat')),
+          SnackBar(content: Text(deleteFile ? context.tr('Berkas dihapus', 'File deleted') : context.tr('Item dihapus dari riwayat', 'Removed from history'))),
         );
       }
     }
@@ -145,19 +146,19 @@ class _HistoryScreenState extends State<HistoryScreen> {
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.card(context),
         shape: RoundedRectangleBorder(borderRadius: AppDimensions.roundedLarge),
-        title: Text('Kosongkan Semua Riwayat?', style: context.text.title),
-        content: const Text(
-          'Semua catatan riwayat pemrosesan akan dihapus. Berkas yang sudah kamu simpan tetap aman di HP.',
+        title: Text(context.tr('Kosongkan Semua Riwayat?', 'Clear All History?'), style: context.text.title),
+        content: Text(
+          context.tr('Semua catatan riwayat pemrosesan akan dihapus. Berkas yang sudah kamu simpan tetap aman di HP.', 'All history entries will be removed. Files you saved stay on your phone.'),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Batal'),
+            child: Text(context.tr('Batal', 'Cancel')),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text('Kosongkan', style: TextStyle(color: AppColors.card(context))),
+            child: Text(context.tr('Kosongkan', 'Clear'), style: TextStyle(color: AppColors.card(context))),
           ),
         ],
       ),
@@ -179,7 +180,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           if (_items.isNotEmpty)
             IconButton(
               icon: Icon(Icons.delete_sweep_outlined, color: AppColors.textPrimary(context)),
-              tooltip: 'Kosongkan Riwayat',
+              tooltip: context.tr('Kosongkan Riwayat', 'Clear History'),
               onPressed: _clearAllHistory,
             ),
         ],
@@ -196,11 +197,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   ),
                   child: Row(
                     children: [
-                      _buildFilterChip(0, 'Semua (${_items.length})'),
+                      _buildFilterChip(0, context.tr('Semua (${_items.length})', 'All (${_items.length})')),
                       const SizedBox(width: AppDimensions.spaceS),
                       _buildFilterChip(
                         1,
-                        'Gambar (${_items.where((i) => !i.isPdf).length})',
+                        context.tr('Gambar (${_items.where((i) => !i.isPdf).length})', 'Images (${_items.where((i) => !i.isPdf).length})'),
                       ),
                       const SizedBox(width: AppDimensions.spaceS),
                       _buildFilterChip(
@@ -340,7 +341,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               IconButton(
                 icon: const Icon(Icons.more_vert_rounded, size: 20.0),
                 color: AppColors.textSub(context),
-                tooltip: 'Pilihan',
+                tooltip: context.tr('Pilihan', 'Options'),
                 onPressed: () => _showItemMenu(item),
               ),
             ],
@@ -366,7 +367,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   ),
                 ),
                 if (!fileExists)
-                  Text('Berkas sudah dihapus', style: context.text.bodySmall)
+                  Text(context.tr('Berkas sudah dihapus', 'File deleted'), style: context.text.bodySmall)
                 else
                   Row(
                     mainAxisSize: MainAxisSize.min,
@@ -379,7 +380,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                             children: [
                               Icon(Icons.visibility_outlined, size: 14.0, color: AppColors.textPrimary(context)),
                               const SizedBox(width: 4.0),
-                              Text('Buka', style: context.text.button.copyWith(fontSize: 12.0)),
+                              Text(context.tr('Buka', 'Open'), style: context.text.button.copyWith(fontSize: 12.0)),
                             ],
                           ),
                         ),
@@ -393,7 +394,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                             children: [
                               Icon(Icons.share_outlined, size: 14.0, color: AppColors.textPrimary(context)),
                               const SizedBox(width: 4.0),
-                              Text('Bagikan', style: context.text.button.copyWith(fontSize: 12.0)),
+                              Text(context.tr('Bagikan', 'Share'), style: context.text.button.copyWith(fontSize: 12.0)),
                             ],
                           ),
                         ),
@@ -430,12 +431,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
             ),
             const SizedBox(height: AppDimensions.spaceL),
             Text(
-              AppStrings.historyEmptyTitle,
+              context.tr(AppStrings.historyEmptyTitle, 'No History Yet'),
               style: context.text.headline.copyWith(fontSize: 17.0),
             ),
             const SizedBox(height: AppDimensions.spaceS),
             Text(
-              AppStrings.historyEmptyDesc,
+              context.tr(AppStrings.historyEmptyDesc, 'Files you compress or convert will appear here.'),
               style: context.text.subtitle,
               textAlign: TextAlign.center,
             ),

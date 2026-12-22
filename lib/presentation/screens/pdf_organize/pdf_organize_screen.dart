@@ -1,3 +1,4 @@
+import '../../../core/l10n/app_lang.dart';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -56,9 +57,9 @@ class _PdfOrganizeScreenState extends State<PdfOrganizeScreen> {
           .render(path, '${tmp.path}/org_${DateTime.now().millisecondsSinceEpoch}', dpi: 40, quality: 70);
       if (mounted) setState(() => _pages = [for (var i = 0; i < thumbs.length; i++) _Page(i + 1, thumbs[i])]);
     } on UnsupportedError catch (e) {
-      _snack(e.message ?? 'Fitur ini butuh HP Android.');
+      _snack(e.message ?? context.tr('Fitur ini butuh HP Android.', 'This feature needs an Android phone.'));
     } catch (_) {
-      _snack('PDF tidak bisa dibuka. Kalau terkunci, buka dulu lewat Kunci PDF.');
+      _snack(context.tr('PDF tidak bisa dibuka. Kalau terkunci, buka dulu lewat Kunci PDF.', 'This PDF cannot be opened. If it is locked, unlock it first with PDF Password.'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -84,9 +85,9 @@ class _PdfOrganizeScreenState extends State<PdfOrganizeScreen> {
         fileType: ProcessedFileType.organizedPdf,
         originalBytes: File(pdf).lengthSync(),
       );
-      _snack('PDF tersimpan.');
+      _snack(context.tr('PDF tersimpan.', 'PDF saved.'));
     } catch (_) {
-      _snack('Gagal menyimpan PDF.');
+      _snack(context.tr('Gagal menyimpan PDF.', 'Could not save the PDF.'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -100,7 +101,7 @@ class _PdfOrganizeScreenState extends State<PdfOrganizeScreen> {
     final text = AppColors.textPrimary(context);
     return Scaffold(
       backgroundColor: AppColors.bg(context),
-      appBar: const CustomAppBar(title: 'Atur Halaman PDF'),
+      appBar: CustomAppBar(title: context.tr('Atur Halaman PDF', 'Organize PDF Pages')),
       body: Column(
         children: [
           Padding(
@@ -108,13 +109,13 @@ class _PdfOrganizeScreenState extends State<PdfOrganizeScreen> {
             child: OutlinedButton.icon(
               onPressed: _busy ? null : _pick,
               icon: const Icon(Icons.picture_as_pdf_outlined),
-              label: Text(_pdf == null ? 'Pilih PDF' : 'Ganti PDF'),
+              label: Text(_pdf == null ? context.tr('Pilih PDF', 'Choose PDF') : context.tr('Ganti PDF', 'Change PDF')),
             ),
           ),
           if (_pages.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-              child: Text('${_pages.length} halaman. Tahan & geser untuk ubah urutan.',
+              child: Text(context.tr('${_pages.length} halaman. Tahan & geser untuk ubah urutan.', '${_pages.length} pages. Press and drag to reorder.'),
                   style: AppTextStyles.bodySmall.copyWith(color: sub)),
             ),
           Expanded(
@@ -147,11 +148,11 @@ class _PdfOrganizeScreenState extends State<PdfOrganizeScreen> {
                               ),
                               const SizedBox(width: 12),
                               Expanded(
-                                child: Text('Halaman ${i + 1}${p.number != i + 1 ? '  (asli ${p.number})' : ''}',
+                                child: Text(context.tr('Halaman ${i + 1}${p.number != i + 1 ? '  (asli ${p.number})' : ''}', 'Page ${i + 1}${p.number != i + 1 ? '  (was ${p.number})' : ''}'),
                                     style: AppTextStyles.body.copyWith(color: text)),
                               ),
                               IconButton(
-                                tooltip: 'Putar',
+                                tooltip: context.tr('Putar', 'Rotate'),
                                 icon: const Icon(Icons.rotate_right_rounded),
                                 onPressed: () => setState(() {
                                   p.turns = (p.turns + 1) % 4;
@@ -159,7 +160,7 @@ class _PdfOrganizeScreenState extends State<PdfOrganizeScreen> {
                                 }),
                               ),
                               IconButton(
-                                tooltip: 'Hapus',
+                                tooltip: context.tr('Hapus', 'Delete'),
                                 icon: const Icon(Icons.delete_outline_rounded),
                                 onPressed: _pages.length <= 1
                                     ? null
@@ -185,8 +186,8 @@ class _PdfOrganizeScreenState extends State<PdfOrganizeScreen> {
                   children: [
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: Text('Tambah nomor halaman', style: AppTextStyles.body.copyWith(color: text)),
-                      subtitle: Text('Di tengah bawah, contoh "2 / 5"', style: AppTextStyles.bodySmall.copyWith(color: sub)),
+                      title: Text(context.tr('Tambah nomor halaman', 'Add page numbers'), style: AppTextStyles.body.copyWith(color: text)),
+                      subtitle: Text(context.tr('Di tengah bawah, contoh "2 / 5"', 'Bottom center, e.g. "2 / 5"'), style: AppTextStyles.bodySmall.copyWith(color: sub)),
                       value: _numbers,
                       onChanged: (v) => setState(() {
                         _numbers = v;
@@ -201,12 +202,12 @@ class _PdfOrganizeScreenState extends State<PdfOrganizeScreen> {
                               ? FilledButton.icon(
                                   onPressed: _save,
                                   icon: const Icon(Icons.save_alt_rounded),
-                                  label: const Text('Simpan PDF'),
+                                  label: Text(context.tr('Simpan PDF', 'Save PDF')),
                                 )
                               : FilledButton.icon(
                                   onPressed: () => FileSharingService.shareFiles([_saved!.outputPath]),
                                   icon: const Icon(Icons.share_rounded),
-                                  label: const Text('Bagikan'),
+                                  label: Text(context.tr('Bagikan', 'Share')),
                                 ),
                     ),
                     const SizedBox(height: AppDimensions.spaceS),

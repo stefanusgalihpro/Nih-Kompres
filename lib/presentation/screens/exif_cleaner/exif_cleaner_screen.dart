@@ -1,3 +1,4 @@
+import '../../../core/l10n/app_lang.dart';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -58,7 +59,7 @@ class _ExifCleanerScreenState extends State<ExifCleanerScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal memilih foto: $e')),
+          SnackBar(content: Text(context.tr('Gagal memilih foto: $e', 'Could not pick the photo: $e'))),
         );
       }
     }
@@ -108,7 +109,7 @@ class _ExifCleanerScreenState extends State<ExifCleanerScreen> {
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('${cleaned.length} foto berhasil dibersihkan dari metadata EXIF.'),
+            content: Text(context.tr('${cleaned.length} foto berhasil dibersihkan dari metadata EXIF.', 'EXIF metadata removed from ${cleaned.length} photo(s).')),
             backgroundColor: AppColors.deepMauve,
           ),
         );
@@ -117,7 +118,7 @@ class _ExifCleanerScreenState extends State<ExifCleanerScreen> {
       if (mounted) {
         setState(() => _isProcessing = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal membersihkan EXIF: $e')),
+          SnackBar(content: Text(context.tr('Gagal membersihkan EXIF: $e', 'Could not remove EXIF: $e'))),
         );
       }
     }
@@ -131,7 +132,7 @@ class _ExifCleanerScreenState extends State<ExifCleanerScreen> {
     return Scaffold(
       backgroundColor: AppColors.bg(context),
       appBar: CustomAppBar(
-        title: AppStrings.exifCleanerTitle,
+        title: context.tr(AppStrings.exifCleanerTitle, 'Remove Photo Info'),
         showBackButton: true,
         actions: [
           if (_selectedItems.isNotEmpty && !_isProcessing)
@@ -169,12 +170,12 @@ class _ExifCleanerScreenState extends State<ExifCleanerScreen> {
                 ),
                 const SizedBox(height: AppDimensions.spaceM),
                 Text(
-                  'Pilih Foto untuk Dibersihkan',
+                  context.tr('Pilih Foto untuk Dibersihkan', 'Choose Photos to Clean'),
                   style: context.text.title.copyWith(fontSize: 16.0, color: textColor),
                 ),
                 const SizedBox(height: AppDimensions.spaceXS),
                 Text(
-                  'Hapus koordinat GPS, tipe HP, dan waktu pengambilan foto sebelum dibagikan.',
+                  context.tr('Hapus koordinat GPS, tipe HP, dan waktu pengambilan foto sebelum dibagikan.', 'Remove GPS location, phone model, and capture time before sharing.'),
                   style: context.text.bodySmall.copyWith(color: subColor),
                   textAlign: TextAlign.center,
                 ),
@@ -191,14 +192,14 @@ class _ExifCleanerScreenState extends State<ExifCleanerScreen> {
             ),
           ] else if (_results.isNotEmpty) ...[
             Text(
-              'Hasil Pembersihan (${_results.length})',
+              context.tr('Hasil Pembersihan (${_results.length})', 'Cleaned (${_results.length})'),
               style: context.text.headline.copyWith(fontSize: 17.0, color: textColor),
             ),
             const SizedBox(height: AppDimensions.spaceS),
             ..._results.map((res) {
               final notice = res.hadExifData
-                  ? 'Dihapus: ${res.removedTags.join(', ')}'
-                  : 'Tidak ditemukan metadata sensitif; berkas tetap disalin bersih.';
+                  ? '${context.tr('Dihapus', 'Removed')}: ${res.removedTags.join(', ')}'
+                  : context.tr('Tidak ditemukan metadata sensitif; berkas tetap disalin bersih.', 'No sensitive metadata found; a clean copy was still saved.');
               return Padding(
                 padding: const EdgeInsets.only(bottom: AppDimensions.spaceM),
                 child: ResultSummaryCard(
@@ -215,7 +216,7 @@ class _ExifCleanerScreenState extends State<ExifCleanerScreen> {
                     if (res.item.resultPath != null) {
                       FileSharingService.shareFile(
                         res.item.resultPath!,
-                        text: 'Foto bersih tanpa EXIF dari Nih Kompress',
+                        text: context.tr('Foto bersih tanpa EXIF dari Nih Kompress', 'EXIF-free photo from Nih Kompress'),
                       );
                     }
                   },
@@ -224,7 +225,7 @@ class _ExifCleanerScreenState extends State<ExifCleanerScreen> {
             }),
           ] else if (_selectedItems.isNotEmpty) ...[
             Text(
-              'Foto Terpilih (${_selectedItems.length})',
+              context.tr('Foto Terpilih (${_selectedItems.length})', 'Selected Photos (${_selectedItems.length})'),
               style: context.text.headline.copyWith(fontSize: 17.0, color: textColor),
             ),
             const SizedBox(height: AppDimensions.spaceS),
@@ -286,7 +287,7 @@ class _ExifCleanerScreenState extends State<ExifCleanerScreen> {
                   child: ElevatedButton.icon(
                     onPressed: _startCleaning,
                     icon: const Icon(Icons.cleaning_services_rounded),
-                    label: Text('Bersihkan EXIF (${_selectedItems.length})'),
+                    label: Text(context.tr('Bersihkan EXIF (${_selectedItems.length})', 'Remove EXIF (${_selectedItems.length})')),
                   ),
                 ),
               ),

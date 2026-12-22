@@ -1,3 +1,4 @@
+import '../../core/l10n/app_lang.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -19,7 +20,8 @@ const List<({String version, String title, List<String> items})> kChangelog = [
       'Teks tidak lagi terpotong di HP kecil atau saat huruf diperbesar.',
       'Nama alat lebih mudah dipahami, misalnya Hapus Info Foto dan Kunci PDF.',
       'Pengaturan dibagi per kategori; tiap kategori dibuka di halamannya sendiri.',
-      'Pilihan bahasa: Bahasa Indonesia atau English (beta).',
+      'Pilihan bahasa: Bahasa Indonesia atau English, sampai ke semua layar alat.',
+      'Lihat PDF lebih ringan: halaman digambar saat akan dibaca, PDF tebal langsung terbuka.',
       'Deskripsi alat ditulis ulang agar lebih ringkas dan konsisten.',
       'Versi aplikasi di Pengaturan kini tampil dengan benar.',
       'Kredit: vibe coding by stefanusgalihpro.',
@@ -89,7 +91,7 @@ abstract final class WhatsNew {
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Yang baru di v${entry.version}'),
+        title: Text(context.tr('Yang baru di v${entry.version}', "What's new in v${entry.version}")),
         content: SingleChildScrollView(child: _Items(entry.items)),
         actions: [
           TextButton(
@@ -97,9 +99,9 @@ abstract final class WhatsNew {
               Navigator.pop(ctx);
               Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChangelogScreen()));
             },
-            child: const Text('Semua versi'),
+            child: Text(context.tr('Semua versi', 'All versions')),
           ),
-          FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Oke')),
+          FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(context.tr('Oke', 'OK'))),
         ],
       ),
     );

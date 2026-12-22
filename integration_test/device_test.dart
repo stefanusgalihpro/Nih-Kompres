@@ -11,6 +11,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:nih_kompress/app.dart';
 import 'package:nih_kompress/data/models/conversion_format.dart';
 import 'package:nih_kompress/presentation/screens/crop_rotate/crop_rotate_screen.dart';
+import 'package:nih_kompress/presentation/screens/pdf_viewer/pdf_viewer_screen.dart';
 import 'package:nih_kompress/services/image/document_edge_detector.dart';
 import 'package:nih_kompress/services/image/image_converter_service.dart';
 import 'package:nih_kompress/services/image/image_models.dart';
@@ -81,6 +82,25 @@ void main() {
     final pages = await PdfToImageService().render(pdf, '${dir.path}/pages');
     expect(pages.length, 3);
     expect(img.decodeJpg(File(pages.first).readAsBytesSync()), isNotNull);
+
+    // Viewer: hitung halaman dan gambar satu halaman saja.
+    expect(await PdfToImageService().pageCount(pdf), 3);
+    final one = await PdfToImageService().render(pdf, '${dir.path}/one', from: 2, to: 3);
+    expect(one.length, 1);
+    expect(one.first, endsWith('_hal3.jpg'));
+  });
+
+  testWidgets('PDF viewer renders pages lazily', (t) async {
+    final pdf = await makePdf('view', 12);
+    await t.pumpWidget(MaterialApp(home: PdfViewerScreen(path: pdf)));
+    for (var i = 0; i < 50 && find.byType(Image).evaluate().isEmpty; i++) {
+      await t.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.byType(Image), findsWidgets);
+    expect(find.text('Halaman 1 dari 12'), findsOneWidget);
+    final rendered = Directory(dir.parent.path).listSync(recursive: true)
+        .where((f) => f.path.contains('view_') && f.path.endsWith('.jpg')).length;
+    expect(rendered, lessThan(12), reason: 'viewer tidak boleh menggambar semua halaman sekaligus');
   });
 
   testWidgets('PDF password lock, wrong password, unlock; signature stamp', (t) async {

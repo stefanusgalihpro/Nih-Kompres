@@ -13,7 +13,8 @@ Lebih mudah dipakai.
 - Teks tidak lagi terpotong di HP kecil atau saat huruf diperbesar.
 - Nama alat lebih mudah dipahami, misalnya Hapus Info Foto dan Kunci PDF.
 - Pengaturan dibagi per kategori; tiap kategori dibuka di halamannya sendiri.
-- Pilihan bahasa: Bahasa Indonesia atau English (beta).
+- Pilihan bahasa: Bahasa Indonesia atau English, sampai ke semua layar alat.
+- Lihat PDF lebih ringan: halaman digambar saat akan dibaca, jadi PDF tebal langsung terbuka dan hemat memori.
 - Deskripsi alat ditulis ulang agar lebih ringkas dan konsisten.
 - Versi aplikasi di Pengaturan kini tampil dengan benar.
 - Kredit: vibe coding by stefanusgalihpro.

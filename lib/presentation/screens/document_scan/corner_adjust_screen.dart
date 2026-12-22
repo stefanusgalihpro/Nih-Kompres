@@ -1,3 +1,4 @@
+import '../../../core/l10n/app_lang.dart';
 import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -39,7 +40,7 @@ class _CornerAdjustScreenState extends State<CornerAdjustScreen> {
     final subColor = AppColors.textSub(context);
     return Scaffold(
       backgroundColor: AppColors.bg(context),
-      appBar: const CustomAppBar(title: 'Atur Tepi Kertas', showBackButton: true),
+      appBar: CustomAppBar(title: context.tr('Atur Tepi Kertas', 'Adjust Paper Edges'), showBackButton: true),
       body: Column(
         children: [
           Expanded(
@@ -56,7 +57,7 @@ class _CornerAdjustScreenState extends State<CornerAdjustScreen> {
             child: Column(
               children: [
                 Text(
-                  'Geser titik ke sudut kertas. Hasilnya akan dipotong dan diluruskan.',
+                  context.tr('Geser titik ke sudut kertas. Hasilnya akan dipotong dan diluruskan.', 'Drag the points to the paper corners. The result is cropped and straightened.'),
                   style: AppTextStyles.bodySmall.copyWith(color: subColor),
                   textAlign: TextAlign.center,
                 ),
@@ -66,14 +67,14 @@ class _CornerAdjustScreenState extends State<CornerAdjustScreen> {
                     Expanded(
                       child: OutlinedButton(
                         onPressed: () => setState(() => _corners = DocumentCorners.full),
-                        child: const Text('Seluruh Foto'),
+                        child: Text(context.tr('Seluruh Foto', 'Whole Photo')),
                       ),
                     ),
                     const SizedBox(width: AppDimensions.spaceS),
                     Expanded(
                       child: ElevatedButton(
                         onPressed: () => Navigator.of(context).pop(_corners),
-                        child: const Text('Simpan'),
+                        child: Text(context.tr('Simpan', 'Save')),
                       ),
                     ),
                   ],

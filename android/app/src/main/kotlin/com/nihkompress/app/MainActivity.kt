@@ -389,14 +389,35 @@ private val UPDATE_CHANNEL = "com.nihkompress.app/update"
                     val outputDir = call.argument<String>("outputDir")
                     val dpi = call.argument<Int>("dpi") ?: 150
                     val quality = call.argument<Int>("quality") ?: 85
+                    val from = call.argument<Int>("from") ?: 0
+                    val to = call.argument<Int>("to") ?: Int.MAX_VALUE
                     if (filePath == null || outputDir == null) {
                         result.error("INVALID_ARGUMENT", "Argumen renderPdfPages tidak valid", null)
                         return@setMethodCallHandler
                     }
                     thread {
                         try {
-                            val paths = renderPdfPages(filePath, outputDir, dpi, quality)
+                            val paths = renderPdfPages(filePath, outputDir, dpi, quality, from, to)
                             runOnUiThread { result.success(paths) }
+                        } catch (e: SecurityException) {
+                            runOnUiThread { result.error("PDF_LOCKED", "PDF ini dikunci password.", null) }
+                        } catch (e: Exception) {
+                            runOnUiThread { result.error("RENDER_ERROR", e.localizedMessage, null) }
+                        }
+                    }
+                }
+
+                "countPdfPages" -> {
+                    val filePath = call.argument<String>("filePath")
+                    if (filePath == null) {
+                        result.error("INVALID_ARGUMENT", "Argumen countPdfPages tidak valid", null)
+                        return@setMethodCallHandler
+                    }
+                    thread {
+                        try {
+                            val fd = android.os.ParcelFileDescriptor.open(File(filePath), android.os.ParcelFileDescriptor.MODE_READ_ONLY)
+                            val n = android.graphics.pdf.PdfRenderer(fd).use { it.pageCount }
+                            runOnUiThread { result.success(n) }
                         } catch (e: SecurityException) {
                             runOnUiThread { result.error("PDF_LOCKED", "PDF ini dikunci password.", null) }
                         } catch (e: Exception) {
@@ -411,13 +432,18 @@ private val UPDATE_CHANNEL = "com.nihkompress.app/update"
     }
 
     /** Merender tiap halaman PDF jadi JPG berlatar putih (PdfRenderer bawaan Android). */
-    private fun renderPdfPages(filePath: String, outputDir: String, dpi: Int, quality: Int): List<String> {
+    private fun renderPdfPages(
+        filePath: String, outputDir: String, dpi: Int, quality: Int,
+        from: Int = 0, to: Int = Int.MAX_VALUE,
+    ): List<String> {
         val dir = File(outputDir).apply { mkdirs() }
         val base = File(filePath).nameWithoutExtension.replace(Regex("[^A-Za-z0-9._ -]"), "_")
         val out = mutableListOf<String>()
         val fd = android.os.ParcelFileDescriptor.open(File(filePath), android.os.ParcelFileDescriptor.MODE_READ_ONLY)
         android.graphics.pdf.PdfRenderer(fd).use { renderer ->
-            for (i in 0 until renderer.pageCount) {
+            val start = from.coerceIn(0, renderer.pageCount)
+            val end = minOf(to, renderer.pageCount)
+            for (i in start until end) {
                 renderer.openPage(i).use { page ->
                     var scale = dpi / 72f
                     // Batasi sisi terpanjang supaya HP kelas bawah tidak kehabisan RAM.

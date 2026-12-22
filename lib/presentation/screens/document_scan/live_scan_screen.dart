@@ -1,3 +1,4 @@
+import '../../../core/l10n/app_lang.dart';
 import 'dart:async';
 import 'dart:isolate';
 import 'dart:math' as math;
@@ -50,7 +51,7 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
       setState(() => _cam = c);
       await c.startImageStream(_onFrame);
     } catch (e) {
-      if (mounted) setState(() => _error = 'Kamera tidak bisa dibuka. Izinkan akses kamera di Setelan HP.');
+      if (mounted) setState(() => _error = context.tr('Kamera tidak bisa dibuka. Izinkan akses kamera di Setelan HP.', 'The camera could not be opened. Allow camera access in your phone settings.'));
     }
   }
 
@@ -151,12 +152,12 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
                 IconButton(
                   icon: const Icon(Icons.close_rounded, color: Colors.white),
                   onPressed: () => Navigator.of(context).pop(_shots),
-                  tooltip: 'Tutup',
+                  tooltip: context.tr('Tutup', 'Close'),
                 ),
                 const Spacer(),
                 IconButton(
                   icon: Icon(_flash ? Icons.flash_on_rounded : Icons.flash_off_rounded, color: Colors.white),
-                  tooltip: 'Lampu kilat',
+                  tooltip: context.tr('Lampu kilat', 'Flash'),
                   onPressed: c == null
                       ? null
                       : () async {
@@ -170,7 +171,7 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
                     _auto = !_auto;
                     _stable = 0;
                   }),
-                  child: Text(_auto ? 'Otomatis' : 'Manual', style: const TextStyle(color: Colors.white)),
+                  child: Text(_auto ? context.tr('Otomatis', 'Auto') : context.tr('Manual', 'Manual'), style: const TextStyle(color: Colors.white)),
                 ),
               ],
             ),
@@ -200,10 +201,10 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
               child: Text(
                 _corners == null || _corners!.isFull
-                    ? 'Arahkan kamera ke kertas, taruh di permukaan gelap'
+                    ? context.tr('Arahkan kamera ke kertas, taruh di permukaan gelap', 'Point the camera at the paper, on a dark surface')
                     : _auto
-                        ? 'Tahan sebentar…'
-                        : 'Kertas terdeteksi, tekan tombol untuk jepret',
+                        ? context.tr('Tahan sebentar…', 'Hold still…')
+                        : context.tr('Kertas terdeteksi, tekan tombol untuk jepret', 'Paper detected. Tap the button to capture'),
                 style: const TextStyle(color: Colors.white70),
               ),
             ),
@@ -213,7 +214,7 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
                 children: [
                   SizedBox(
                     width: 96,
-                    child: Text('${_shots.length} hal.',
+                    child: Text(context.tr('${_shots.length} hal.', '${_shots.length} pg.'),
                         style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
                   ),
                   const Spacer(),
@@ -237,7 +238,7 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
                     width: 96,
                     child: TextButton(
                       onPressed: _shots.isEmpty ? null : () => Navigator.of(context).pop(_shots),
-                      child: const Text('Selesai'),
+                      child: Text(context.tr('Selesai', 'Done')),
                     ),
                   ),
                 ],

@@ -83,6 +83,6 @@ Panduan merilis versi baru ada di [RELEASING.md](RELEASING.md).
 
 ## Lisensi & pembuat
 
-Ide dan konsep oleh **stefanusgalihpro** · **ORCA STUDIO**.
+Vibe coding by **stefanusgalihpro** · **ORCA STUDIO**.
 Dirilis di bawah [Lisensi MIT](LICENSE): bebas dipakai dan dimodifikasi,
 dengan tetap mencantumkan pemberitahuan hak cipta aslinya.

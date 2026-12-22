@@ -1,3 +1,4 @@
+import '../../../core/l10n/app_lang.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -19,7 +20,7 @@ class DonateScreen extends StatelessWidget {
     final data = await rootBundle.load(qrAsset);
     final file = File('${(await getTemporaryDirectory()).path}/QRIS_ORCA_NihKompress.png');
     await file.writeAsBytes(data.buffer.asUint8List());
-    await FileSharingService.shareFiles([file.path], text: 'QRIS ORCA, traktir cimol kentang buat Nih Kompress 🥔');
+    await FileSharingService.shareFiles([file.path], text: context.tr('QRIS ORCA, traktir cimol kentang buat Nih Kompress 🥔', 'ORCA QRIS, buy Nih Kompress a snack 🥔'));
   }
 
   @override
@@ -28,19 +29,17 @@ class DonateScreen extends StatelessWidget {
     final sub = AppColors.textSub(context);
     return Scaffold(
       backgroundColor: AppColors.bg(context),
-      appBar: const CustomAppBar(title: 'Traktir Cimol Kentang'),
+      appBar: CustomAppBar(title: context.tr('Traktir Cimol Kentang', 'Buy Us a Snack')),
       body: ListView(
         padding: const EdgeInsets.all(AppDimensions.spaceL),
         children: [
           Text(
-            'Nih Kompress gratis selamanya, tanpa iklan. Kalau aplikasi ini pernah '
-            'nyelametin kamu dari "ukuran file terlalu besar", boleh traktir cimol '
-            'kentang seikhlasnya 🥔',
+            context.tr('Nih Kompress gratis selamanya, tanpa iklan. Kalau aplikasi ini pernah nyelametin kamu dari "ukuran file terlalu besar", boleh traktir cimol kentang seikhlasnya 🥔', 'Nih Kompress is free forever, with no ads. If it ever saved you from "file too large", you are welcome to buy us a snack 🥔'),
             style: AppTextStyles.body.copyWith(color: text, height: 1.5),
           ),
           const SizedBox(height: AppDimensions.spaceS),
           Text(
-            'Nggak traktir juga nggak apa-apa, semua fitur tetap jalan.',
+            context.tr('Nggak traktir juga nggak apa-apa, semua fitur tetap jalan.', 'No pressure. Every feature works either way.'),
             style: AppTextStyles.bodySmall.copyWith(color: sub),
           ),
           const SizedBox(height: AppDimensions.spaceL),
@@ -53,8 +52,7 @@ class DonateScreen extends StatelessWidget {
           ),
           const SizedBox(height: AppDimensions.spaceS),
           Text(
-            'QRIS atas nama ORCA. Bisa dibayar dari GoPay, OVO, DANA, ShopeePay, '
-            'atau m-banking mana pun.',
+            context.tr('QRIS atas nama ORCA. Bisa dibayar dari GoPay, OVO, DANA, ShopeePay, atau m-banking mana pun.', 'QRIS in the name of ORCA. Pay with GoPay, OVO, DANA, ShopeePay, or any mobile banking app.'),
             textAlign: TextAlign.center,
             style: AppTextStyles.bodySmall.copyWith(color: sub),
           ),
@@ -62,11 +60,11 @@ class DonateScreen extends StatelessWidget {
           FilledButton.icon(
             onPressed: () => _saveQr(context),
             icon: const Icon(Icons.download_rounded),
-            label: const Text('Simpan / bagikan QR'),
+            label: Text(context.tr('Simpan / bagikan QR', 'Save / share QR')),
           ),
           const SizedBox(height: AppDimensions.spaceS),
           Text(
-            'Simpan ke galeri, lalu buka aplikasi bayar kamu dan pilih "scan dari galeri".',
+            context.tr('Simpan ke galeri, lalu buka aplikasi bayar kamu dan pilih "scan dari galeri".', 'Save it to your gallery, then open your payment app and choose "scan from gallery".'),
             textAlign: TextAlign.center,
             style: AppTextStyles.bodySmall.copyWith(color: sub),
           ),

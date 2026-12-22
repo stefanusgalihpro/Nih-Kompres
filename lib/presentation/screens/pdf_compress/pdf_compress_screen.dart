@@ -1,3 +1,4 @@
+import '../../../core/l10n/app_lang.dart';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -14,6 +15,7 @@ import '../../../services/storage/file_saver_service.dart';
 import '../../../services/storage/file_sharing_service.dart';
 import '../../shared_widgets/custom_app_bar.dart';
 import '../../shared_widgets/result_summary_card.dart';
+import '../../shared_widgets/next_steps.dart';
 import '../../shared_widgets/rounded_card.dart';
 
 class PdfCompressScreen extends StatefulWidget {
@@ -88,7 +90,7 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal memilih PDF: $e')),
+          SnackBar(content: Text(context.tr('Gagal memilih PDF: $e', 'Could not pick the PDF: $e'))),
         );
       }
     }
@@ -160,10 +162,10 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
           SnackBar(
             content: Text(
               result.targetMet == false
-                  ? 'Batas ukuran belum tercapai, lihat keterangan.'
+                  ? context.tr('Batas ukuran belum tercapai, lihat keterangan.', 'The size limit was not reached. See the details.')
                   : result.alreadyOptimal
-                      ? 'Dokumen sudah optimal.'
-                      : 'Berhasil mengompres dokumen PDF!',
+                      ? context.tr('Dokumen sudah optimal.', 'The document is already optimized.')
+                      : context.tr('Berhasil mengompres dokumen PDF!', 'PDF compressed.'),
             ),
             backgroundColor: AppColors.deepMauve,
           ),
@@ -175,7 +177,7 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal mengompres PDF: $e')),
+          SnackBar(content: Text(context.tr('Gagal mengompres PDF: $e', 'Could not compress the PDF: $e'))),
         );
       }
     }
@@ -186,7 +188,7 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
     return Scaffold(
       backgroundColor: AppColors.bg(context),
       appBar: CustomAppBar(
-        title: widget.title ?? AppStrings.compressPdfTitle,
+        title: widget.title ?? context.tr(AppStrings.compressPdfTitle, 'Compress PDF'),
         showBackButton: true,
       ),
       body: ListView(
@@ -215,7 +217,7 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
                 ),
                 const SizedBox(height: AppDimensions.spaceM),
                 Text(
-                  _selectedFileName ?? AppStrings.compressPdfAction,
+                  _selectedFileName ?? context.tr(AppStrings.compressPdfAction, 'Choose PDF'),
                   style: context.text.title.copyWith(fontSize: 16.0),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -224,7 +226,7 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
                 Text(
                   _selectedFileName != null
                       ? FileSizeFormatter.formatBytes(_selectedFileSize)
-                      : 'Pilih berkas dokumen PDF yang ingin diringankan ukurannya',
+                      : context.tr('Pilih berkas dokumen PDF yang ingin diringankan ukurannya', 'Choose the PDF you want to make smaller'),
                   style: context.text.bodySmall,
                   textAlign: TextAlign.center,
                 ),
@@ -250,14 +252,14 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '${_inspectionResult!.pageCount} Halaman • ${_inspectionResult!.embeddedImageCount} Stream Gambar',
+                          context.tr('${_inspectionResult!.pageCount} Halaman • ${_inspectionResult!.embeddedImageCount} Stream Gambar', '${_inspectionResult!.pageCount} Pages • ${_inspectionResult!.embeddedImageCount} Image Streams'),
                           style: context.text.title.copyWith(fontSize: 13.5),
                         ),
                         const SizedBox(height: 2.0),
                         Text(
                           _inspectionResult!.hasSearchableText
-                              ? 'Teks dokumen searchable (dijamin tetap utuh 100%)'
-                              : 'Dokumen pindaian gambar raster',
+                              ? context.tr('Teks dokumen searchable (dijamin tetap utuh 100%)', 'Searchable text (kept fully intact)')
+                              : context.tr('Dokumen pindaian gambar raster', 'Scanned image document'),
                           style: context.text.bodySmall.copyWith(fontSize: 11.5),
                         ),
                       ],
@@ -270,30 +272,30 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
           ],
 
           // 3. Satu pilihan: kualitas umum, atau batas ukuran untuk unggah.
-          Text('Untuk apa?', style: context.text.title.copyWith(fontSize: 15.0)),
-          const SizedBox(height: AppDimensions.spaceS),
+          Text(context.tr('Untuk apa?', 'What is it for?'), style: context.text.title.copyWith(fontSize: 15.0)),
+          SizedBox(height: AppDimensions.spaceS),
           SizedBox(
             width: double.infinity,
             child: SegmentedButton<bool>(
               showSelectedIcon: false,
-              segments: const [
-                ButtonSegment(value: false, label: Text('Umum')),
-                ButtonSegment(value: true, label: Text('Batas ukuran')),
+              segments: [
+                ButtonSegment(value: false, label: Text(context.tr('Umum', 'General'))),
+                ButtonSegment(value: true, label: Text(context.tr('Batas ukuran', 'Size limit'))),
               ],
               selected: {_isLimit},
               onSelectionChanged: (v) => setState(() => _selectedPreset = v.first ? 'max_1mb' : 'medium'),
             ),
           ),
           const SizedBox(height: AppDimensions.spaceL),
-          Text(_isLimit ? 'Batas ukuran file' : 'Seberapa kecil?',
+          Text(_isLimit ? context.tr('Batas ukuran file', 'File size limit') : context.tr('Seberapa kecil?', 'How small?'),
               style: context.text.title.copyWith(fontSize: 15.0)),
-          const SizedBox(height: AppDimensions.spaceS),
+          SizedBox(height: AppDimensions.spaceS),
           SizedBox(
             width: double.infinity,
             child: _isLimit
                 ? SegmentedButton<String>(
                     showSelectedIcon: false,
-                    segments: const [
+                    segments: [
                       ButtonSegment(value: 'max_500kb', label: Text('500 KB')),
                       ButtonSegment(value: 'max_800kb', label: Text('800 KB')),
                       ButtonSegment(value: 'max_1mb', label: Text('1 MB')),
@@ -304,10 +306,10 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
                   )
                 : SegmentedButton<String>(
                     showSelectedIcon: false,
-                    segments: const [
-                      ButtonSegment(value: 'small', label: Text('Kecil')),
-                      ButtonSegment(value: 'medium', label: Text('Seimbang')),
-                      ButtonSegment(value: 'large', label: Text('Tajam')),
+                    segments: [
+                      ButtonSegment(value: 'small', label: Text(context.tr('Kecil', 'Small'))),
+                      ButtonSegment(value: 'medium', label: Text(context.tr('Seimbang', 'Balanced'))),
+                      ButtonSegment(value: 'large', label: Text(context.tr('Tajam', 'Sharp'))),
                     ],
                     selected: {_selectedPreset},
                     onSelectionChanged: (v) => setState(() => _selectedPreset = v.first),
@@ -316,11 +318,11 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
           const SizedBox(height: AppDimensions.spaceS),
           Text(
             _isLimit
-                ? 'Kualitas terbaik yang masih muat di bawah batas dipilih otomatis.'
+                ? context.tr('Kualitas terbaik yang masih muat di bawah batas dipilih otomatis.', 'The best quality that fits under the limit is picked automatically.')
                 : switch (_selectedPreset) {
-                    'small' => 'Paling kecil. Gambar di dalam PDF jadi lebih kasar.',
-                    'large' => 'Ukuran turun sedikit, gambar tetap tajam.',
-                    _ => 'Pilihan aman: ukuran turun banyak, tetap enak dibaca.',
+                    'small' => context.tr('Paling kecil. Gambar di dalam PDF jadi lebih kasar.', 'Smallest. Images in the PDF become rougher.'),
+                    'large' => context.tr('Ukuran turun sedikit, gambar tetap tajam.', 'Slightly smaller, images stay sharp.'),
+                    _ => context.tr('Pilihan aman: ukuran turun banyak, tetap enak dibaca.', 'Safe choice: much smaller, still easy to read.'),
                   },
             style: context.text.bodySmall,
           ),
@@ -336,7 +338,7 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
                     CircularProgressIndicator(color: AppColors.textPrimary(context)),
                     SizedBox(height: AppDimensions.spaceM),
                     Text(
-                      'Mengompresi stream dokumen PDF tanpa rasterisasi...',
+                      context.tr('Mengompresi stream dokumen PDF tanpa rasterisasi...', 'Compressing the PDF without rasterizing...'),
                       style: context.text.bodySmall,
                     ),
                   ],
@@ -348,29 +350,31 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
           // 5. Kartu Hasil Kompresi
           if (_compressionResult != null) ...[
             Text(
-              'Hasil Kompresi PDF',
+              context.tr('Hasil Kompresi PDF', 'PDF Compression Result'),
               style: context.text.headline.copyWith(fontSize: 17.0),
             ),
             const SizedBox(height: AppDimensions.spaceS),
             ResultSummaryCard(
               fileName: _selectedFileName ?? 'dokumen.pdf',
+              outputPath: _compressionResult!.outputPath,
+              exceptNext: NextStep.compressPdf,
               originalBytes: _compressionResult!.originalBytes,
               resultBytes: _compressionResult!.resultBytes,
               qualityNotice: _compressionResult!.alreadyOptimal && _compressionResult!.targetMet == null
-                  ? AppStrings.alreadyOptimal
+                  ? context.tr(AppStrings.alreadyOptimal, 'The document is already optimized. No further compression was applied, to keep text sharp.')
                   : _compressionResult!.message,
               onOpen: () async {
                 final ok = await FileSharingService.openFile(_compressionResult!.outputPath);
                 if (!ok && context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Tidak dapat membuka berkas PDF')),
+                    SnackBar(content: Text(context.tr('Tidak dapat membuka berkas PDF', 'Could not open the PDF'))),
                   );
                 }
               },
               onShare: () async {
                 await FileSharingService.shareFile(
                   _compressionResult!.outputPath,
-                  text: 'Dokumen PDF dikompresi dengan Nih Kompress',
+                  text: context.tr('Dokumen PDF dikompresi dengan Nih Kompress', 'PDF compressed with Nih Kompress'),
                 );
               },
             ),
@@ -400,7 +404,7 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
                     onPressed: _startCompression,
                     icon: Icon(Icons.picture_as_pdf_rounded, color: AppColors.card(context)),
                     label: Text(
-                      AppStrings.processNow,
+                      context.tr(AppStrings.processNow, 'Process Now'),
                       style: context.text.button.copyWith(color: AppColors.card(context)),
                     ),
                   ),

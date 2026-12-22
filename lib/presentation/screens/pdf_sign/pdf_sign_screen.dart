@@ -1,3 +1,4 @@
+import '../../../core/l10n/app_lang.dart';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
@@ -16,7 +17,9 @@ import 'signature_pad_screen.dart';
 
 /// Tempel tanda tangan ke PDF. Isi PDF lain tidak diubah.
 class PdfSignScreen extends StatefulWidget {
-  const PdfSignScreen({super.key});
+  /// PDF yang langsung dibuka, misalnya dari tombol "Lanjut" di alat lain.
+  final String? initialPath;
+  const PdfSignScreen({super.key, this.initialPath});
 
   @override
   State<PdfSignScreen> createState() => _PdfSignScreenState();
@@ -42,14 +45,26 @@ class _PdfSignScreenState extends State<PdfSignScreen> {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
   }
 
+  @override
+  void initState() {
+    super.initState();
+    final p = widget.initialPath;
+    if (p != null) WidgetsBinding.instance.addPostFrameCallback((_) => _open(p, p.split(RegExp(r'[\\/]')).last));
+  }
+
   Future<void> _pickPdf() async {
     final files = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['pdf']);
     final path = files.isEmpty ? null : files.first.path;
     if (path == null || !mounted) return;
+    await _open(path, files.first.name);
+  }
+
+  Future<void> _open(String path, String name) async {
+    if (!mounted) return;
     setState(() {
       _busy = true;
       _pdf = path;
-      _name = files.first.name;
+      _name = name;
       _saved = null;
     });
     try {
@@ -67,9 +82,9 @@ class _PdfSignScreenState extends State<PdfSignScreen> {
         });
       }
     } on UnsupportedError catch (e) {
-      _snack(e.message ?? 'Fitur ini butuh HP Android.');
+      _snack(e.message ?? context.tr('Fitur ini butuh HP Android.', 'This feature needs an Android phone.'));
     } catch (_) {
-      _snack('PDF tidak bisa dibuka. Kalau terkunci, buka dulu di Password PDF.');
+      _snack(context.tr('PDF tidak bisa dibuka. Kalau terkunci, buka dulu lewat Kunci PDF.', 'This PDF cannot be opened. If it is locked, unlock it first with PDF Password.'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -139,9 +154,9 @@ class _PdfSignScreenState extends State<PdfSignScreen> {
         fileType: ProcessedFileType.signedPdf,
         originalBytes: File(pdf).lengthSync(),
       );
-      _snack('PDF bertanda tangan tersimpan.');
+      _snack(context.tr('PDF bertanda tangan tersimpan.', 'Signed PDF saved.'));
     } catch (_) {
-      _snack('Gagal menempel tanda tangan.');
+      _snack(context.tr('Gagal menempel tanda tangan.', 'Could not place the signature.'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -152,14 +167,14 @@ class _PdfSignScreenState extends State<PdfSignScreen> {
     final sub = AppColors.textSub(context);
     return Scaffold(
       backgroundColor: AppColors.bg(context),
-      appBar: const CustomAppBar(title: 'Tanda Tangan PDF'),
+      appBar: CustomAppBar(title: context.tr('Tanda Tangan PDF', 'Sign PDF')),
       body: ListView(
         padding: const EdgeInsets.all(AppDimensions.spaceL),
         children: [
           OutlinedButton.icon(
             onPressed: _busy ? null : _pickPdf,
             icon: const Icon(Icons.picture_as_pdf_outlined),
-            label: Text(_pdf == null ? 'Pilih PDF' : 'Ganti PDF'),
+            label: Text(_pdf == null ? context.tr('Pilih PDF', 'Choose PDF') : context.tr('Ganti PDF', 'Change PDF')),
           ),
           const SizedBox(height: AppDimensions.spaceS),
           Row(
@@ -168,7 +183,7 @@ class _PdfSignScreenState extends State<PdfSignScreen> {
                 child: OutlinedButton.icon(
                   onPressed: _busy ? null : _draw,
                   icon: const Icon(Icons.gesture_rounded),
-                  label: const Text('Gambar'),
+                  label: Text(context.tr('Gambar', 'Draw')),
                 ),
               ),
               const SizedBox(width: AppDimensions.spaceS),
@@ -176,13 +191,13 @@ class _PdfSignScreenState extends State<PdfSignScreen> {
                 child: OutlinedButton.icon(
                   onPressed: _busy ? null : _photo,
                   icon: const Icon(Icons.photo_camera_outlined),
-                  label: const Text('Dari foto'),
+                  label: Text(context.tr('Dari foto', 'From photo')),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 4),
-          Text('Dari foto: tanda tangan di kertas putih, latarnya dibuang otomatis.',
+          Text(context.tr('Dari foto: tanda tangan di kertas putih, latarnya dibuang otomatis.', 'From photo: sign on white paper; the background is removed automatically.'),
               style: AppTextStyles.bodySmall.copyWith(color: sub)),
           if (_busy) ...[
             const SizedBox(height: AppDimensions.spaceL),
@@ -198,7 +213,7 @@ class _PdfSignScreenState extends State<PdfSignScreen> {
                   itemCount: _pages.length,
                   separatorBuilder: (_, __) => const SizedBox(width: 6),
                   itemBuilder: (_, i) => ChoiceChip(
-                    label: Text('Hal. ${i + 1}'),
+                    label: Text(context.tr('Hal. ${i + 1}', 'Pg. ${i + 1}')),
                     selected: _page == i,
                     onSelected: (_) => setState(() {
                       _page = i;
@@ -208,7 +223,7 @@ class _PdfSignScreenState extends State<PdfSignScreen> {
                 ),
               ),
             const SizedBox(height: AppDimensions.spaceS),
-            Text(_sig == null ? 'Buat tanda tangan dulu.' : 'Geser tanda tangan ke tempatnya.',
+            Text(_sig == null ? context.tr('Buat tanda tangan dulu.', 'Create a signature first.') : context.tr('Geser tanda tangan ke tempatnya.', 'Drag the signature into place.'),
                 style: AppTextStyles.bodySmall.copyWith(color: sub)),
             const SizedBox(height: AppDimensions.spaceS),
             AspectRatio(
@@ -253,7 +268,7 @@ class _PdfSignScreenState extends State<PdfSignScreen> {
             if (_sig != null) ...[
               Row(
                 children: [
-                  Text('Ukuran', style: AppTextStyles.bodySmall.copyWith(color: sub)),
+                  Text(context.tr('Ukuran', 'Size'), style: AppTextStyles.bodySmall.copyWith(color: sub)),
                   Expanded(
                     child: Slider(
                       value: _width,
@@ -271,8 +286,8 @@ class _PdfSignScreenState extends State<PdfSignScreen> {
               if (_pages.length > 1)
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Tempel di semua halaman'),
-                  subtitle: Text('Posisi sama di tiap halaman, cocok untuk paraf',
+                  title: Text(context.tr('Tempel di semua halaman', 'Place on every page')),
+                  subtitle: Text(context.tr('Posisi sama di tiap halaman, cocok untuk paraf', 'Same position on each page, good for initials'),
                       style: AppTextStyles.bodySmall.copyWith(color: sub)),
                   value: _allPages,
                   onChanged: (v) => setState(() {
@@ -282,8 +297,8 @@ class _PdfSignScreenState extends State<PdfSignScreen> {
                 ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Tambah tanggal hari ini'),
-                subtitle: Text('Di bawah tanda tangan', style: AppTextStyles.bodySmall.copyWith(color: sub)),
+                title: Text(context.tr('Tambah tanggal hari ini', 'Add today\'s date')),
+                subtitle: Text(context.tr('Di bawah tanda tangan', 'Below the signature'), style: AppTextStyles.bodySmall.copyWith(color: sub)),
                 value: _withDate,
                 onChanged: (v) => setState(() {
                   _withDate = v;
@@ -295,13 +310,13 @@ class _PdfSignScreenState extends State<PdfSignScreen> {
                 FilledButton.icon(
                   onPressed: _save,
                   icon: const Icon(Icons.draw_rounded),
-                  label: const Text('Tempel & simpan PDF'),
+                  label: Text(context.tr('Tempel & simpan PDF', 'Place & save PDF')),
                 )
               else
                 FilledButton.icon(
                   onPressed: () => FileSharingService.shareFiles([_saved!.outputPath]),
                   icon: const Icon(Icons.share_rounded),
-                  label: const Text('Bagikan'),
+                  label: Text(context.tr('Bagikan', 'Share')),
                 ),
             ],
           ],

@@ -1,3 +1,4 @@
+import '../../../core/l10n/app_lang.dart';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -49,7 +50,7 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal memilih gambar: $e')),
+          SnackBar(content: Text(context.tr('Gagal memilih gambar: $e', 'Could not pick the image: $e'))),
         );
       }
     }
@@ -101,8 +102,8 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('PDF berhasil dibuat dari kumpulan foto!'),
+          SnackBar(
+            content: Text(context.tr('PDF berhasil dibuat dari kumpulan foto!', 'PDF created from your photos.')),
             backgroundColor: AppColors.deepMauve,
           ),
         );
@@ -113,7 +114,7 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal membuat PDF: $e')),
+          SnackBar(content: Text(context.tr('Gagal membuat PDF: $e', 'Could not create the PDF: $e'))),
         );
       }
     }
@@ -124,13 +125,13 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
     return Scaffold(
       backgroundColor: AppColors.bg(context),
       appBar: CustomAppBar(
-        title: AppStrings.imageToPdfTitle,
+        title: context.tr(AppStrings.imageToPdfTitle, 'Photo to PDF'),
         showBackButton: true,
         actions: [
           if (_selectedFiles.isNotEmpty && !_isProcessing)
             IconButton(
               icon: Icon(Icons.delete_sweep_outlined, color: AppColors.textPrimary(context)),
-              tooltip: 'Kosongkan',
+              tooltip: context.tr('Kosongkan', 'Clear'),
               onPressed: () {
                 setState(() {
                   _selectedFiles.clear();
@@ -168,12 +169,12 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
                     ),
                     const SizedBox(height: AppDimensions.spaceM),
                     Text(
-                      'Pilih Foto untuk PDF',
+                      context.tr('Pilih Foto untuk PDF', 'Choose Photos for the PDF'),
                       style: context.text.title.copyWith(fontSize: 16.0),
                     ),
                     const SizedBox(height: AppDimensions.spaceXS),
                     Text(
-                      'Pilih beberapa foto, atur urutan halaman, dan ekspor menjadi satu berkas PDF.',
+                      context.tr('Pilih beberapa foto, atur urutan halaman, dan ekspor menjadi satu berkas PDF.', 'Choose photos, set the page order, and export them as one PDF.'),
                       style: context.text.bodySmall,
                       textAlign: TextAlign.center,
                     ),
@@ -190,7 +191,7 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Ukuran Kertas', style: context.text.title.copyWith(fontSize: 15.0)),
+                  Text(context.tr('Ukuran Kertas', 'Paper Size'), style: context.text.title.copyWith(fontSize: 15.0)),
                   const SizedBox(height: AppDimensions.spaceS),
                   Row(
                     children: [
@@ -198,7 +199,7 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
                         child: PresetSelectorChip(
                           value: PdfPageSizeOption.a4,
                           groupValue: _pageSize,
-                          title: 'A4 Standar',
+                          title: context.tr('A4 Standar', 'Standard A4'),
                           onSelected: (val) => setState(() => _pageSize = val),
                         ),
                       ),
@@ -207,14 +208,14 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
                         child: PresetSelectorChip(
                           value: PdfPageSizeOption.fitImage,
                           groupValue: _pageSize,
-                          title: 'Sesuai Foto',
+                          title: context.tr('Sesuai Foto', 'Fit to Photo'),
                           onSelected: (val) => setState(() => _pageSize = val),
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: AppDimensions.spaceM),
-                  Text('Orientasi Halaman', style: context.text.title.copyWith(fontSize: 15.0)),
+                  Text(context.tr('Orientasi Halaman', 'Page Orientation'), style: context.text.title.copyWith(fontSize: 15.0)),
                   const SizedBox(height: AppDimensions.spaceS),
                   Row(
                     children: [
@@ -222,7 +223,7 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
                         child: PresetSelectorChip(
                           value: PdfOrientationOption.auto,
                           groupValue: _orientation,
-                          title: 'Otomatis',
+                          title: context.tr('Otomatis', 'Auto'),
                           onSelected: (val) => setState(() => _orientation = val),
                         ),
                       ),
@@ -231,7 +232,7 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
                         child: PresetSelectorChip(
                           value: PdfOrientationOption.portrait,
                           groupValue: _orientation,
-                          title: 'Tegak',
+                          title: context.tr('Tegak', 'Portrait'),
                           onSelected: (val) => setState(() => _orientation = val),
                         ),
                       ),
@@ -240,7 +241,7 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
                         child: PresetSelectorChip(
                           value: PdfOrientationOption.landscape,
                           groupValue: _orientation,
-                          title: 'Mendatar',
+                          title: context.tr('Mendatar', 'Landscape'),
                           onSelected: (val) => setState(() => _orientation = val),
                         ),
                       ),
@@ -259,6 +260,7 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
                 padding: const EdgeInsets.all(AppDimensions.spaceL),
                 child: ResultSummaryCard(
                   fileName: _generatedPdfFile!.uri.pathSegments.last,
+                  outputPath: _generatedPdfFile!.path,
                   originalBytes: _selectedFiles.fold<int>(
                     0,
                     (sum, f) => sum + (f.lengthSync() ?? (f.path != null && File(f.path!).existsSync() ? File(f.path!).lengthSync() : 0)),
@@ -268,14 +270,14 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
                     final ok = await FileSharingService.openFile(_generatedPdfFile!.path);
                     if (!ok && context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Tidak dapat membuka dokumen PDF')),
+                        SnackBar(content: Text(context.tr('Tidak dapat membuka dokumen PDF', 'Could not open the PDF'))),
                       );
                     }
                   },
                   onShare: () async {
                     await FileSharingService.shareFile(
                       _generatedPdfFile!.path,
-                      text: 'Dokumen PDF dibuat dengan Nih Kompress',
+                      text: context.tr('Dokumen PDF dibuat dengan Nih Kompress', 'PDF created with Nih Kompress'),
                     );
                   },
                 ),
@@ -291,11 +293,11 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'Urutan Halaman (${_selectedFiles.length})',
+                      context.tr('Urutan Halaman (${_selectedFiles.length})', 'Page Order (${_selectedFiles.length})'),
                       style: context.text.headline.copyWith(fontSize: 16.0),
                     ),
                     Text(
-                      'Geser untuk mengubah urutan',
+                      context.tr('Geser untuk mengubah urutan', 'Drag to reorder'),
                       style: context.text.bodySmall,
                     ),
                   ],
@@ -386,7 +388,7 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
                     onPressed: _generatePdf,
                     icon: Icon(Icons.picture_as_pdf_rounded, color: AppColors.card(context)),
                     label: Text(
-                      'Buat PDF (${_selectedFiles.length} Halaman)',
+                      context.tr('Buat PDF (${_selectedFiles.length} Halaman)', 'Create PDF (${_selectedFiles.length} Pages)'),
                       style: context.text.button.copyWith(color: AppColors.card(context)),
                     ),
                   ),

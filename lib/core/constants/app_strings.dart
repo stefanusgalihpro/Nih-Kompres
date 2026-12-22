@@ -2,17 +2,17 @@
 abstract final class AppStrings {
   // Brand
   static const String appName = 'Nih Kompress';
-  static const String appTagline = 'Tanpa Iklan • Berkas Diproses 100% Lokal';
+  static const String appTagline = 'Tanpa iklan. Diproses di HP Anda.';
+  static const String appTaglineEn = 'No ads. Every file stays on your phone.';
 
   // Studio & kredit pembuat. Ganti nilai di sini bila nama berubah.
   static const String studioName = 'ORCA STUDIO';
   static const String creatorName = 'stefanusgalihpro';
-  static const String creatorCredit = 'Ide & konsep: $creatorName';
-  static const String studioMark = 'Sebuah karya $studioName';
+  static const String creatorCredit = 'vibe coding by $creatorName';
 
   // Masukan pengguna
   static const String feedbackUrl = 'https://github.com/stefanusgalihpro/Nih-Kompres/issues/new';
-  static const String feedbackTitle = 'Kirim Masukan';
+  static const String feedbackTitle = 'Kirim masukan';
   static const String feedbackDesc = 'Laporkan bug atau usul fitur di GitHub';
 
   // Navigation
@@ -27,34 +27,34 @@ abstract final class AppStrings {
 
   // Quick Action Cards
   static const String compressImageTitle = 'Kompres Foto';
-  static const String compressImageDesc = 'Perkecil ukuran JPG, PNG, WebP';
+  static const String compressImageDesc = 'Perkecil ukuran file foto';
   static const String compressImageAction = 'Pilih Foto';
 
   static const String compressPdfTitle = 'Kompres PDF';
-  static const String compressPdfDesc = 'Ringankan PDF tanpa merusak teks';
+  static const String compressPdfDesc = 'Perkecil ukuran file PDF';
   static const String compressPdfAction = 'Pilih PDF';
 
   // Tools
-  static const String convertImageTitle = 'Ubah Format';
-  static const String convertImageDesc = 'JPG, PNG, WebP';
+  static const String convertImageTitle = 'Ubah Format Foto';
+  static const String convertImageDesc = 'Konversi ke JPG, PNG, atau WebP';
 
   static const String cropRotateTitle = 'Potong & Putar';
-  static const String cropRotateDesc = 'Crop rasio & rotasi';
+  static const String cropRotateDesc = 'Atur bingkai dan arah foto';
 
-  static const String exifCleanerTitle = 'Hapus EXIF';
-  static const String exifCleanerDesc = 'Bersihkan lokasi & info HP';
+  static const String exifCleanerTitle = 'Hapus Info Foto';
+  static const String exifCleanerDesc = 'Hapus lokasi dan data kamera';
 
   static const String scanDocumentTitle = 'Scan Dokumen';
-  static const String scanDocumentDesc = 'Kamera ke PDF B&W';
+  static const String scanDocumentDesc = 'Ubah dokumen kertas menjadi PDF';
 
   static const String imageToPdfTitle = 'Foto ke PDF';
-  static const String imageToPdfDesc = 'Susun foto jadi PDF';
+  static const String imageToPdfDesc = 'Gabungkan foto menjadi satu PDF';
 
   static const String mergePdfTitle = 'Gabung PDF';
-  static const String mergePdfDesc = 'Satukan banyak PDF';
+  static const String mergePdfDesc = 'Satukan beberapa file PDF';
 
   static const String splitPdfTitle = 'Pisah PDF';
-  static const String splitPdfDesc = 'Ekstrak halaman PDF';
+  static const String splitPdfDesc = 'Ambil halaman yang dipilih';
 
   // General Actions
   static const String selectFiles = 'Pilih Berkas';
@@ -84,8 +84,7 @@ abstract final class AppStrings {
   static const String historyEmptyDesc =
       'Berkas yang selesai diproses akan muncul di sini.';
   static const String settingsTitle = 'Pengaturan';
-  static const String settingsPrivacy = 'Privasi 100% Lokal';
+  static const String settingsPrivacy = 'Diproses di HP';
   static const String settingsPrivacyDesc =
       'Semua proses berjalan offline di perangkat. Tidak ada berkas yang diunggah.';
-  static const String settingsVersion = 'v1.2.0';
 }

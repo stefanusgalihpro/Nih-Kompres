@@ -5,7 +5,7 @@ import '../../../../core/theme/text_styles.dart';
 
 class QuickCompressCard extends StatelessWidget {
   final String title;
-  final String description;
+  final String? description;
   final IconData icon;
   final Color lightBackgroundColor;
   final Color darkBackgroundColor;
@@ -14,7 +14,7 @@ class QuickCompressCard extends StatelessWidget {
   const QuickCompressCard({
     super.key,
     required this.title,
-    required this.description,
+    this.description,
     required this.icon,
     required this.lightBackgroundColor,
     required this.darkBackgroundColor,
@@ -54,58 +54,40 @@ class QuickCompressCard extends StatelessWidget {
                     ),
                   ],
           ),
-          padding: const EdgeInsets.all(AppDimensions.spaceM),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 10.0),
+          child: Row(
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Container(
-                    width: 44.0,
-                    height: 44.0,
-                    decoration: BoxDecoration(
-                      color: AppColors.card(context),
-                      borderRadius: AppDimensions.roundedMedium,
-                    ),
-                    child: Icon(icon, size: 24.0, color: textColor),
-                  ),
-                  Container(
-                    width: 32.0,
-                    height: 32.0,
-                    decoration: BoxDecoration(
-                      color: AppColors.card(context).withValues(alpha: 0.75),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.arrow_forward_rounded,
-                      size: 16.0,
-                      color: textColor,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppDimensions.spaceM),
-              Text(
-                title,
-                style: AppTextStyles.title.copyWith(
-                  fontSize: 16.0,
-                  fontWeight: FontWeight.w700,
-                  color: textColor,
+              Container(
+                width: 38.0,
+                height: 38.0,
+                decoration: BoxDecoration(
+                  color: AppColors.card(context),
+                  borderRadius: AppDimensions.roundedMedium,
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                child: Icon(icon, size: 21.0, color: textColor),
               ),
-              const SizedBox(height: 3.0),
-              Text(
-                description,
-                style: AppTextStyles.bodySmall.copyWith(
-                  fontSize: 11.5,
-                  color: subColor,
-                  height: 1.3,
+              const SizedBox(width: 10.0),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      title,
+                      style: AppTextStyles.title.copyWith(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: textColor,
+                        height: 1.2,
+                      ),
+                    ),
+                    if (description != null)
+                      Text(
+                        description!,
+                        style: AppTextStyles.bodySmall.copyWith(fontSize: 11.5, color: subColor, height: 1.3),
+                      ),
+                  ],
                 ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
               ),
             ],
           ),

@@ -1,3 +1,4 @@
+import '../../../core/l10n/app_lang.dart';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -102,9 +103,9 @@ class _StampScreenState extends State<StampScreen> {
         });
       }
     } on UnsupportedError catch (e) {
-      _snack(e.message ?? 'Fitur ini butuh HP Android.');
+      _snack(e.message ?? context.tr('Fitur ini butuh HP Android.', 'This feature needs an Android phone.'));
     } catch (_) {
-      _snack('Gagal memproses berkas.');
+      _snack(context.tr('Gagal memproses berkas.', 'Could not process the file.'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -137,9 +138,9 @@ class _StampScreenState extends State<StampScreen> {
         }
       }
       if (mounted) setState(() {});
-      _snack('Tersimpan. Kirim yang ini, bukan foto aslinya.');
+      _snack(context.tr('Tersimpan. Kirim yang ini, bukan foto aslinya.', 'Saved. Send this copy, not the original photo.'));
     } catch (_) {
-      _snack('Gagal menyimpan.');
+      _snack(context.tr('Gagal menyimpan.', 'Could not save.'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -151,17 +152,16 @@ class _StampScreenState extends State<StampScreen> {
     final sub = AppColors.textSub(context);
     return Scaffold(
       backgroundColor: AppColors.bg(context),
-      appBar: const CustomAppBar(title: 'Tandai KTP & Dokumen'),
+      appBar: CustomAppBar(title: context.tr('Tandai KTP', 'Mark ID Card')),
       body: ListView(
         padding: const EdgeInsets.all(AppDimensions.spaceL),
         children: [
           Text(
-            'Kasih tulisan pengaman di atas foto KTP, KK, atau slip gaji sebelum dikirim. '
-            'Kalau bocor, salinannya nggak bisa dipakai buat pinjol atau keperluan lain.',
+            context.tr('Kasih tulisan pengaman di atas foto KTP, KK, atau slip gaji sebelum dikirim. Kalau bocor, salinannya nggak bisa dipakai buat pinjol atau keperluan lain.', 'Add a safety mark over a photo of your ID card, family card, or payslip before sending it. If it leaks, the copy cannot be reused for loans or anything else.'),
             style: AppTextStyles.body.copyWith(color: sub),
           ),
           const SizedBox(height: AppDimensions.spaceL),
-          Text('Untuk apa?', style: AppTextStyles.title.copyWith(fontSize: 14, color: text)),
+          Text(context.tr('Untuk apa?', 'What is it for?'), style: AppTextStyles.title.copyWith(fontSize: 14, color: text)),
           const SizedBox(height: AppDimensions.spaceS),
           Wrap(
             spacing: 8,
@@ -182,16 +182,16 @@ class _StampScreenState extends State<StampScreen> {
           const SizedBox(height: AppDimensions.spaceS),
           TextField(
             controller: _custom,
-            decoration: const InputDecoration(
-              labelText: 'Atau tulis sendiri',
-              hintText: 'contoh: Daftar ulang kampus',
+            decoration: InputDecoration(
+              labelText: context.tr('Atau tulis sendiri', 'Or write your own'),
+              hintText: context.tr('contoh: Daftar ulang kampus', 'e.g. Campus re-registration'),
             ),
             onChanged: (_) => setState(() {}),
             onSubmitted: (_) => _apply(),
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: Text('Tambahkan tanggal hari ini', style: AppTextStyles.body.copyWith(color: text)),
+            title: Text(context.tr('Tambahkan tanggal hari ini', 'Add today\'s date'), style: AppTextStyles.body.copyWith(color: text)),
             value: _withDate,
             onChanged: (v) {
               setState(() => _withDate = v);
@@ -208,7 +208,7 @@ class _StampScreenState extends State<StampScreen> {
                 child: OutlinedButton.icon(
                   onPressed: _busy ? null : () => _pick(pdf: false),
                   icon: const Icon(Icons.image_outlined),
-                  label: const Text('Pilih foto'),
+                  label: Text(context.tr('Pilih foto', 'Choose photo')),
                 ),
               ),
               const SizedBox(width: AppDimensions.spaceS),
@@ -216,14 +216,14 @@ class _StampScreenState extends State<StampScreen> {
                 child: OutlinedButton.icon(
                   onPressed: _busy ? null : () => _pick(pdf: true),
                   icon: const Icon(Icons.picture_as_pdf_outlined),
-                  label: const Text('Pilih PDF'),
+                  label: Text(context.tr('Pilih PDF', 'Choose PDF')),
                 ),
               ),
             ],
           ),
           if (_inputs.isNotEmpty && _custom.text.trim().isNotEmpty) ...[
             const SizedBox(height: AppDimensions.spaceS),
-            TextButton(onPressed: _busy ? null : _apply, child: const Text('Terapkan tulisan')),
+            TextButton(onPressed: _busy ? null : _apply, child: Text(context.tr('Terapkan tulisan', 'Apply mark'))),
           ],
           if (_busy) ...[
             const SizedBox(height: AppDimensions.spaceL),
@@ -243,13 +243,13 @@ class _StampScreenState extends State<StampScreen> {
               FilledButton.icon(
                 onPressed: _save,
                 icon: const Icon(Icons.save_alt_rounded),
-                label: Text(_isPdf ? 'Simpan PDF' : 'Simpan ${_outputs.length} foto'),
+                label: Text(_isPdf ? context.tr('Simpan PDF', 'Save PDF') : context.tr('Simpan ${_outputs.length} foto', 'Save ${_outputs.length} photo(s)')),
               )
             else
               FilledButton.icon(
                 onPressed: () => FileSharingService.shareFiles(_isPdf ? [_saved!.outputPath] : _outputs),
                 icon: const Icon(Icons.share_rounded),
-                label: const Text('Bagikan'),
+                label: Text(context.tr('Bagikan', 'Share')),
               ),
           ],
         ],

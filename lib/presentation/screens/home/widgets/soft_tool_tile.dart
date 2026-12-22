@@ -80,8 +80,6 @@ class SoftToolTile extends StatelessWidget {
                         color: textColor,
                         height: 1.2,
                       ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 2.0),
                     Text(
@@ -91,8 +89,6 @@ class SoftToolTile extends StatelessWidget {
                         color: subColor,
                         height: 1.15,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_dimensions.dart';
 import '../../../core/constants/app_strings.dart';
+import '../../../core/l10n/app_lang.dart';
 import '../../../core/theme/text_styles.dart';
 import '../ktp_combine/ktp_combine_screen.dart';
 import '../ocr/ocr_screen.dart';
@@ -13,12 +14,13 @@ import '../pdf_sign/pdf_sign_screen.dart';
 import '../stamp/stamp_screen.dart';
 import '../watermark_clean/watermark_clean_screen.dart';
 import '../pdf_to_image/pdf_to_image_screen.dart';
+import '../pdf_viewer/pdf_viewer_screen.dart';
 import '../portal/portal_presets_screen.dart';
 import 'home_shortcuts.dart';
 import 'widgets/quick_compress_card.dart';
-import 'widgets/soft_tool_tile.dart';
+import 'tool_category_screen.dart';
 
-class HomeScreen extends ConsumerWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   final VoidCallback? onSettingsTap;
   final VoidCallback? onCompressImageTap;
   final VoidCallback? onCompressPdfTap;
@@ -44,22 +46,57 @@ class HomeScreen extends ConsumerWidget {
     this.onSplitPdfTap,
   });
 
+  @override
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  final _search = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Widget _sectionTitle(String label, Color color, {Widget? trailing}) => SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+              AppDimensions.spaceL, AppDimensions.spaceM, AppDimensions.spaceL, AppDimensions.spaceXS),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(label,
+                    style: AppTextStyles.title.copyWith(fontSize: 15.0, fontWeight: FontWeight.w700, color: color)),
+              ),
+              if (trailing != null) trailing,
+            ],
+          ),
+        ),
+      );
+
+  void _openGroup(BuildContext context, ToolGroup g) => _push(
+        context,
+        ToolCategoryScreen(group: g, onOpen: (t) => _openTool(context, t)),
+      );
+
   void _push(BuildContext context, Widget screen) =>
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
 
   void _openTool(BuildContext context, HomeTool tool) {
     final VoidCallback? action = switch (tool) {
-      HomeTool.compressImage => onCompressImageTap,
-      HomeTool.compressPdf => onCompressPdfTap,
+      HomeTool.compressImage => widget.onCompressImageTap,
+      HomeTool.compressPdf => widget.onCompressPdfTap,
       HomeTool.portal => () => _push(context, const PortalPresetsScreen()),
-      HomeTool.scan => onScanDocumentTap,
-      HomeTool.convert => onConvertImageTap,
-      HomeTool.crop => onCropRotateTap,
-      HomeTool.exif => onExifCleanerTap,
+      HomeTool.scan => widget.onScanDocumentTap,
+      HomeTool.convert => widget.onConvertImageTap,
+      HomeTool.crop => widget.onCropRotateTap,
+      HomeTool.exif => widget.onExifCleanerTap,
       HomeTool.ktp => () => _push(context, const KtpCombineScreen()),
-      HomeTool.imageToPdf => onImageToPdfTap,
-      HomeTool.merge => onMergePdfTap,
-      HomeTool.split => onSplitPdfTap,
+      HomeTool.imageToPdf => widget.onImageToPdfTap,
+      HomeTool.merge => widget.onMergePdfTap,
+      HomeTool.split => widget.onSplitPdfTap,
       HomeTool.pdfToImage => () => _push(context, const PdfToImageScreen()),
       HomeTool.stamp => () => _push(context, const StampScreen()),
       HomeTool.cleanMark => () => _push(context, const WatermarkCleanScreen()),
@@ -67,13 +104,15 @@ class HomeScreen extends ConsumerWidget {
       HomeTool.password => () => _push(context, const PdfPasswordScreen()),
       HomeTool.organize => () => _push(context, const PdfOrganizeScreen()),
       HomeTool.ocr => () => _push(context, const OcrScreen()),
+      HomeTool.viewPdf => () => _push(context, const PdfViewerScreen()),
       HomeTool.pasFotoBg => () => _push(context, const PasFotoBackgroundScreen()),
     };
     action?.call();
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    final found = [for (final t in HomeTool.values) if (t.matches(_query)) t];
     final shortcuts = ref.watch(homeShortcutsProvider);
     final textColor = AppColors.textPrimary(context);
     final subColor = AppColors.textSub(context);
@@ -127,7 +166,7 @@ class HomeScreen extends ConsumerWidget {
                             ),
                           ),
                           Text(
-                            AppStrings.appTagline,
+                            context.tr(AppStrings.appTagline, AppStrings.appTaglineEn),
                             style: AppTextStyles.bodySmall.copyWith(
                               fontSize: 11.5,
                               color: subColor,
@@ -138,8 +177,8 @@ class HomeScreen extends ConsumerWidget {
                       ),
                     ),
                     IconButton(
-                      onPressed: onSettingsTap,
-                      tooltip: AppStrings.settingsTitle,
+                      onPressed: widget.onSettingsTap,
+                      tooltip: context.tr('Pengaturan', 'Settings'),
                       icon: Container(
                         padding: const EdgeInsets.all(8.0),
                         decoration: BoxDecoration(
@@ -159,280 +198,94 @@ class HomeScreen extends ConsumerWidget {
               ),
             ),
 
-            // Section: Utama (2-Column Side-by-Side Hero Cards)
+            // Pencarian alat
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(
-                  AppDimensions.spaceL,
-                  AppDimensions.spaceM,
-                  AppDimensions.spaceL,
-                  AppDimensions.spaceS,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        AppStrings.sectionQuickCompress,
-                        style: AppTextStyles.title.copyWith(
-                          fontSize: 15.0,
-                          fontWeight: FontWeight.w700,
-                          color: textColor,
-                        ),
-                      ),
+                    AppDimensions.spaceL, AppDimensions.spaceM, AppDimensions.spaceL, 0),
+                child: TextField(
+                  controller: _search,
+                  onChanged: (v) => setState(() => _query = v.trim()),
+                  textInputAction: TextInputAction.search,
+                  style: AppTextStyles.body.copyWith(color: textColor),
+                  decoration: InputDecoration(
+                    hintText: context.tr('Cari alat', 'Search tools'),
+                    hintStyle: AppTextStyles.body.copyWith(color: subColor),
+                    prefixIcon: Icon(Icons.search_rounded, color: subColor),
+                    suffixIcon: _query.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: context.tr('Hapus pencarian', 'Clear search'),
+                            icon: Icon(Icons.close_rounded, color: subColor),
+                            onPressed: () => setState(() {
+                              _search.clear();
+                              _query = '';
+                            }),
+                          ),
+                    filled: true,
+                    fillColor: AppColors.card(context),
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                    border: OutlineInputBorder(
+                      borderRadius: AppDimensions.roundedMedium,
+                      borderSide: BorderSide(color: AppColors.border(context)),
                     ),
-                    TextButton.icon(
-                      onPressed: () => ShortcutEditorSheet.show(context),
-                      icon: Icon(Icons.edit_outlined, size: 16.0, color: subColor),
-                      label: Text('Atur', style: AppTextStyles.bodySmall.copyWith(color: subColor, fontWeight: FontWeight.w600)),
-                      style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: AppDimensions.roundedMedium,
+                      borderSide: BorderSide(color: AppColors.border(context)),
                     ),
-                  ],
-                ),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spaceL),
-                child: _ShortcutGrid(
-                  tools: shortcuts,
-                  onTap: (t) => _openTool(context, t),
-                ),
-              ),
-            ),
-
-            // Section: Siapin Berkas (pendaftaran & dokumen)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppDimensions.spaceL,
-                  AppDimensions.spaceL,
-                  AppDimensions.spaceL,
-                  AppDimensions.spaceS,
-                ),
-                child: Text(
-                  'Siapin Berkas',
-                  style: AppTextStyles.title.copyWith(
-                    fontSize: 15.0,
-                    fontWeight: FontWeight.w700,
-                    color: textColor,
                   ),
                 ),
               ),
             ),
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spaceL),
-              sliver: SliverGrid.count(
-                crossAxisCount: 2,
-                mainAxisSpacing: AppDimensions.spaceS + 2,
-                crossAxisSpacing: AppDimensions.spaceS + 2,
-                childAspectRatio: 1.85,
-                children: [
-                  SoftToolTile(
-                    title: 'Berkas Portal',
-                    description: 'CPNS, Prakerja, lamaran',
-                    icon: Icons.assignment_turned_in_outlined,
-                    lightTint: AppColors.softPink,
-                    darkTint: AppColors.darkPink,
-                    onTap: () => _push(context, const PortalPresetsScreen()),
+            if (_query.isNotEmpty) ...[
+              _sectionTitle(context.tr('Hasil pencarian', 'Search results'), textColor),
+              if (found.isEmpty)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spaceL),
+                    child: Text(
+                        context.tr('Tidak ada alat yang cocok. Coba kata lain, misalnya "kompres" atau "ktp".',
+                            'No matching tools. Try another word, such as "compress" or "pdf".'),
+                        style: AppTextStyles.body.copyWith(color: subColor)),
                   ),
-                  SoftToolTile(
-                    title: AppStrings.scanDocumentTitle,
-                    description: AppStrings.scanDocumentDesc,
-                    icon: Icons.document_scanner_outlined,
-                    lightTint: AppColors.lavender,
-                    darkTint: AppColors.darkLavender,
-                    onTap: onScanDocumentTap ?? () {},
-                  ),
-                  SoftToolTile(
-                    title: HomeTool.stamp.title,
-                    description: HomeTool.stamp.description,
-                    icon: HomeTool.stamp.icon,
-                    lightTint: AppColors.lavender,
-                    darkTint: AppColors.darkLavender,
-                    onTap: () => _push(context, const StampScreen()),
-                  ),
-                  SoftToolTile(
-                    title: HomeTool.cleanMark.title,
-                    description: HomeTool.cleanMark.description,
-                    icon: HomeTool.cleanMark.icon,
-                    lightTint: AppColors.softPink,
-                    darkTint: AppColors.darkPink,
-                    onTap: () => _push(context, const WatermarkCleanScreen()),
-                  ),
-                ],
-              ),
-            ),
-
-            // Section: Alat Gambar
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppDimensions.spaceL,
-                  AppDimensions.spaceL,
-                  AppDimensions.spaceL,
-                  AppDimensions.spaceS,
-                ),
-                child: Text(
-                  AppStrings.sectionImageTools,
-                  style: AppTextStyles.title.copyWith(
-                    fontSize: 15.0,
-                    fontWeight: FontWeight.w700,
-                    color: textColor,
+                )
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spaceL),
+                  sliver: SliverList.separated(
+                    itemCount: found.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: AppDimensions.spaceS),
+                    itemBuilder: (_, i) => ToolRow(tool: found[i], index: i, onTap: () => _openTool(context, found[i])),
                   ),
                 ),
-              ),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spaceL),
-              sliver: SliverGrid.count(
-                crossAxisCount: 2,
-                mainAxisSpacing: AppDimensions.spaceS + 2,
-                crossAxisSpacing: AppDimensions.spaceS + 2,
-                childAspectRatio: 1.85,
-                children: [
-                  SoftToolTile(
-                    title: AppStrings.convertImageTitle,
-                    description: AppStrings.convertImageDesc,
-                    icon: Icons.transform_rounded,
-                    lightTint: AppColors.lilac.withValues(alpha: 0.6),
-                    darkTint: AppColors.darkLilac,
-                    onTap: onConvertImageTap ?? () {},
-                  ),
-                  SoftToolTile(
-                    title: AppStrings.cropRotateTitle,
-                    description: AppStrings.cropRotateDesc,
-                    icon: Icons.crop_rotate_rounded,
-                    lightTint: AppColors.lavender,
-                    darkTint: AppColors.darkLavender,
-                    onTap: onCropRotateTap ?? () {},
-                  ),
-                  SoftToolTile(
-                    title: AppStrings.exifCleanerTitle,
-                    description: AppStrings.exifCleanerDesc,
-                    icon: Icons.privacy_tip_outlined,
-                    lightTint: AppColors.softPink,
-                    darkTint: AppColors.darkPink,
-                    onTap: onExifCleanerTap ?? () {},
-                  ),
-                  SoftToolTile(
-                    title: 'KTP Depan-Belakang',
-                    description: 'Satu halaman siap unggah',
-                    icon: Icons.badge_outlined,
-                    lightTint: AppColors.lavender,
-                    darkTint: AppColors.darkLavender,
-                    onTap: () => _push(context, const KtpCombineScreen()),
-                  ),
-                  SoftToolTile(
-                    title: HomeTool.pasFotoBg.title,
-                    description: HomeTool.pasFotoBg.description,
-                    icon: HomeTool.pasFotoBg.icon,
-                    lightTint: AppColors.softPink,
-                    darkTint: AppColors.darkPink,
-                    onTap: () => _push(context, const PasFotoBackgroundScreen()),
-                  ),
-                  SoftToolTile(
-                    title: HomeTool.ocr.title,
-                    description: HomeTool.ocr.description,
-                    icon: HomeTool.ocr.icon,
-                    lightTint: AppColors.lavender,
-                    darkTint: AppColors.darkLavender,
-                    onTap: () => _push(context, const OcrScreen()),
-                  ),
-                ],
-              ),
-            ),
-
-            // Section: Alat Dokumen PDF
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppDimensions.spaceL,
-                  AppDimensions.spaceL,
-                  AppDimensions.spaceL,
-                  AppDimensions.spaceS,
-                ),
-                child: Text(
-                  AppStrings.sectionPdfTools,
-                  style: AppTextStyles.title.copyWith(
-                    fontSize: 15.0,
-                    fontWeight: FontWeight.w700,
-                    color: textColor,
-                  ),
+            ] else ...[
+              _sectionTitle(
+                context.tr('Pintasan', 'Shortcuts'),
+                textColor,
+                trailing: TextButton.icon(
+                  onPressed: () => ShortcutEditorSheet.show(context),
+                  icon: Icon(Icons.edit_outlined, size: 16.0, color: subColor),
+                  label: Text(context.tr('Atur', 'Edit'),
+                      style: AppTextStyles.bodySmall.copyWith(color: subColor, fontWeight: FontWeight.w600)),
+                  style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
                 ),
               ),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(
-                AppDimensions.spaceL,
-                0.0,
-                AppDimensions.spaceL,
-                AppDimensions.spaceXL,
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spaceL),
+                  child: _ShortcutGrid(tools: shortcuts, onTap: (t) => _openTool(context, t)),
+                ),
               ),
-              sliver: SliverGrid.count(
-                crossAxisCount: 2,
-                mainAxisSpacing: AppDimensions.spaceS + 2,
-                crossAxisSpacing: AppDimensions.spaceS + 2,
-                childAspectRatio: 1.85,
-                children: [
-                  SoftToolTile(
-                    title: AppStrings.imageToPdfTitle,
-                    description: AppStrings.imageToPdfDesc,
-                    icon: Icons.collections_bookmark_outlined,
-                    lightTint: AppColors.softPink,
-                    darkTint: AppColors.darkPink,
-                    onTap: onImageToPdfTap ?? () {},
-                  ),
-                  SoftToolTile(
-                    title: AppStrings.mergePdfTitle,
-                    description: AppStrings.mergePdfDesc,
-                    icon: Icons.call_merge_rounded,
-                    lightTint: AppColors.lilac.withValues(alpha: 0.6),
-                    darkTint: AppColors.darkLilac,
-                    onTap: onMergePdfTap ?? () {},
-                  ),
-                  SoftToolTile(
-                    title: AppStrings.splitPdfTitle,
-                    description: AppStrings.splitPdfDesc,
-                    icon: Icons.content_cut_rounded,
-                    lightTint: AppColors.lavender,
-                    darkTint: AppColors.darkLavender,
-                    onTap: onSplitPdfTap ?? () {},
-                  ),
-                  SoftToolTile(
-                    title: 'PDF ke Gambar',
-                    description: 'Tiap halaman jadi JPG',
-                    icon: Icons.image_outlined,
-                    lightTint: AppColors.softPink,
-                    darkTint: AppColors.darkPink,
-                    onTap: () => _push(context, const PdfToImageScreen()),
-                  ),
-                  SoftToolTile(
-                    title: HomeTool.sign.title,
-                    description: HomeTool.sign.description,
-                    icon: HomeTool.sign.icon,
-                    lightTint: AppColors.lavender,
-                    darkTint: AppColors.darkLavender,
-                    onTap: () => _push(context, const PdfSignScreen()),
-                  ),
-                  SoftToolTile(
-                    title: HomeTool.password.title,
-                    description: HomeTool.password.description,
-                    icon: HomeTool.password.icon,
-                    lightTint: AppColors.softPink,
-                    darkTint: AppColors.darkPink,
-                    onTap: () => _push(context, const PdfPasswordScreen()),
-                  ),
-                  SoftToolTile(
-                    title: HomeTool.organize.title,
-                    description: HomeTool.organize.description,
-                    icon: HomeTool.organize.icon,
-                    lightTint: AppColors.lavender,
-                    darkTint: AppColors.darkLavender,
-                    onTap: () => _push(context, const PdfOrganizeScreen()),
-                  ),
-                ],
+              _sectionTitle(context.tr('Semua alat', 'All tools'), textColor),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spaceL),
+                  child: _CategoryGrid(onTap: (g) => _openGroup(context, g)),
+                ),
               ),
-            ),
+            ],
+            const SliverToBoxAdapter(child: SizedBox(height: AppDimensions.spaceS)),
           ],
         ),
       ),
@@ -447,13 +300,12 @@ class _ShortcutGrid extends StatelessWidget {
   final ValueChanged<HomeTool> onTap;
   const _ShortcutGrid({required this.tools, required this.onTap});
 
-  Widget _card(int i) {
+  Widget _card(BuildContext context, int i) {
     final t = tools[i];
     // Pola papan catur: tetangga selalu beda warna.
     final pink = ((i ~/ 2) + i % 2).isOdd;
     return QuickCompressCard(
-      title: t.cardTitle,
-      description: t.description,
+      title: t.titleOf(context),
       icon: t.icon,
       lightBackgroundColor: pink ? AppColors.softPink : AppColors.lavender,
       darkBackgroundColor: pink ? AppColors.darkPink : AppColors.darkLavender,
@@ -465,20 +317,88 @@ class _ShortcutGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final rows = <Widget>[];
     for (var i = 0; i < tools.length; i += 2) {
-      if (rows.isNotEmpty) rows.add(const SizedBox(height: AppDimensions.spaceM));
+      if (rows.isNotEmpty) rows.add(const SizedBox(height: AppDimensions.spaceS + 2));
       rows.add(IntrinsicHeight(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(child: _card(i)),
+            Expanded(child: _card(context, i)),
             if (i + 1 < tools.length) ...[
-              const SizedBox(width: AppDimensions.spaceM),
-              Expanded(child: _card(i + 1)),
+              const SizedBox(width: AppDimensions.spaceS + 2),
+              Expanded(child: _card(context, i + 1)),
             ],
           ],
         ),
       ));
     }
     return Column(children: rows);
+  }
+}
+
+/// Empat kategori dalam kisi 2x2. Ketuk untuk membuka daftar alatnya.
+class _CategoryGrid extends StatelessWidget {
+  final ValueChanged<ToolGroup> onTap;
+  const _CategoryGrid({required this.onTap});
+
+  Widget _card(BuildContext context, int i) {
+    final g = ToolGroup.values[i];
+    final pink = ((i ~/ 2) + i % 2).isOdd;
+    final isDark = AppColors.isDark(context);
+    final tint = pink
+        ? (isDark ? AppColors.darkPink : AppColors.softPink)
+        : (isDark ? AppColors.darkLavender : AppColors.lavender);
+    final text = AppColors.textPrimary(context);
+    final sub = AppColors.textSub(context);
+    final n = g.tools.length;
+    return Material(
+      color: AppColors.card(context),
+      shape: RoundedRectangleBorder(
+        borderRadius: AppDimensions.roundedLarge,
+        side: BorderSide(color: AppColors.border(context)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => onTap(g),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 10.0),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(color: tint, borderRadius: AppDimensions.roundedSmall),
+                child: Icon(g.icon, size: 21, color: text),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(g.labelOf(context),
+                        style: AppTextStyles.title.copyWith(fontSize: 13.5, fontWeight: FontWeight.w700, color: text)),
+                    Text(context.tr('$n alat', '$n tools'), style: AppTextStyles.bodySmall.copyWith(color: sub)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget row(int i) => IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: _card(context, i)),
+              const SizedBox(width: AppDimensions.spaceS + 2),
+              Expanded(child: _card(context, i + 1)),
+            ],
+          ),
+        );
+    return Column(children: [row(0), const SizedBox(height: AppDimensions.spaceS + 2), row(2)]);
   }
 }

@@ -1,3 +1,4 @@
+import '../../../core/l10n/app_lang.dart';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -64,7 +65,7 @@ class _KtpCombineScreenState extends State<KtpCombineScreen> {
     } on FormatException catch (e) {
       _snack(e.message);
     } catch (_) {
-      _snack('Gagal menggabungkan foto. Coba foto lain.');
+      _snack(context.tr('Gagal menggabungkan foto. Coba foto lain.', 'Could not combine the photos. Try other photos.'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -110,29 +111,28 @@ class _KtpCombineScreenState extends State<KtpCombineScreen> {
     final ready = _front != null && _back != null && !_busy;
     return Scaffold(
       backgroundColor: AppColors.bg(context),
-      appBar: const CustomAppBar(title: 'KTP Depan-Belakang'),
+      appBar: CustomAppBar(title: context.tr('Gabung KTP', 'Combine ID Card')),
       body: ListView(
         padding: const EdgeInsets.all(AppDimensions.spaceL),
         children: [
           Text(
-            'Pilih foto sisi depan dan belakang. Keduanya disusun atas-bawah di satu halaman A4, '
-            'tanpa ada bagian kartu yang terpotong.',
+            context.tr('Pilih foto sisi depan dan belakang. Keduanya disusun atas-bawah di satu halaman A4, tanpa ada bagian kartu yang terpotong.', 'Choose the front and back photos. Both are stacked on one A4 page without cropping any part of the card.'),
             style: context.text.bodySmall,
           ),
           const SizedBox(height: AppDimensions.spaceL),
           Row(
             children: [
-              _slot('Sisi depan', _front, true),
+              _slot(context.tr('Sisi depan', 'Front side'), _front, true),
               const SizedBox(width: AppDimensions.spaceM),
-              _slot('Sisi belakang', _back, false),
+              _slot(context.tr('Sisi belakang', 'Back side'), _back, false),
             ],
           ),
           const SizedBox(height: AppDimensions.spaceL),
-          Text('Simpan sebagai', style: context.text.title.copyWith(fontSize: 14.0)),
+          Text(context.tr('Simpan sebagai', 'Save as'), style: context.text.title.copyWith(fontSize: 14.0)),
           const SizedBox(height: AppDimensions.spaceS),
           SegmentedButton<bool>(
-            segments: const [
-              ButtonSegment(value: false, label: Text('Gambar JPG')),
+            segments: [
+              ButtonSegment(value: false, label: Text(context.tr('Gambar JPG', 'JPG image'))),
               ButtonSegment(value: true, label: Text('PDF')),
             ],
             selected: {_asPdf},
@@ -147,7 +147,7 @@ class _KtpCombineScreenState extends State<KtpCombineScreen> {
             icon: _busy
                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.layers_outlined),
-            label: Text(_busy ? 'Menggabungkan…' : 'Gabungkan'),
+            label: Text(_busy ? context.tr('Menggabungkan…', 'Combining…') : context.tr('Gabungkan', 'Combine')),
           ),
           if (_result != null) ...[
             const SizedBox(height: AppDimensions.spaceL),
@@ -155,11 +155,10 @@ class _KtpCombineScreenState extends State<KtpCombineScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Tersimpan', style: context.text.title.copyWith(fontSize: 14.0)),
+                  Text(context.tr('Tersimpan', 'Saved'), style: context.text.title.copyWith(fontSize: 14.0)),
                   const SizedBox(height: AppDimensions.spaceXS),
                   Text(
-                    '${_result!.outputPath.split(RegExp(r'[\\/]')).last} · '
-                    '${FileSizeFormatter.formatBytes(_result!.resultBytes)}',
+                    '${_result!.outputPath.split(RegExp(r'[\\/]')).last} · ${FileSizeFormatter.formatBytes(_result!.resultBytes)}',
                     style: context.text.bodySmall,
                   ),
                   const SizedBox(height: AppDimensions.spaceM),
@@ -168,13 +167,13 @@ class _KtpCombineScreenState extends State<KtpCombineScreen> {
                       OutlinedButton.icon(
                         onPressed: () => FileSharingService.openFile(_result!.outputPath),
                         icon: const Icon(Icons.open_in_new_rounded),
-                        label: const Text('Buka'),
+                        label: Text(context.tr('Buka', 'Open')),
                       ),
                       const SizedBox(width: AppDimensions.spaceS),
                       FilledButton.icon(
                         onPressed: () => FileSharingService.shareFile(_result!.outputPath),
                         icon: const Icon(Icons.share_outlined),
-                        label: const Text('Bagikan'),
+                        label: Text(context.tr('Bagikan', 'Share')),
                       ),
                     ],
                   ),

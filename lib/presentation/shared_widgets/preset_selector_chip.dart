@@ -86,7 +86,6 @@ class PresetSelectorChip<T> extends StatelessWidget {
                         fontWeight: _isSelected ? FontWeight.w700 : FontWeight.w500,
                         color: textColor,
                       ),
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ],

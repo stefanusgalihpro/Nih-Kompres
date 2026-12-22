@@ -11,6 +11,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:nih_kompress/app.dart';
 import 'package:nih_kompress/data/models/conversion_format.dart';
 import 'package:nih_kompress/presentation/screens/crop_rotate/crop_rotate_screen.dart';
+import 'package:nih_kompress/presentation/screens/pdf_viewer/pdf_viewer_screen.dart';
 import 'package:nih_kompress/services/image/document_edge_detector.dart';
 import 'package:nih_kompress/services/image/image_converter_service.dart';
 import 'package:nih_kompress/services/image/image_models.dart';
@@ -23,6 +24,7 @@ import 'package:nih_kompress/services/pdf/pdf_split_service.dart';
 import 'package:nih_kompress/services/pdf/pdf_to_image_service.dart';
 import 'package:nih_kompress/services/pdf/pdf_password_service.dart';
 import 'package:nih_kompress/services/pdf/pdf_sign_service.dart';
+import 'package:nih_kompress/presentation/screens/home/home_shortcuts.dart';
 import 'package:nih_kompress/services/pdf/pdf_organize_service.dart';
 import 'package:nih_kompress/services/ocr/ocr_service.dart';
 import 'package:nih_kompress/services/image/background_replace_service.dart';
@@ -80,6 +82,25 @@ void main() {
     final pages = await PdfToImageService().render(pdf, '${dir.path}/pages');
     expect(pages.length, 3);
     expect(img.decodeJpg(File(pages.first).readAsBytesSync()), isNotNull);
+
+    // Viewer: hitung halaman dan gambar satu halaman saja.
+    expect(await PdfToImageService().pageCount(pdf), 3);
+    final one = await PdfToImageService().render(pdf, '${dir.path}/one', from: 2, to: 3);
+    expect(one.length, 1);
+    expect(one.first, endsWith('_hal3.jpg'));
+  });
+
+  testWidgets('PDF viewer renders pages lazily', (t) async {
+    final pdf = await makePdf('view', 12);
+    await t.pumpWidget(MaterialApp(home: PdfViewerScreen(path: pdf)));
+    for (var i = 0; i < 50 && find.byType(Image).evaluate().isEmpty; i++) {
+      await t.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.byType(Image), findsWidgets);
+    expect(find.text('Halaman 1 dari 12'), findsOneWidget);
+    final rendered = Directory(dir.parent.path).listSync(recursive: true)
+        .where((f) => f.path.contains('view_') && f.path.endsWith('.jpg')).length;
+    expect(rendered, lessThan(12), reason: 'viewer tidak boleh menggambar semua halaman sekaligus');
   });
 
   testWidgets('PDF password lock, wrong password, unlock; signature stamp', (t) async {
@@ -199,22 +220,21 @@ void main() {
       await t.tap(find.text('Oke'));
       await t.pumpAndSettle();
     }
-    for (final title in [
-      'Kompres Foto', 'Kompres PDF', 'Berkas Portal', 'Scan Dokumen', 'Ubah Format',
-      'Potong & Putar', 'Hapus EXIF', 'KTP Depan-Belakang', 'Foto ke PDF', 'Gabung PDF',
-      'Pisah PDF', 'PDF ke Gambar', 'Tandai KTP', 'Hapus Tanda Scan', 'Tanda Tangan PDF', 'Password PDF', 'Latar Pas Foto', 'Salin Teks', 'Atur Halaman PDF',
-    ]) {
-      final f = find.text(title);
-      if (f.evaluate().isEmpty) {
-        try {
-          await t.scrollUntilVisible(f, 300, scrollable: find.byType(Scrollable).first, maxScrolls: 15);
-        } catch (_) {
-          await t.scrollUntilVisible(f, -300, scrollable: find.byType(Scrollable).first, maxScrolls: 30);
-        }
-      }
-      await t.tap(f.first);
+    // Tiap kategori dibuka, lalu tiap alat di dalamnya.
+    for (final g in ToolGroup.values) {
+      await t.tap(find.text(g.label));
       await t.pumpAndSettle();
-      expect(t.takeException(), isNull, reason: title);
+      for (final title in [for (final tool in g.tools) tool.title]) {
+        final f = find.text(title);
+        if (f.evaluate().isEmpty) {
+          await t.scrollUntilVisible(f, 200, scrollable: find.byType(Scrollable).first, maxScrolls: 20);
+        }
+        await t.tap(f.first);
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull, reason: title);
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+      }
       await t.binding.handlePopRoute();
       await t.pumpAndSettle();
     }

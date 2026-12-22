@@ -1,3 +1,4 @@
+import '../../../core/l10n/app_lang.dart';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -127,7 +128,7 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal memilih gambar: $e')),
+          SnackBar(content: Text(context.tr('Gagal memilih gambar: $e', 'Could not pick the image: $e'))),
         );
       }
     }
@@ -193,12 +194,12 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
       : '$kb KB';
 
   Widget _sectionTitle(String text) => Padding(
-        padding: const EdgeInsets.only(bottom: AppDimensions.spaceS),
+        padding: EdgeInsets.only(bottom: AppDimensions.spaceS),
         child: Text(text, style: context.text.title.copyWith(fontSize: 15.0)),
       );
 
   Widget _hint(String text) => Padding(
-        padding: const EdgeInsets.only(top: AppDimensions.spaceS),
+        padding: EdgeInsets.only(top: AppDimensions.spaceS),
         child: Text(text, style: context.text.bodySmall),
       );
 
@@ -207,36 +208,36 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionTitle('Untuk apa?'),
+        _sectionTitle(context.tr('Untuk apa?', 'What is it for?')),
         SizedBox(
           width: double.infinity,
           child: SegmentedButton<_Purpose>(
             showSelectedIcon: false,
-            segments: const [
+            segments: [
               ButtonSegment(
-                  value: _Purpose.save, label: Text('Umum')),
-              ButtonSegment(value: _Purpose.passport, label: Text('Pas foto')),
-              ButtonSegment(value: _Purpose.document, label: Text('Dokumen')),
+                  value: _Purpose.save, label: Text(context.tr('Umum', 'General'))),
+              ButtonSegment(value: _Purpose.passport, label: Text(context.tr('Pas foto', 'ID photo'))),
+              ButtonSegment(value: _Purpose.document, label: Text(context.tr('Dokumen', 'Document'))),
             ],
             selected: {purpose},
             onSelectionChanged: (v) => _setPurpose(v.first),
           ),
         ),
-        const SizedBox(height: AppDimensions.spaceL),
+        SizedBox(height: AppDimensions.spaceL),
         if (purpose == _Purpose.save) ...[
-          _sectionTitle('Seberapa kecil?'),
+          _sectionTitle(context.tr('Seberapa kecil?', 'How small?')),
           SizedBox(
             width: double.infinity,
             child: SegmentedButton<CompressionPresetType>(
               showSelectedIcon: false,
-              segments: const [
+              segments: [
                 ButtonSegment(
-                    value: CompressionPresetType.small, label: Text('Kecil')),
+                    value: CompressionPresetType.small, label: Text(context.tr('Kecil', 'Small'))),
                 ButtonSegment(
                     value: CompressionPresetType.medium,
-                    label: Text('Seimbang')),
+                    label: Text(context.tr('Seimbang', 'Balanced'))),
                 ButtonSegment(
-                    value: CompressionPresetType.large, label: Text('Tajam')),
+                    value: CompressionPresetType.large, label: Text(context.tr('Tajam', 'Sharp'))),
               ],
               selected: {
                 _selectedPreset == CompressionPresetType.custom
@@ -249,17 +250,17 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
           ),
           _hint(switch (_selectedPreset) {
             CompressionPresetType.small =>
-              'Sekitar 100 KB per foto. Paling hemat untuk chat dan email.',
+              context.tr('Sekitar 100 KB per foto. Paling hemat untuk chat dan email.', 'About 100 KB per photo. Smallest, for chat and email.'),
             CompressionPresetType.large =>
-              'Sekitar 500 KB per foto. Detail tetap tajam.',
+              context.tr('Sekitar 500 KB per foto. Detail tetap tajam.', 'About 500 KB per photo. Details stay sharp.'),
             CompressionPresetType.custom =>
-              'Memakai batas ukuran yang kamu atur di bawah.',
+              context.tr('Memakai batas ukuran yang kamu atur di bawah.', 'Uses the size limit you set below.'),
             _ =>
-              'Sekitar 300 KB per foto. Pilihan aman untuk kebanyakan keperluan.',
+              context.tr('Sekitar 300 KB per foto. Pilihan aman untuk kebanyakan keperluan.', 'About 300 KB per photo. A safe choice for most uses.'),
           }),
           _buildAdvanced(),
         ] else if (purpose == _Purpose.passport) ...[
-          _sectionTitle('Ukuran pas foto'),
+          _sectionTitle(context.tr('Ukuran pas foto', 'ID photo size')),
           SizedBox(
             width: double.infinity,
             child: SegmentedButton<PhotoSizePreset>(
@@ -277,10 +278,10 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
             ),
           ),
           _hint(
-              'Dipotong di tengah, maks. ${_kbLabel(_maxKb ?? 200)}. Pastikan wajah ada di tengah foto.'),
+              context.tr('Dipotong di tengah, maks. ${_kbLabel(_maxKb ?? 200)}. Pastikan wajah ada di tengah foto.', 'Cropped from the center, max ${_kbLabel(_maxKb ?? 200)}. Keep the face centered.')),
         ] else ...[
           _hint(
-              'Untuk KTP, KK, ijazah, atau surat: tulisan tetap terbaca, maks. ${_kbLabel(_maxKb ?? 500)}.'),
+              context.tr('Untuk KTP, KK, ijazah, atau surat: tulisan tetap terbaca, maks. ${_kbLabel(_maxKb ?? 500)}.', 'For ID cards, family cards, diplomas, or letters: text stays readable, max ${_kbLabel(_maxKb ?? 500)}.')),
         ],
         const SizedBox(height: AppDimensions.spaceL),
       ],
@@ -297,14 +298,14 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
         tilePadding: EdgeInsets.zero,
         childrenPadding: const EdgeInsets.only(bottom: AppDimensions.spaceS),
         initiallyExpanded: customKb || customSize,
-        title: Text('Atur sendiri',
+        title: Text(context.tr('Atur sendiri', 'Custom'),
             style: context.text.title.copyWith(fontSize: 14.0)),
-        subtitle: Text('Batas ukuran file atau ukuran gambar tertentu',
+        subtitle: Text(context.tr('Batas ukuran file atau ukuran gambar tertentu', 'A file size limit or exact image size'),
             style: context.text.bodySmall),
         children: [
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: Text('Batas ukuran file', style: context.text.body),
+            title: Text(context.tr('Batas ukuran file', 'File size limit'), style: context.text.body),
             value: customKb,
             onChanged: (on) => setState(() => _selectedPreset = on
                 ? CompressionPresetType.custom
@@ -315,7 +316,7 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
               controller: _customSizeController,
               keyboardType: TextInputType.number,
               decoration: InputDecoration(
-                labelText: 'Maksimal',
+                labelText: context.tr('Maksimal', 'Maximum'),
                 suffixText: 'KB',
                 isDense: true,
                 filled: true,
@@ -326,7 +327,7 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
             ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: Text('Ukuran gambar tertentu', style: context.text.body),
+            title: Text(context.tr('Ukuran gambar tertentu', 'Exact image size'), style: context.text.body),
             value: customSize,
             onChanged: (on) => setState(() => _sizePreset =
                 on ? PhotoSizePreset.custom : PhotoSizePreset.original),
@@ -334,13 +335,13 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
           if (customSize) ...[
             Row(
               children: [
-                Expanded(child: _numberField(_widthController, 'Lebar')),
+                Expanded(child: _numberField(_widthController, context.tr('Lebar', 'Width'))),
                 const Padding(
                   padding:
                       EdgeInsets.symmetric(horizontal: AppDimensions.spaceS),
                   child: Text('×'),
                 ),
-                Expanded(child: _numberField(_heightController, 'Tinggi')),
+                Expanded(child: _numberField(_heightController, context.tr('Tinggi', 'Height'))),
                 const SizedBox(width: AppDimensions.spaceS),
                 SegmentedButton<SizeUnit>(
                   segments: const [
@@ -355,7 +356,7 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
               ],
             ),
             _hint(
-                'Foto dipotong di tengah agar pas. Ukuran cm memakai 300 DPI.'),
+                context.tr('Foto dipotong di tengah agar pas. Ukuran cm memakai 300 DPI.', 'Photos are cropped from the center to fit. Sizes in cm use 300 DPI.')),
           ],
         ],
       ),
@@ -441,7 +442,7 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Kompresi selesai! ${_completedItems.length} gambar berhasil diproses.',
+              context.tr('Kompresi selesai! ${_completedItems.length} gambar berhasil diproses.', 'Done. ${_completedItems.length} image(s) compressed.'),
             ),
             backgroundColor: AppColors.deepMauve,
           ),
@@ -454,7 +455,7 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Terjadi kesalahan: $e')),
+          SnackBar(content: Text(context.tr('Terjadi kesalahan: $e', 'Something went wrong: $e'))),
         );
       }
     }
@@ -473,14 +474,14 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
     return Scaffold(
       backgroundColor: AppColors.bg(context),
       appBar: CustomAppBar(
-        title: widget.title ?? AppStrings.compressImageTitle,
+        title: widget.title ?? context.tr(AppStrings.compressImageTitle, 'Compress Photo'),
         showBackButton: true,
         actions: [
           if (_selectedItems.isNotEmpty && !_isProcessing)
             IconButton(
               icon: Icon(Icons.delete_sweep_outlined,
                   color: AppColors.textPrimary(context)),
-              tooltip: 'Kosongkan',
+              tooltip: context.tr('Kosongkan', 'Clear'),
               onPressed: () {
                 setState(() {
                   _selectedItems.clear();
@@ -519,12 +520,12 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
                     ),
                     const SizedBox(height: AppDimensions.spaceM),
                     Text(
-                      AppStrings.selectFiles,
+                      context.tr(AppStrings.selectFiles, 'Choose Files'),
                       style: context.text.title.copyWith(fontSize: 16.0),
                     ),
                     const SizedBox(height: AppDimensions.spaceXS),
                     Text(
-                      'Pilih satu atau banyak foto (JPG, PNG, WebP)',
+                      context.tr('Pilih satu atau banyak foto (JPG, PNG, WebP)', 'Choose one or more photos (JPG, PNG, WebP)'),
                       style: context.text.bodySmall,
                       textAlign: TextAlign.center,
                     ),
@@ -562,12 +563,12 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            'Memproses ${_currentProgress?.currentIndex ?? 1} dari ${_currentProgress?.totalCount ?? _selectedItems.length}',
+                            context.tr('Memproses ${_currentProgress?.currentIndex ?? 1} dari ${_currentProgress?.totalCount ?? _selectedItems.length}', 'Processing ${_currentProgress?.currentIndex ?? 1} of ${_currentProgress?.totalCount ?? _selectedItems.length}'),
                             style: context.text.title.copyWith(fontSize: 14.0),
                           ),
                           TextButton(
                             onPressed: _cancelProcessing,
-                            child: const Text('Batal',
+                            child: Text(context.tr('Batal', 'Cancel'),
                                 style: TextStyle(color: AppColors.error)),
                           ),
                         ],
@@ -603,7 +604,7 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
                   AppDimensions.spaceS,
                 ),
                 child: Text(
-                  'Hasil Kompresi (${_completedItems.length})',
+                  context.tr('Hasil Kompresi (${_completedItems.length})', 'Compressed (${_completedItems.length})'),
                   style: context.text.headline.copyWith(fontSize: 17.0),
                 ),
               ),
@@ -638,8 +639,8 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
                               item.resultPath!);
                           if (!ok && context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                  content: Text('Tidak dapat membuka berkas')),
+                              SnackBar(
+                                  content: Text(context.tr('Tidak dapat membuka berkas', 'Could not open the file'))),
                             );
                           }
                         }
@@ -648,7 +649,7 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
                         if (item.resultPath != null) {
                           await FileSharingService.shareFile(
                             item.resultPath!,
-                            text: 'Gambar hasil kompresi Nih Kompress',
+                            text: context.tr('Gambar hasil kompresi Nih Kompress', 'Image compressed with Nih Kompress'),
                           );
                         }
                       },
@@ -668,7 +669,7 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
                   AppDimensions.spaceS,
                 ),
                 child: Text(
-                  'Berkas Terpilih (${_selectedItems.length})',
+                  context.tr('Berkas Terpilih (${_selectedItems.length})', 'Selected Files (${_selectedItems.length})'),
                   style: context.text.headline.copyWith(fontSize: 17.0),
                 ),
               ),
@@ -755,7 +756,7 @@ class _ImageCompressScreenState extends State<ImageCompressScreen> {
                     icon: Icon(Icons.compress_rounded,
                         color: AppColors.card(context)),
                     label: Text(
-                      '${AppStrings.processNow} (${_selectedItems.length})',
+                      '${context.tr(AppStrings.processNow, 'Process Now')} (${_selectedItems.length})',
                       style: context.text.button
                           .copyWith(color: AppColors.card(context)),
                     ),

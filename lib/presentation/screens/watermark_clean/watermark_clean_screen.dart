@@ -1,3 +1,4 @@
+import '../../../core/l10n/app_lang.dart';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -78,11 +79,11 @@ class _WatermarkCleanScreenState extends State<WatermarkCleanScreen> {
         _found = found;
         _pages = pages.length;
       });
-      if (found == 0) _snack('Tidak ketemu tanda CamScanner di pojok kanan bawah.');
+      if (found == 0) _snack(context.tr('Tidak ketemu tanda CamScanner di pojok kanan bawah.', 'No CamScanner mark found in the bottom-right corner.'));
     } on UnsupportedError catch (e) {
-      _snack(e.message ?? 'Fitur ini butuh HP Android.');
+      _snack(e.message ?? context.tr('Fitur ini butuh HP Android.', 'This feature needs an Android phone.'));
     } catch (_) {
-      _snack('Gagal membaca berkas. Coba berkas lain.');
+      _snack(context.tr('Gagal membaca berkas. Coba berkas lain.', 'Could not read the file. Try another file.'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -116,9 +117,9 @@ class _WatermarkCleanScreenState extends State<WatermarkCleanScreen> {
         }
       }
       if (mounted) setState(() {});
-      _snack(_isPdf ? 'PDF bersih tersimpan.' : '${_cleanedPages.length} foto bersih tersimpan.');
+      _snack(_isPdf ? context.tr('PDF bersih tersimpan.', 'Clean PDF saved.') : context.tr('${_cleanedPages.length} foto bersih tersimpan.', '${_cleanedPages.length} clean photo(s) saved.'));
     } catch (_) {
-      _snack('Gagal menyimpan.');
+      _snack(context.tr('Gagal menyimpan.', 'Could not save.'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -130,13 +131,12 @@ class _WatermarkCleanScreenState extends State<WatermarkCleanScreen> {
     final sub = AppColors.textSub(context);
     return Scaffold(
       backgroundColor: AppColors.bg(context),
-      appBar: const CustomAppBar(title: 'Hapus Tanda CamScanner'),
+      appBar: CustomAppBar(title: context.tr('Hapus Tanda Scan', 'Remove Scan Mark')),
       body: ListView(
         padding: const EdgeInsets.all(AppDimensions.spaceL),
         children: [
           Text(
-            'Buang tulisan "Scanned with CamScanner" di pojok kanan bawah hasil scan kamu. '
-            'Bagian lain halaman tidak diubah.',
+            context.tr('Buang tulisan "Scanned with CamScanner" di pojok kanan bawah hasil scan kamu. Bagian lain halaman tidak diubah.', 'Remove the "Scanned with CamScanner" text from the bottom-right corner of your scans. The rest of the page is unchanged.'),
             style: AppTextStyles.body.copyWith(color: sub),
           ),
           const SizedBox(height: AppDimensions.spaceL),
@@ -146,7 +146,7 @@ class _WatermarkCleanScreenState extends State<WatermarkCleanScreen> {
                 child: OutlinedButton.icon(
                   onPressed: _busy ? null : () => _pick(pdf: true),
                   icon: const Icon(Icons.picture_as_pdf_outlined),
-                  label: const Text('Pilih PDF'),
+                  label: Text(context.tr('Pilih PDF', 'Choose PDF')),
                 ),
               ),
               const SizedBox(width: AppDimensions.spaceS),
@@ -154,7 +154,7 @@ class _WatermarkCleanScreenState extends State<WatermarkCleanScreen> {
                 child: OutlinedButton.icon(
                   onPressed: _busy ? null : () => _pick(pdf: false),
                   icon: const Icon(Icons.image_outlined),
-                  label: const Text('Pilih foto'),
+                  label: Text(context.tr('Pilih foto', 'Choose photo')),
                 ),
               ),
             ],
@@ -165,16 +165,16 @@ class _WatermarkCleanScreenState extends State<WatermarkCleanScreen> {
           ],
           if (_before != null && _after != null && !_busy) ...[
             const SizedBox(height: AppDimensions.spaceL),
-            Text('Tanda ditemukan di $_found dari $_pages halaman',
+            Text(context.tr('Tanda ditemukan di $_found dari $_pages halaman', 'Mark found on $_found of $_pages pages'),
                 style: AppTextStyles.title.copyWith(fontSize: 14, color: text)),
             const SizedBox(height: AppDimensions.spaceS),
-            Text('Cek pojok kanan bawah halaman pertama:', style: AppTextStyles.bodySmall.copyWith(color: sub)),
+            Text(context.tr('Cek pojok kanan bawah halaman pertama:', 'Check the bottom-right corner of the first page:'), style: AppTextStyles.bodySmall.copyWith(color: sub)),
             const SizedBox(height: AppDimensions.spaceS),
             Row(
               children: [
-                Expanded(child: _Corner(label: 'Sebelum', path: _before!)),
+                Expanded(child: _Corner(label: context.tr('Sebelum', 'Before'), path: _before!)),
                 const SizedBox(width: AppDimensions.spaceS),
-                Expanded(child: _Corner(label: 'Sesudah', path: _after!)),
+                Expanded(child: _Corner(label: context.tr('Sesudah', 'After'), path: _after!)),
               ],
             ),
             const SizedBox(height: AppDimensions.spaceL),
@@ -182,14 +182,14 @@ class _WatermarkCleanScreenState extends State<WatermarkCleanScreen> {
               FilledButton.icon(
                 onPressed: _found == 0 ? null : _save,
                 icon: const Icon(Icons.save_alt_rounded),
-                label: Text(_isPdf ? 'Simpan PDF bersih' : 'Simpan foto bersih'),
+                label: Text(_isPdf ? context.tr('Simpan PDF bersih', 'Save clean PDF') : context.tr('Simpan foto bersih', 'Save clean photos')),
               )
             else
               FilledButton.icon(
                 onPressed: () => FileSharingService.shareFiles(
                     _isPdf ? [_saved!.outputPath] : _cleanedPages),
                 icon: const Icon(Icons.share_rounded),
-                label: const Text('Bagikan'),
+                label: Text(context.tr('Bagikan', 'Share')),
               ),
           ],
         ],

@@ -1,3 +1,4 @@
+import '../../core/l10n/app_lang.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -7,6 +8,25 @@ import 'custom_app_bar.dart';
 
 /// Catatan per versi. Versi terbaru di atas. Tambah entri tiap rilis.
 const List<({String version, String title, List<String> items})> kChangelog = [
+  (
+    version: '1.3.1',
+    title: 'Lebih mudah dipakai',
+    items: [
+      'Cari alat langsung dari Beranda, misalnya ketik "pdf kecil" atau "pas foto".',
+      'Beranda lebih ringkas: pintasan dan empat kategori alat (Berkas & Identitas, Scan & Teks, Foto, PDF), dan alat di tiap kategori tampil sebagai kisi kartu.',
+      'Lihat PDF langsung di aplikasi, bisa dicubit untuk memperbesar.',
+      'Lanjutkan dengan: hasil bisa langsung dikompres, ditandatangani, atau dikunci.',
+      'Semua layar punya tombol kembali.',
+      'Teks tidak lagi terpotong di HP kecil atau saat huruf diperbesar.',
+      'Nama alat lebih mudah dipahami, misalnya Hapus Info Foto dan Kunci PDF.',
+      'Pengaturan dibagi per kategori; tiap kategori dibuka di halamannya sendiri.',
+      'Pilihan bahasa: Bahasa Indonesia atau English, sampai ke semua layar alat.',
+      'Lihat PDF lebih ringan: halaman digambar saat akan dibaca, PDF tebal langsung terbuka.',
+      'Deskripsi alat ditulis ulang agar lebih ringkas dan konsisten.',
+      'Versi aplikasi di Pengaturan kini tampil dengan benar.',
+      'Kredit: vibe coding by stefanusgalihpro.',
+    ],
+  ),
   (
     version: '1.3.0',
     title: 'Big update: scanner baru & alat dokumen',
@@ -71,7 +91,7 @@ abstract final class WhatsNew {
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Yang baru di v${entry.version}'),
+        title: Text(context.tr('Yang baru di v${entry.version}', "What's new in v${entry.version}")),
         content: SingleChildScrollView(child: _Items(entry.items)),
         actions: [
           TextButton(
@@ -79,9 +99,9 @@ abstract final class WhatsNew {
               Navigator.pop(ctx);
               Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChangelogScreen()));
             },
-            child: const Text('Semua versi'),
+            child: Text(context.tr('Semua versi', 'All versions')),
           ),
-          FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Oke')),
+          FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(context.tr('Oke', 'OK'))),
         ],
       ),
     );

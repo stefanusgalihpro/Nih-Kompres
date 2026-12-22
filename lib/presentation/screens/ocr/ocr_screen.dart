@@ -1,3 +1,4 @@
+import '../../../core/l10n/app_lang.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -77,12 +78,12 @@ class _OcrScreenState extends State<OcrScreen> {
       }
       _text.text = buf.toString().trim();
       if (_text.text.replaceAll(RegExp(r'— Halaman \d+ —'), '').trim().isEmpty) {
-        _snack('Tidak ada teks yang terbaca. Coba foto yang lebih jelas.');
+        _snack(context.tr('Tidak ada teks yang terbaca. Coba foto yang lebih jelas.', 'No text was found. Try a clearer photo.'));
       }
     } on UnsupportedError catch (e) {
-      _snack(e.message ?? 'Fitur ini butuh HP Android.');
+      _snack(e.message ?? context.tr('Fitur ini butuh HP Android.', 'This feature needs an Android phone.'));
     } catch (_) {
-      _snack('Gagal membaca teks.');
+      _snack(context.tr('Gagal membaca teks.', 'Could not read the text.'));
     } finally {
       await reader.close();
       if (mounted) setState(() => _busy = false);
@@ -104,9 +105,9 @@ class _OcrScreenState extends State<OcrScreen> {
         fileType: ProcessedFileType.ocrPdf,
         originalBytes: 0,
       );
-      _snack('PDF yang bisa dicari tersimpan.');
+      _snack(context.tr('PDF yang bisa dicari tersimpan.', 'Searchable PDF saved.'));
     } catch (_) {
-      _snack('Gagal membuat PDF.');
+      _snack(context.tr('Gagal membuat PDF.', 'Could not create the PDF.'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -119,11 +120,11 @@ class _OcrScreenState extends State<OcrScreen> {
     final hasText = _text.text.trim().isNotEmpty;
     return Scaffold(
       backgroundColor: AppColors.bg(context),
-      appBar: const CustomAppBar(title: 'Salin Teks (OCR)'),
+      appBar: CustomAppBar(title: context.tr('Salin Teks (OCR)', 'Copy Text (OCR)')),
       body: ListView(
         padding: const EdgeInsets.all(AppDimensions.spaceL),
         children: [
-          Text('Ambil tulisan dari foto atau PDF hasil scan, lalu salin atau bagikan. Dibaca di HP.',
+          Text(context.tr('Ambil tulisan dari foto atau PDF hasil scan, lalu salin atau bagikan. Dibaca di HP.', 'Extract text from a photo or scanned PDF, then copy or share it. Read on your phone.'),
               style: AppTextStyles.body.copyWith(color: sub)),
           const SizedBox(height: AppDimensions.spaceL),
           Row(
@@ -132,7 +133,7 @@ class _OcrScreenState extends State<OcrScreen> {
                 child: OutlinedButton.icon(
                   onPressed: _busy ? null : () => _pick(pdf: false),
                   icon: const Icon(Icons.image_outlined),
-                  label: const Text('Pilih foto'),
+                  label: Text(context.tr('Pilih foto', 'Choose photo')),
                 ),
               ),
               const SizedBox(width: AppDimensions.spaceS),
@@ -140,7 +141,7 @@ class _OcrScreenState extends State<OcrScreen> {
                 child: OutlinedButton.icon(
                   onPressed: _busy ? null : () => _pick(pdf: true),
                   icon: const Icon(Icons.picture_as_pdf_outlined),
-                  label: const Text('Pilih PDF'),
+                  label: Text(context.tr('Pilih PDF', 'Choose PDF')),
                 ),
               ),
             ],
@@ -151,7 +152,7 @@ class _OcrScreenState extends State<OcrScreen> {
             if (_pages.length > 1)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text('Membaca halaman $_done dari ${_pages.length}…',
+                child: Text(context.tr('Membaca halaman $_done dari ${_pages.length}…', 'Reading page $_done of ${_pages.length}…'),
                     textAlign: TextAlign.center, style: AppTextStyles.bodySmall.copyWith(color: sub)),
               ),
           ],
@@ -166,7 +167,7 @@ class _OcrScreenState extends State<OcrScreen> {
               ),
             ),
             const SizedBox(height: 4),
-            Text('Teks bisa diedit sebelum disalin.', style: AppTextStyles.bodySmall.copyWith(color: sub)),
+            Text(context.tr('Teks bisa diedit sebelum disalin.', 'You can edit the text before copying.'), style: AppTextStyles.bodySmall.copyWith(color: sub)),
             const SizedBox(height: AppDimensions.spaceL),
             Row(
               children: [
@@ -174,10 +175,10 @@ class _OcrScreenState extends State<OcrScreen> {
                   child: FilledButton.icon(
                     onPressed: () {
                       Clipboard.setData(ClipboardData(text: _text.text));
-                      _snack('Teks disalin.');
+                      _snack(context.tr('Teks disalin.', 'Text copied.'));
                     },
                     icon: const Icon(Icons.copy_rounded),
-                    label: const Text('Salin'),
+                    label: Text(context.tr('Salin', 'Copy')),
                   ),
                 ),
                 const SizedBox(width: AppDimensions.spaceS),
@@ -185,7 +186,7 @@ class _OcrScreenState extends State<OcrScreen> {
                   child: OutlinedButton.icon(
                     onPressed: () => SharePlus.instance.share(ShareParams(text: _text.text)),
                     icon: const Icon(Icons.share_rounded),
-                    label: const Text('Bagikan'),
+                    label: Text(context.tr('Bagikan', 'Share')),
                   ),
                 ),
               ],
@@ -195,13 +196,13 @@ class _OcrScreenState extends State<OcrScreen> {
               TextButton.icon(
                 onPressed: _savePdf,
                 icon: const Icon(Icons.picture_as_pdf_outlined),
-                label: const Text('Simpan jadi PDF yang bisa dicari'),
+                label: Text(context.tr('Simpan jadi PDF yang bisa dicari', 'Save as searchable PDF')),
               )
             else
               TextButton.icon(
                 onPressed: () => FileSharingService.shareFiles([_saved!.outputPath]),
                 icon: const Icon(Icons.share_rounded),
-                label: const Text('Bagikan PDF'),
+                label: Text(context.tr('Bagikan PDF', 'Share PDF')),
               ),
           ],
         ],

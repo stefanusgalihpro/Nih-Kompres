@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../shared_widgets/whats_new.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_strings.dart';
+import '../../core/l10n/app_lang.dart';
 import '../screens/crop_rotate/crop_rotate_screen.dart';
 import '../screens/document_scan/document_scan_screen.dart';
 import '../screens/exif_cleaner/exif_cleaner_screen.dart';
@@ -62,7 +63,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       _navigateTo(PdfCompressScreen(initialPath: pdf.path));
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Jenis berkas ini belum didukung.')),
+        SnackBar(content: Text(context.tr('Jenis berkas ini belum didukung.', 'This file type is not supported yet.'))),
       );
     }
   }
@@ -117,21 +118,21 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         child: BottomNavigationBar(
           currentIndex: _currentIndex,
           onTap: _onTabSelected,
-          items: const [
+          items: [
             BottomNavigationBarItem(
-              icon: Icon(Icons.home_outlined),
-              activeIcon: Icon(Icons.home_rounded),
-              label: AppStrings.navHome,
+              icon: const Icon(Icons.home_outlined),
+              activeIcon: const Icon(Icons.home_rounded),
+              label: context.tr(AppStrings.navHome, 'Home'),
             ),
             BottomNavigationBarItem(
-              icon: Icon(Icons.history_outlined),
-              activeIcon: Icon(Icons.history_rounded),
-              label: AppStrings.navHistory,
+              icon: const Icon(Icons.history_outlined),
+              activeIcon: const Icon(Icons.history_rounded),
+              label: context.tr(AppStrings.navHistory, 'History'),
             ),
             BottomNavigationBarItem(
-              icon: Icon(Icons.settings_outlined),
-              activeIcon: Icon(Icons.settings_rounded),
-              label: AppStrings.navSettings,
+              icon: const Icon(Icons.settings_outlined),
+              activeIcon: const Icon(Icons.settings_rounded),
+              label: context.tr(AppStrings.navSettings, 'Settings'),
             ),
           ],
         ),

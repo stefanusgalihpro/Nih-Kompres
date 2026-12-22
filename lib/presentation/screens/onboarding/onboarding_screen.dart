@@ -1,3 +1,4 @@
+import '../../../core/l10n/app_lang.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/constants/app_colors.dart';
@@ -24,28 +25,28 @@ class _OnboardingPage {
   final IconData icon;
   final String title;
   final String body;
-  const _OnboardingPage(this.icon, this.title, this.body);
+  _OnboardingPage(this.icon, this.title, this.body);
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
   final PageController _controller = PageController();
   int _page = 0;
 
-  static const _pages = [
+  List<_OnboardingPage> get _pages => [
     _OnboardingPage(
       Icons.lock_outline_rounded,
-      'Berkasmu tetap di HP',
-      'Semua foto dan PDF diproses langsung di perangkat. Tidak ada yang diunggah, tanpa akun, tanpa iklan.',
+      context.tr('Berkasmu tetap di HP', 'Your files stay on your phone'),
+      context.tr('Semua foto dan PDF diproses langsung di perangkat. Tidak ada yang diunggah, tanpa akun, tanpa iklan.', 'Every photo and PDF is processed on your device. Nothing is uploaded. No account, no ads.'),
     ),
     _OnboardingPage(
       Icons.compress_rounded,
-      'Pas untuk berkas pendaftaran',
-      'Pas foto 3×4, scan KTP, atau PDF di bawah 1 MB untuk CPNS, beasiswa, dan lamaran kerja: cukup pilih, lalu proses.',
+      context.tr('Pas untuk berkas pendaftaran', 'Ready for application files'),
+      context.tr('Pas foto 3×4, scan KTP, atau PDF di bawah 1 MB untuk CPNS, beasiswa, dan lamaran kerja: cukup pilih, lalu proses.', '3×4 ID photos, ID card scans, or PDFs under 1 MB for civil service, scholarship, and job applications: just choose and process.'),
     ),
     _OnboardingPage(
       Icons.ios_share_rounded,
-      'Langsung dari Galeri atau WhatsApp',
-      'Pilih foto atau PDF di aplikasi lain, ketuk Bagikan, lalu pilih ${AppStrings.appName}.',
+      context.tr('Langsung dari Galeri atau WhatsApp', 'Straight from Gallery or WhatsApp'),
+      context.tr('Pilih foto atau PDF di aplikasi lain, ketuk Bagikan, lalu pilih ${AppStrings.appName}.', 'Choose a photo or PDF in another app, tap Share, then pick ${AppStrings.appName}.'),
     ),
   ];
 
@@ -77,7 +78,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   alignment: Alignment.centerRight,
                   child: TextButton(
                     onPressed: _finish,
-                    child: Text('Lewati', style: context.text.bodySmall),
+                    child: Text(context.tr('Lewati', 'Skip'), style: context.text.bodySmall),
                   ),
                 ),
                 Expanded(
@@ -115,7 +116,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               duration: const Duration(milliseconds: 280),
                               curve: Curves.easeOut,
                             ),
-                    child: Text(isLast ? 'Mulai' : 'Lanjut'),
+                    child: Text(isLast ? context.tr('Mulai', 'Start') : context.tr('Lanjut', 'Next')),
                   ),
                 ),
               ],

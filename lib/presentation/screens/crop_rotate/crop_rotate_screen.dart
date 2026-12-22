@@ -1,3 +1,4 @@
+import '../../../core/l10n/app_lang.dart';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
@@ -17,6 +18,7 @@ import '../../../services/storage/file_saver_service.dart';
 import '../../../services/storage/file_sharing_service.dart';
 import '../../shared_widgets/custom_app_bar.dart';
 import '../../shared_widgets/result_summary_card.dart';
+import '../../shared_widgets/next_steps.dart';
 import '../../shared_widgets/rounded_card.dart';
 
 enum CropAspectPreset {
@@ -82,7 +84,7 @@ class _CropRotateScreenState extends State<CropRotateScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal memilih foto: $e')),
+          SnackBar(content: Text(context.tr('Gagal memilih foto: $e', 'Could not pick the photo: $e'))),
         );
       }
     }
@@ -170,8 +172,8 @@ class _CropRotateScreenState extends State<CropRotateScreen> {
           _isProcessing = false;
         });
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Foto berhasil dipotong & disimpan!'),
+          SnackBar(
+            content: Text(context.tr('Foto berhasil dipotong & disimpan!', 'Photo cropped and saved.')),
             backgroundColor: AppColors.deepMauve,
           ),
         );
@@ -180,7 +182,7 @@ class _CropRotateScreenState extends State<CropRotateScreen> {
       if (mounted) {
         setState(() => _isProcessing = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal memproses foto: $e')),
+          SnackBar(content: Text(context.tr('Gagal memproses foto: $e', 'Could not process the photo: $e'))),
         );
       }
     }
@@ -194,13 +196,13 @@ class _CropRotateScreenState extends State<CropRotateScreen> {
     return Scaffold(
       backgroundColor: AppColors.bg(context),
       appBar: CustomAppBar(
-        title: AppStrings.cropRotateTitle,
+        title: context.tr(AppStrings.cropRotateTitle, 'Crop & Rotate'),
         showBackButton: true,
         actions: [
           if (_imagePath != null && !_isProcessing)
             IconButton(
               icon: Icon(Icons.photo_library_outlined, color: textColor),
-              tooltip: 'Ganti Foto',
+              tooltip: context.tr('Ganti Foto', 'Change Photo'),
               onPressed: _pickImage,
             ),
         ],
@@ -227,12 +229,12 @@ class _CropRotateScreenState extends State<CropRotateScreen> {
                       ),
                       const SizedBox(height: AppDimensions.spaceM),
                       Text(
-                        'Pilih Foto untuk Dipotong',
+                        context.tr('Pilih Foto untuk Dipotong', 'Choose a Photo to Crop'),
                         style: context.text.title.copyWith(color: textColor),
                       ),
                       const SizedBox(height: AppDimensions.spaceXS),
                       Text(
-                        'Atur rasio (1:1, 4:3, 4:6 Pasfoto) atau putar orientasi foto.',
+                        context.tr('Atur rasio (1:1, 4:3, 4:6 Pasfoto) atau putar orientasi foto.', 'Set the ratio (1:1, 4:3, 4:6 ID photo) or rotate the photo.'),
                         style: context.text.bodySmall.copyWith(color: subColor),
                         textAlign: TextAlign.center,
                       ),
@@ -314,21 +316,21 @@ class _CropRotateScreenState extends State<CropRotateScreen> {
                   children: [
                     _ActionIconBtn(
                       icon: Icons.rotate_left_rounded,
-                      label: 'Putar Kiri',
+                      label: context.tr('Putar Kiri', 'Rotate Left'),
                       onTap: () => setState(() {
                         _rotationQuarterTurns = (_rotationQuarterTurns + 3) % 4;
                       }),
                     ),
                     _ActionIconBtn(
                       icon: Icons.rotate_right_rounded,
-                      label: 'Putar Kanan',
+                      label: context.tr('Putar Kanan', 'Rotate Right'),
                       onTap: () => setState(() {
                         _rotationQuarterTurns = (_rotationQuarterTurns + 1) % 4;
                       }),
                     ),
                     _ActionIconBtn(
                       icon: Icons.flip_rounded,
-                      label: 'Balik',
+                      label: context.tr('Balik', 'Flip'),
                       onTap: () => setState(() {
                         _flipHorizontal = !_flipHorizontal;
                       }),
@@ -339,7 +341,7 @@ class _CropRotateScreenState extends State<CropRotateScreen> {
 
                 // Aspect Ratio Presets
                 Text(
-                  'Rasio Potong',
+                  context.tr('Rasio Potong', 'Crop Ratio'),
                   style: context.text.title.copyWith(fontSize: 14.5, color: textColor),
                 ),
                 const SizedBox(height: AppDimensions.spaceS),
@@ -351,7 +353,7 @@ class _CropRotateScreenState extends State<CropRotateScreen> {
                       return Padding(
                         padding: const EdgeInsets.only(right: AppDimensions.spaceS),
                         child: ChoiceChip(
-                          label: Text(preset.label),
+                          label: Text(preset == CropAspectPreset.free ? context.tr('Bebas', 'Free') : preset.label),
                           selected: selected,
                           onSelected: (_) => _applyAspectPreset(preset),
                           selectedColor: AppColors.accentLavender(context),
@@ -369,12 +371,14 @@ class _CropRotateScreenState extends State<CropRotateScreen> {
                 if (_savedFile != null)
                   ResultSummaryCard(
                     fileName: _savedFile!.uri.pathSegments.last,
+                    outputPath: _savedFile!.path,
+                          exceptNext: NextStep.cropImage,
                     originalBytes: _originalBytes,
                     resultBytes: _savedFile!.lengthSync(),
                     onOpen: () => FileSharingService.openFile(_savedFile!.path),
                     onShare: () => FileSharingService.shareFile(
                       _savedFile!.path,
-                      text: 'Foto hasil potong Nih Kompress',
+                      text: context.tr('Foto hasil potong Nih Kompress', 'Photo cropped with Nih Kompress'),
                     ),
                   ),
 
@@ -395,7 +399,7 @@ class _CropRotateScreenState extends State<CropRotateScreen> {
                   child: ElevatedButton.icon(
                     onPressed: _saveCroppedImage,
                     icon: const Icon(Icons.check_rounded),
-                    label: Text(widget.returnPathOnly ? 'Gunakan Foto Ini' : 'Simpan Hasil Potong'),
+                    label: Text(widget.returnPathOnly ? context.tr('Gunakan Foto Ini', 'Use This Photo') : context.tr('Simpan Hasil Potong', 'Save Cropped Photo')),
                   ),
                 ),
               ),

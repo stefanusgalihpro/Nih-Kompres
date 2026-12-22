@@ -1,3 +1,4 @@
+import '../../../core/l10n/app_lang.dart';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -67,7 +68,7 @@ class _ImageConvertScreenState extends State<ImageConvertScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal memilih gambar: $e')),
+          SnackBar(content: Text(context.tr('Gagal memilih gambar: $e', 'Could not pick the image: $e'))),
         );
       }
     }
@@ -135,7 +136,7 @@ class _ImageConvertScreenState extends State<ImageConvertScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Konversi format selesai! ${_completedItems.length} gambar berhasil diubah ke ${_targetFormat.label}.',
+              context.tr('Konversi format selesai! ${_completedItems.length} gambar berhasil diubah ke ${_targetFormat.label}.', 'Done. ${_completedItems.length} image(s) converted to ${_targetFormat.label}.'),
             ),
             backgroundColor: AppColors.deepMauve,
           ),
@@ -148,7 +149,7 @@ class _ImageConvertScreenState extends State<ImageConvertScreen> {
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Terjadi kesalahan: $e')),
+          SnackBar(content: Text(context.tr('Terjadi kesalahan: $e', 'Something went wrong: $e'))),
         );
       }
     }
@@ -159,13 +160,13 @@ class _ImageConvertScreenState extends State<ImageConvertScreen> {
     return Scaffold(
       backgroundColor: AppColors.bg(context),
       appBar: CustomAppBar(
-        title: AppStrings.convertImageTitle,
+        title: context.tr(AppStrings.convertImageTitle, 'Convert Photo'),
         showBackButton: true,
         actions: [
           if (_selectedItems.isNotEmpty && !_isProcessing)
             IconButton(
               icon: Icon(Icons.delete_sweep_outlined, color: AppColors.textPrimary(context)),
-              tooltip: 'Kosongkan',
+              tooltip: context.tr('Kosongkan', 'Clear'),
               onPressed: () {
                 setState(() {
                   _selectedItems.clear();
@@ -203,12 +204,12 @@ class _ImageConvertScreenState extends State<ImageConvertScreen> {
                     ),
                     const SizedBox(height: AppDimensions.spaceM),
                     Text(
-                      AppStrings.selectFiles,
+                      context.tr(AppStrings.selectFiles, 'Choose Files'),
                       style: context.text.title.copyWith(fontSize: 16.0),
                     ),
                     const SizedBox(height: AppDimensions.spaceXS),
                     Text(
-                      'Pilih foto JPG, PNG, atau WebP yang ingin dikonversi',
+                      context.tr('Pilih foto JPG, PNG, atau WebP yang ingin dikonversi', 'Choose JPG, PNG, or WebP photos to convert'),
                       style: context.text.bodySmall,
                       textAlign: TextAlign.center,
                     ),
@@ -226,7 +227,7 @@ class _ImageConvertScreenState extends State<ImageConvertScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Ubah Menjadi Format:',
+                    context.tr('Ubah Menjadi Format:', 'Convert to:'),
                     style: context.text.title.copyWith(fontSize: 15.0),
                   ),
                   const SizedBox(height: AppDimensions.spaceS),
@@ -237,7 +238,7 @@ class _ImageConvertScreenState extends State<ImageConvertScreen> {
                           value: ConversionFormat.png,
                           groupValue: _targetFormat,
                           title: 'PNG',
-                          subtitle: 'Lossless & Transparan',
+                          subtitle: context.tr('Lossless & Transparan', 'Lossless & transparent'),
                           onSelected: (val) => setState(() => _targetFormat = val),
                         ),
                       ),
@@ -247,7 +248,7 @@ class _ImageConvertScreenState extends State<ImageConvertScreen> {
                           value: ConversionFormat.jpg,
                           groupValue: _targetFormat,
                           title: 'JPG',
-                          subtitle: 'Foto Standar Ringan',
+                          subtitle: context.tr('Foto Standar Ringan', 'Standard, lightweight'),
                           onSelected: (val) => setState(() => _targetFormat = val),
                         ),
                       ),
@@ -257,7 +258,7 @@ class _ImageConvertScreenState extends State<ImageConvertScreen> {
                           value: ConversionFormat.webp,
                           groupValue: _targetFormat,
                           title: 'WebP',
-                          subtitle: 'Modern & Super Ringan',
+                          subtitle: context.tr('Modern & Super Ringan', 'Modern, very light'),
                           onSelected: (val) => setState(() => _targetFormat = val),
                         ),
                       ),
@@ -268,7 +269,7 @@ class _ImageConvertScreenState extends State<ImageConvertScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('Kualitas Output', style: context.text.title.copyWith(fontSize: 14.0)),
+                        Text(context.tr('Kualitas Output', 'Output Quality'), style: context.text.title.copyWith(fontSize: 14.0)),
                         Text('${_quality.round()}%', style: context.text.badge),
                       ],
                     ),
@@ -300,12 +301,12 @@ class _ImageConvertScreenState extends State<ImageConvertScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            'Mengonversi ${_currentProgress?.currentIndex ?? 1} dari ${_currentProgress?.totalCount ?? _selectedItems.length}',
+                            context.tr('Mengonversi ${_currentProgress?.currentIndex ?? 1} dari ${_currentProgress?.totalCount ?? _selectedItems.length}', 'Converting ${_currentProgress?.currentIndex ?? 1} of ${_currentProgress?.totalCount ?? _selectedItems.length}'),
                             style: context.text.title.copyWith(fontSize: 14.0),
                           ),
                           TextButton(
                             onPressed: () => _cancellationToken?.cancel(),
-                            child: const Text('Batal', style: TextStyle(color: AppColors.error)),
+                            child: Text(context.tr('Batal', 'Cancel'), style: TextStyle(color: AppColors.error)),
                           ),
                         ],
                       ),
@@ -333,7 +334,7 @@ class _ImageConvertScreenState extends State<ImageConvertScreen> {
                   AppDimensions.spaceS,
                 ),
                 child: Text(
-                  'Hasil Konversi (${_completedItems.length})',
+                  context.tr('Hasil Konversi (${_completedItems.length})', 'Converted (${_completedItems.length})'),
                   style: context.text.headline.copyWith(fontSize: 17.0),
                 ),
               ),
@@ -356,7 +357,7 @@ class _ImageConvertScreenState extends State<ImageConvertScreen> {
                           final ok = await FileSharingService.openFile(item.resultPath!);
                           if (!ok && context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Tidak dapat membuka berkas')),
+                              SnackBar(content: Text(context.tr('Tidak dapat membuka berkas', 'Could not open the file'))),
                             );
                           }
                         }
@@ -365,7 +366,7 @@ class _ImageConvertScreenState extends State<ImageConvertScreen> {
                         if (item.resultPath != null) {
                           await FileSharingService.shareFile(
                             item.resultPath!,
-                            text: 'Gambar hasil konversi Nih Kompress',
+                            text: context.tr('Gambar hasil konversi Nih Kompress', 'Image converted with Nih Kompress'),
                           );
                         }
                       },
@@ -385,7 +386,7 @@ class _ImageConvertScreenState extends State<ImageConvertScreen> {
                   AppDimensions.spaceS,
                 ),
                 child: Text(
-                  'Berkas Terpilih (${_selectedItems.length})',
+                  context.tr('Berkas Terpilih (${_selectedItems.length})', 'Selected Files (${_selectedItems.length})'),
                   style: context.text.headline.copyWith(fontSize: 17.0),
                 ),
               ),
@@ -457,7 +458,7 @@ class _ImageConvertScreenState extends State<ImageConvertScreen> {
                     onPressed: _startConversion,
                     icon: Icon(Icons.check_circle_outline_rounded, color: AppColors.card(context)),
                     label: Text(
-                      'Ubah ke ${_targetFormat.label} (${_selectedItems.length})',
+                      context.tr('Ubah ke ${_targetFormat.label} (${_selectedItems.length})', 'Convert to ${_targetFormat.label} (${_selectedItems.length})'),
                       style: context.text.button.copyWith(color: AppColors.card(context)),
                     ),
                   ),

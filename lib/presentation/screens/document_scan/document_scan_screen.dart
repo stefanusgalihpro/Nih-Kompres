@@ -1,3 +1,4 @@
+import '../../../core/l10n/app_lang.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -73,7 +74,7 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal memilih foto: $e')),
+          SnackBar(content: Text(context.tr('Gagal memilih foto: $e', 'Could not pick the photo: $e'))),
         );
       }
     }
@@ -113,13 +114,13 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(leading: const Icon(Icons.crop), title: const Text('Atur tepi kertas'), onTap: () => Navigator.pop(ctx, 'crop')),
-            ListTile(leading: const Icon(Icons.rotate_right_rounded), title: const Text('Putar 90°'), onTap: () => Navigator.pop(ctx, 'rotate')),
+            ListTile(leading: const Icon(Icons.crop), title: Text(context.tr('Atur tepi kertas', 'Adjust paper edges')), onTap: () => Navigator.pop(ctx, 'crop')),
+            ListTile(leading: const Icon(Icons.rotate_right_rounded), title: Text(context.tr('Putar 90°', 'Rotate 90°')), onTap: () => Navigator.pop(ctx, 'rotate')),
             if (idx > 0)
-              ListTile(leading: const Icon(Icons.arrow_back_rounded), title: const Text('Pindah ke depan'), onTap: () => Navigator.pop(ctx, 'left')),
+              ListTile(leading: const Icon(Icons.arrow_back_rounded), title: Text(context.tr('Pindah ke depan', 'Move earlier')), onTap: () => Navigator.pop(ctx, 'left')),
             if (idx < last)
-              ListTile(leading: const Icon(Icons.arrow_forward_rounded), title: const Text('Pindah ke belakang'), onTap: () => Navigator.pop(ctx, 'right')),
-            ListTile(leading: const Icon(Icons.delete_outline_rounded), title: const Text('Hapus halaman'), onTap: () => Navigator.pop(ctx, 'delete')),
+              ListTile(leading: const Icon(Icons.arrow_forward_rounded), title: Text(context.tr('Pindah ke belakang', 'Move later')), onTap: () => Navigator.pop(ctx, 'right')),
+            ListTile(leading: const Icon(Icons.delete_outline_rounded), title: Text(context.tr('Hapus halaman', 'Delete page')), onTap: () => Navigator.pop(ctx, 'delete')),
           ],
         ),
       ),
@@ -259,8 +260,8 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(failedPages == 0
-                ? 'Dokumen scan berhasil disimpan sebagai PDF!'
-                : 'PDF tersimpan, tapi filter gagal di $failedPages halaman (dipakai foto asli).'),
+                ? context.tr('Dokumen scan berhasil disimpan sebagai PDF!', 'Scanned document saved as PDF.')
+                : context.tr('PDF tersimpan, tapi filter gagal di $failedPages halaman (dipakai foto asli).', 'PDF saved, but the filter failed on $failedPages page(s), so the original photos were used.')),
             backgroundColor: AppColors.deepMauve,
           ),
         );
@@ -269,7 +270,7 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
       if (mounted) {
         setState(() => _isProcessing = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal membuat PDF scan: $e')),
+          SnackBar(content: Text(context.tr('Gagal membuat PDF scan: $e', 'Could not create the scan PDF: $e'))),
         );
       }
     }
@@ -283,7 +284,7 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
     return Scaffold(
       backgroundColor: AppColors.bg(context),
       appBar: CustomAppBar(
-        title: AppStrings.scanDocumentTitle,
+        title: context.tr(AppStrings.scanDocumentTitle, 'Scan Document'),
         showBackButton: true,
         actions: [
           if (_scannedPaths.isNotEmpty && !_isProcessing)
@@ -312,7 +313,7 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
                       Icon(Icons.camera_alt_outlined, size: 32.0, color: textColor),
                       const SizedBox(height: AppDimensions.spaceS),
                       Text(
-                        'Buka Kamera',
+                        context.tr('Buka Kamera', 'Open Camera'),
                         style: context.text.title.copyWith(fontSize: 14.0, color: textColor),
                       ),
                     ],
@@ -330,7 +331,7 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
                       Icon(Icons.photo_library_outlined, size: 32.0, color: textColor),
                       const SizedBox(height: AppDimensions.spaceS),
                       Text(
-                        'Dari Galeri',
+                        context.tr('Dari Galeri', 'From Gallery'),
                         style: context.text.title.copyWith(fontSize: 14.0, color: textColor),
                       ),
                     ],
@@ -341,7 +342,7 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
           ),
           const SizedBox(height: AppDimensions.spaceL),
           Text(
-            'Filter Dokumen',
+            context.tr('Filter Dokumen', 'Document Filter'),
             style: context.text.title.copyWith(fontSize: 15.0, color: textColor),
           ),
           const SizedBox(height: AppDimensions.spaceS),
@@ -359,9 +360,9 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: Text('Teks bisa dicari & disalin',
+            title: Text(context.tr('Teks bisa dicari & disalin', 'Searchable, copyable text'),
                 style: context.text.body.copyWith(color: AppColors.textPrimary(context))),
-            subtitle: Text('Dibaca di HP, tampilan PDF tetap sama',
+            subtitle: Text(context.tr('Dibaca di HP, tampilan PDF tetap sama', 'Read on your phone; the PDF looks the same'),
                 style: context.text.bodySmall.copyWith(color: AppColors.textSub(context))),
             value: _searchable,
             onChanged: (v) => setState(() {
@@ -380,19 +381,20 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
           if (_generatedPdf != null) ...[
             ResultSummaryCard(
               fileName: _generatedPdf!.uri.pathSegments.last,
+              outputPath: _generatedPdf!.path,
               originalBytes: _totalOriginalBytes,
               resultBytes: _generatedPdf!.lengthSync(),
               onOpen: () => FileSharingService.openFile(_generatedPdf!.path),
               onShare: () => FileSharingService.shareFile(
                 _generatedPdf!.path,
-                text: 'Dokumen hasil scan Nih Kompress',
+                text: context.tr('Dokumen hasil scan Nih Kompress', 'Document scanned with Nih Kompress'),
               ),
             ),
             const SizedBox(height: AppDimensions.spaceL),
           ],
           if (_scannedPaths.isNotEmpty) ...[
             Text(
-              'Halaman Terpindai (${_scannedPaths.length})',
+              context.tr('Halaman Terpindai (${_scannedPaths.length})', 'Scanned Pages (${_scannedPaths.length})'),
               style: context.text.title.copyWith(fontSize: 15.0, color: textColor),
             ),
             const SizedBox(height: AppDimensions.spaceS),
@@ -475,7 +477,7 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: AppDimensions.spaceXL),
               child: Text(
-                'Ambil foto dokumen atau struk. Tepi kertas dideteksi otomatis, ketuk halaman untuk atur tepi, putar, atau ubah urutan.',
+                context.tr('Ambil foto dokumen atau struk. Tepi kertas dideteksi otomatis, ketuk halaman untuk atur tepi, putar, atau ubah urutan.', 'Photograph a document or receipt. Paper edges are detected automatically; tap a page to adjust edges, rotate, or reorder.'),
                 style: context.text.bodySmall.copyWith(color: subColor),
                 textAlign: TextAlign.center,
               ),
@@ -497,7 +499,7 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
                   child: ElevatedButton.icon(
                     onPressed: _generateScannedPdf,
                     icon: const Icon(Icons.picture_as_pdf_rounded),
-                    label: Text('Simpan PDF (${_scannedPaths.length} Halaman)'),
+                    label: Text(context.tr('Simpan PDF (${_scannedPaths.length} Halaman)', 'Save PDF (${_scannedPaths.length} Pages)')),
                   ),
                 ),
               ),

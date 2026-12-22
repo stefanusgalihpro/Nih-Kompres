@@ -14,6 +14,7 @@ import '../screens/image_to_pdf/image_to_pdf_screen.dart';
 import '../screens/merge_pdf/merge_pdf_screen.dart';
 import '../screens/onboarding/onboarding_screen.dart';
 import '../screens/pdf_compress/pdf_compress_screen.dart';
+import '../screens/word_to_pdf/word_to_pdf_screen.dart';
 import '../screens/pdf_split/pdf_split_screen.dart';
 import '../screens/settings/settings_screen.dart';
 import '../shared_widgets/update_dialog.dart';
@@ -52,15 +53,18 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     });
   }
 
-  /// Foto dibuka di Kompres Foto, PDF di Kompres PDF.
+  /// Foto dibuka di Kompres Foto, PDF di Kompres PDF, Word di Word ke PDF.
   void _openShared(List<SharedFile> files) {
     if (!mounted || files.isEmpty) return;
     final images = files.where((f) => f.isImage).map((f) => f.path).toList();
     final pdf = files.where((f) => f.isPdf).firstOrNull;
+    final word = files.where((f) => f.isWord).firstOrNull;
     if (images.isNotEmpty) {
       _navigateTo(ImageCompressScreen(initialPaths: images));
     } else if (pdf != null) {
       _navigateTo(PdfCompressScreen(initialPath: pdf.path));
+    } else if (word != null) {
+      _navigateTo(WordToPdfScreen(initialPath: word.path, initialName: word.name));
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(context.tr('Jenis berkas ini belum didukung.', 'This file type is not supported yet.'))),

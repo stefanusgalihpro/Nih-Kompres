@@ -3,6 +3,13 @@
 Semua perubahan Nih Kompress per versi. Detail lengkap tiap rilis ada di `docs/releases/`.
 Di aplikasi: Pengaturan → Riwayat Versi.
 
+## v1.4.0
+Word ke PDF.
+- Alat baru: Word ke PDF. Dokumen .docx diubah menjadi PDF langsung di HP, tanpa internet.
+- Hasilnya mengikuti Word: baris dan halaman terpotong di tempat yang sama, karena aplikasi membawa huruf yang lebarnya sama dengan Calibri, Cambria, Arial, Times New Roman, dan Courier New.
+- Untuk dokumen dengan kotak teks, WordArt, atau grafik, tersedia tombol Buka di Word/WPS.
+- Dokumen Word bisa dibagikan dari aplikasi lain (WhatsApp, File Manager) langsung ke Nih Kompress.
+
 ## v1.3.2
 Hasil scan lebih rapi.
 - Hasil scan tidak lagi miring: dokumen mendatar yang difoto dengan HP tegak diputar otomatis sesuai arah tulisannya.

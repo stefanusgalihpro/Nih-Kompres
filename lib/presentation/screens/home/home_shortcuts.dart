@@ -60,6 +60,8 @@ enum HomeTool {
       Icons.call_merge_rounded, ToolGroup.pdf, 'gabung satukan merge pdf'),
   split(AppStrings.splitPdfTitle, AppStrings.splitPdfDesc, 'Split PDF', 'Extract selected pages',
       Icons.content_cut_rounded, ToolGroup.pdf, 'pisah split ambil halaman pdf'),
+  wordToPdf('Word ke PDF', 'Ubah dokumen Word menjadi PDF', 'Word to PDF', 'Convert a Word document to PDF',
+      Icons.description_outlined, ToolGroup.pdf, 'word docx doc dokumen jadi pdf ubah konversi'),
   pdfToImage('PDF ke Foto', 'Ubah tiap halaman menjadi foto JPG', 'PDF to Photo', 'Export each page as a JPG photo',
       Icons.image_outlined, ToolGroup.pdf, 'pdf jadi foto gambar jpg'),
   organize('Atur Halaman PDF', 'Urutkan, putar, dan beri nomor halaman', 'Organize PDF',

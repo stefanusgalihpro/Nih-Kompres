@@ -1,0 +1,194 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+import 'package:archive/archive.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+import 'package:nih_kompress/services/word/docx_model.dart';
+import 'package:nih_kompress/services/word/docx_parser.dart';
+import 'package:nih_kompress/services/word/docx_to_pdf_service.dart';
+
+const _ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
+    'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" '
+    'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+    'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
+
+/// Membuat .docx kecil dari isi <w:body>.
+Uint8List _docx(String body, {String? numbering, String? styles, Map<String, List<int>> media = const {}}) {
+  final a = Archive();
+  void add(String name, String text) {
+    final b = utf8.encode(text);
+    a.addFile(ArchiveFile(name, b.length, b));
+  }
+
+  add('[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>');
+  add('word/document.xml', '<?xml version="1.0"?><w:document $_ns><w:body>$body</w:body></w:document>');
+  if (numbering != null) add('word/numbering.xml', '<?xml version="1.0"?><w:numbering $_ns>$numbering</w:numbering>');
+  if (styles != null) add('word/styles.xml', '<?xml version="1.0"?><w:styles $_ns>$styles</w:styles>');
+  final rels = StringBuffer('<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">');
+  var i = 1;
+  for (final name in media.keys) {
+    rels.write('<Relationship Id="rId$i" Type="image" Target="media/$name"/>');
+    a.addFile(ArchiveFile('word/media/$name', media[name]!.length, media[name]!));
+    i++;
+  }
+  rels.write('</Relationships>');
+  add('word/_rels/document.xml.rels', rels.toString());
+  return Uint8List.fromList(ZipEncoder().encode(a));
+}
+
+String _p(String runs, {String pPr = ''}) => '<w:p><w:pPr>$pPr</w:pPr>$runs</w:p>';
+String _r(String text, {String rPr = ''}) => '<w:r><w:rPr>$rPr</w:rPr><w:t xml:space="preserve">$text</w:t></w:r>';
+
+List<DocxParagraph> _paras(DocxDocument d) => d.blocks.whereType<DocxParagraph>().toList();
+String _text(DocxParagraph p) => p.inlines.whereType<DocxText>().map((t) => t.text).join();
+
+void main() {
+  test('paragraf, tebal, miring, ukuran, dan perataan terbaca', () {
+    final d = DocxParser.parse(_docx(
+      _p(_r('Judul', rPr: '<w:b/><w:sz w:val="32"/>'), pPr: '<w:jc w:val="center"/>') +
+          _p(_r('Biasa ') + _r('miring', rPr: '<w:i/><w:color w:val="FF0000"/>'), pPr: '<w:jc w:val="both"/>'),
+    ));
+    final ps = _paras(d);
+    expect(ps, hasLength(2));
+    expect(ps[0].align, DocxAlign.center);
+    final title = ps[0].inlines.first as DocxText;
+    expect(title.style.bold, isTrue);
+    expect(title.style.size, 16);
+    expect(ps[1].align, DocxAlign.justify);
+    final it = ps[1].inlines[1] as DocxText;
+    expect(it.style.italic, isTrue);
+    expect(it.style.color, 0xFFFF0000);
+  });
+
+  test('daftar bernomor dan berbutir diberi label, angka berlanjut', () {
+    const numbering = '<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/>'
+        '<w:lvlText w:val="%1."/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr></w:lvl>'
+        '<w:lvl w:ilvl="1"><w:start w:val="1"/><w:numFmt w:val="lowerLetter"/><w:lvlText w:val="%2)"/></w:lvl></w:abstractNum>'
+        '<w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0"><w:numFmt w:val="bullet"/><w:lvlText w:val="\uF0B7"/>'
+        '<w:rPr><w:rFonts w:ascii="Symbol"/></w:rPr></w:lvl></w:abstractNum>'
+        '<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num>';
+    String item(String t, int num, [int lvl = 0]) =>
+        _p(_r(t), pPr: '<w:numPr><w:ilvl w:val="$lvl"/><w:numId w:val="$num"/></w:numPr>');
+    final d = DocxParser.parse(_docx(
+      item('Satu', 1) + item('Sub', 1, 1) + item('Dua', 1) + item('Butir', 2),
+      numbering: numbering,
+    ));
+    final labels = _paras(d).map((p) => p.listLabel).toList();
+    expect(labels, ['1.', 'a)', '2.', '•']);
+    expect(_paras(d).first.indentLeft, 36);
+    expect(_paras(d).first.hanging, 18);
+  });
+
+  test('gaya dokumen (basedOn) dan tab diwariskan', () {
+    const styles = '<w:docDefaults><w:rPrDefault><w:rPr><w:sz w:val="24"/><w:rFonts w:ascii="Times New Roman"/></w:rPr></w:rPrDefault></w:docDefaults>'
+        '<w:style w:type="paragraph" w:styleId="Base"><w:pPr><w:spacing w:after="240"/></w:pPr><w:rPr><w:b/></w:rPr></w:style>'
+        '<w:style w:type="paragraph" w:styleId="Child"><w:basedOn w:val="Base"/><w:pPr><w:tabs><w:tab w:val="right" w:pos="9000" w:leader="dot"/></w:tabs></w:pPr></w:style>';
+    final d = DocxParser.parse(_docx(
+      _p('${_r('Bab 1')}<w:r><w:tab/></w:r>${_r('5')}', pPr: '<w:pStyle w:val="Child"/>'),
+      styles: styles,
+    ));
+    final p = _paras(d).single;
+    expect(p.spaceAfter, 12);
+    expect(p.baseStyle.bold, isTrue);
+    expect(p.baseStyle.font, DocxFontKind.serif);
+    expect(p.baseStyle.size, 12);
+    expect(p.tabs.single.align, DocxTabAlign.right);
+    expect(p.tabs.single.leader, '.');
+    expect(_text(p), 'Bab 1\t5');
+  });
+
+  test('tabel dengan sel gabung dan pindah halaman', () {
+    final d = DocxParser.parse(_docx(
+      '<w:tbl><w:tblPr><w:tblBorders><w:top w:val="single"/></w:tblBorders></w:tblPr>'
+              '<w:tblGrid><w:gridCol w:w="2000"/><w:gridCol w:w="4000"/></w:tblGrid>'
+              '<w:tr><w:tc><w:tcPr><w:gridSpan w:val="2"/><w:shd w:fill="D9D9D9"/></w:tcPr>${_p(_r('Kepala'))}</w:tc></w:tr>'
+              '<w:tr><w:tc>${_p(_r('A'))}</w:tc><w:tc>${_p(_r('B'))}</w:tc></w:tr></w:tbl>' +
+          _p('<w:r><w:br w:type="page"/></w:r>${_r('Halaman 2')}'),
+    ));
+    final t = d.blocks.first as DocxTable;
+    expect(t.grid, [100, 200]);
+    expect(t.borders, isTrue);
+    expect(t.rows.first.cells.single.span, 2);
+    expect(t.rows.first.cells.single.fill, 0xFFD9D9D9);
+    expect(t.rows[1].cells, hasLength(2));
+    expect(d.blocks.whereType<DocxPageBreak>(), hasLength(1));
+  });
+
+  test('gambar disisipkan dengan ukuran dari dokumen', () {
+    final png = img.encodePng(img.Image(width: 20, height: 10));
+    final d = DocxParser.parse(_docx(
+      _p('<w:r><w:drawing><wp:inline><wp:extent cx="1270000" cy="635000"/><a:graphic><a:graphicData>'
+          '<pic:pic><pic:blipFill><a:blip r:embed="rId1"/></pic:blipFill></pic:pic></a:graphicData></a:graphic>'
+          '</wp:inline></w:drawing></w:r>'),
+      media: {'image1.png': png},
+    ));
+    final image = _paras(d).single.inlines.single as DocxImage;
+    expect(image.width, 100);
+    expect(image.height, 50);
+  });
+
+  test('berkas .doc lama dan berkas rusak ditolak dengan jelas', () {
+    expect(() => DocxParser.parse(Uint8List.fromList([0xD0, 0xCF, 0x11, 0xE0, 0, 0, 0, 0])),
+        throwsA(isA<DocxFormatException>().having((e) => e.legacyDoc, 'legacyDoc', isTrue)));
+    expect(() => DocxParser.parse(Uint8List.fromList(utf8.encode('bukan dokumen'))),
+        throwsA(isA<DocxFormatException>().having((e) => e.legacyDoc, 'legacyDoc', isFalse)));
+  });
+
+  test('menghasilkan PDF valid untuk dokumen buatan kode', () async {
+    final (pdf, pages) = await DocxToPdfService.convertBytes(
+      _docx(List.generate(80, (i) => _p(_r('Baris ke-$i dengan teks yang cukup panjang untuk mengisi halaman.'))).join()),
+      const {},
+    );
+    expect(utf8.decode(pdf.sublist(0, 5)), '%PDF-');
+    expect(pages, greaterThan(1));
+  });
+
+  test('huruf aplikasi lengkap dan dipilih menurut nama huruf dokumen', () {
+    final fonts = DocxToPdfService.loadBundledFrom('assets/fonts/docx');
+    expect(fonts, hasLength(20));
+  });
+
+  test('huruf tertanam di .docx dibuka dari samarannya', () {
+    final font = File('assets/fonts/docx/carlito-r.ttf').readAsBytesSync();
+    const key = '{01234567-89AB-CDEF-0123-456789ABCDEF}';
+    final hex = key.replaceAll(RegExp(r'[{}-]'), '');
+    final k = [for (var i = 0; i < 16; i++) int.parse(hex.substring(i * 2, i * 2 + 2), radix: 16)];
+    final odttf = Uint8List.fromList(font);
+    for (var i = 0; i < 32; i++) {
+      odttf[i] ^= k[15 - i % 16];
+    }
+    final a = Archive();
+    void add(String n, List<int> b) => a.addFile(ArchiveFile(n, b.length, b));
+    add('word/document.xml', utf8.encode('<?xml version="1.0"?><w:document $_ns><w:body>${_p(_r('Halo'))}</w:body></w:document>'));
+    add('word/fontTable.xml', utf8.encode('<?xml version="1.0"?><w:fonts $_ns><w:font w:name="Fonta"><w:embedRegular r:id="rId1" w:fontKey="$key"/></w:font></w:fonts>'));
+    add('word/_rels/fontTable.xml.rels', utf8.encode('<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="font" Target="fonts/font1.odttf"/></Relationships>'));
+    add('word/fonts/font1.odttf', odttf);
+    final d = DocxParser.parse(Uint8List.fromList(ZipEncoder().encode(a)));
+    expect(d.embeddedFonts['fonta-r'], font);
+  });
+
+  test('contoh dari Microsoft Word terkonversi (surat dan tabel mendatar)', () async {
+    final surat = DocxParser.parse(File('test/fixtures/surat_lamaran.docx').readAsBytesSync());
+    final ps = _paras(surat);
+    expect(ps.any((p) => p.align == DocxAlign.right && _text(p).startsWith('Jakarta')), isTrue);
+    expect(ps.where((p) => p.listLabel == '•'), hasLength(3));
+    expect(ps.where((p) => p.listLabel != null && RegExp(r'^\d\.$').hasMatch(p.listLabel!)), hasLength(3));
+    expect(surat.pageNumbers, isTrue);
+    expect(ps.first.inlines.whereType<DocxImage>(), isNotEmpty);
+
+    final hadir = DocxParser.parse(File('test/fixtures/daftar_hadir.docx').readAsBytesSync());
+    expect(hadir.page.width, greaterThan(hadir.page.height));
+    expect(hadir.blocks.whereType<DocxTable>().single.rows, hasLength(12));
+
+    // Dengan huruf aplikasi (lebar sama dengan huruf Microsoft) jumlah
+    // halaman harus sama dengan PDF yang diekspor Word.
+    final fonts = DocxToPdfService.loadBundledFrom('assets/fonts/docx');
+    for (final (n, wordPages) in [('surat_lamaran', 3), ('daftar_hadir', 1), ('probe', 3)]) {
+      final (pdf, pages) = await DocxToPdfService.convertBytes(File('test/fixtures/$n.docx').readAsBytesSync(), fonts);
+      expect(pdf.length, greaterThan(1000));
+      expect(pages, wordPages, reason: n);
+    }
+  });
+}

@@ -9,6 +9,11 @@ class SharedFile {
 
   bool get isPdf => mime == 'application/pdf' || name.toLowerCase().endsWith('.pdf');
   bool get isImage => mime.startsWith('image/');
+  bool get isWord =>
+      mime == 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ||
+      mime == 'application/msword' ||
+      name.toLowerCase().endsWith('.docx') ||
+      name.toLowerCase().endsWith('.doc');
 }
 
 /// Berkas yang dibagikan dari aplikasi lain (Galeri, WhatsApp, File Manager).

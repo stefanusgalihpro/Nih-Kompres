@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nih_kompress/presentation/screens/home/home_screen.dart';
 import 'package:nih_kompress/presentation/screens/home/home_shortcuts.dart';
+import 'package:nih_kompress/presentation/screens/home/tool_category_screen.dart';
+import 'package:nih_kompress/core/l10n/app_lang.dart';
 import 'package:nih_kompress/presentation/screens/settings/settings_screen.dart';
 import 'package:nih_kompress/presentation/screens/ocr/ocr_screen.dart';
 import 'package:nih_kompress/presentation/screens/pas_foto/pas_foto_background_screen.dart';
@@ -49,7 +51,7 @@ void main() {
       ));
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
-      // Semua grup terbangun dan tampil.
+      // Semua kategori tampil.
       for (final g in ToolGroup.values) {
         expect(find.text(g.label), findsOneWidget);
       }
@@ -68,9 +70,13 @@ void main() {
     'Atur halaman': const PdfOrganizeScreen(),
     'Berkas pendaftaran': const PortalPresetsScreen(),
     'Gabung KTP': const KtpCombineScreen(),
+    for (final g in ToolGroup.values) 'Kategori ${g.name}': ToolCategoryScreen(group: g, onOpen: (_) {}),
   };
+  for (final lang in AppLang.values)
   for (final e in screens.entries) {
-    testWidgets('${e.key} has no overflow at text scale 1.5 on a 360dp phone', (t) async {
+    testWidgets('${e.key} (${lang.name}) has no overflow at text scale 1.5 on a 360dp phone', (t) async {
+      await LangController.instance.set(lang);
+      addTearDown(() => LangController.instance.set(AppLang.id));
       t.view.physicalSize = const Size(360, 3000);
       t.view.devicePixelRatio = 1.0;
       addTearDown(t.view.reset);
@@ -85,5 +91,23 @@ void main() {
       await t.pump(const Duration(milliseconds: 300));
       expect(t.takeException(), isNull);
     });
+  }
+
+  // Beranda dan menu Pengaturan muat di satu layar HP 360x760 tanpa digulir.
+  for (final lang in AppLang.values) {
+    for (final e in {'Home': const HomeScreen(), 'Settings menu': const SettingsScreen()}.entries) {
+      testWidgets('${e.key} (${lang.name}) fits a 360x690 viewport without scrolling', (t) async {
+        await LangController.instance.set(lang);
+        addTearDown(() => LangController.instance.set(AppLang.id));
+        t.view.physicalSize = const Size(360, 690);
+        t.view.devicePixelRatio = 1.0;
+        addTearDown(t.view.reset);
+        await t.pumpWidget(ProviderScope(child: MaterialApp(home: LangScope(child: e.value))));
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+        final pos = t.state<ScrollableState>(find.byType(Scrollable).first).position;
+        expect(pos.maxScrollExtent, 0, reason: 'must fit without scrolling');
+      });
+    }
   }
 }

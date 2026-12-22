@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_dimensions.dart';
+import '../../core/l10n/app_lang.dart';
 import '../../core/theme/text_styles.dart';
 
 class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
@@ -30,7 +31,7 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
           children: [
             if (showBack)
               IconButton(
-                tooltip: 'Kembali',
+                tooltip: context.tr('Kembali', 'Back'),
                 icon: Icon(
                   Icons.arrow_back_ios_new_rounded,
                   size: 20.0,

@@ -2,7 +2,8 @@
 abstract final class AppStrings {
   // Brand
   static const String appName = 'Nih Kompress';
-  static const String appTagline = 'Tanpa iklan. Berkas diproses di HP.';
+  static const String appTagline = 'Tanpa iklan. Diproses di HP Anda.';
+  static const String appTaglineEn = 'No ads. Every file stays on your phone.';
 
   // Studio & kredit pembuat. Ganti nilai di sini bila nama berubah.
   static const String studioName = 'ORCA STUDIO';
@@ -26,34 +27,34 @@ abstract final class AppStrings {
 
   // Quick Action Cards
   static const String compressImageTitle = 'Kompres Foto';
-  static const String compressImageDesc = 'Perkecil ukuran foto';
+  static const String compressImageDesc = 'Perkecil ukuran file foto';
   static const String compressImageAction = 'Pilih Foto';
 
   static const String compressPdfTitle = 'Kompres PDF';
-  static const String compressPdfDesc = 'Perkecil tanpa merusak teks';
+  static const String compressPdfDesc = 'Perkecil ukuran file PDF';
   static const String compressPdfAction = 'Pilih PDF';
 
   // Tools
   static const String convertImageTitle = 'Ubah Format Foto';
-  static const String convertImageDesc = 'Jadi JPG, PNG, atau WebP';
+  static const String convertImageDesc = 'Konversi ke JPG, PNG, atau WebP';
 
   static const String cropRotateTitle = 'Potong & Putar';
-  static const String cropRotateDesc = 'Rapikan bingkai foto';
+  static const String cropRotateDesc = 'Atur bingkai dan arah foto';
 
   static const String exifCleanerTitle = 'Hapus Info Foto';
-  static const String exifCleanerDesc = 'Buang lokasi & data kamera';
+  static const String exifCleanerDesc = 'Hapus lokasi dan data kamera';
 
   static const String scanDocumentTitle = 'Scan Dokumen';
-  static const String scanDocumentDesc = 'Foto kertas jadi PDF rapi';
+  static const String scanDocumentDesc = 'Ubah dokumen kertas menjadi PDF';
 
   static const String imageToPdfTitle = 'Foto ke PDF';
-  static const String imageToPdfDesc = 'Susun beberapa foto jadi PDF';
+  static const String imageToPdfDesc = 'Gabungkan foto menjadi satu PDF';
 
   static const String mergePdfTitle = 'Gabung PDF';
-  static const String mergePdfDesc = 'Satukan beberapa PDF';
+  static const String mergePdfDesc = 'Satukan beberapa file PDF';
 
   static const String splitPdfTitle = 'Pisah PDF';
-  static const String splitPdfDesc = 'Ambil halaman tertentu';
+  static const String splitPdfDesc = 'Ambil halaman yang dipilih';
 
   // General Actions
   static const String selectFiles = 'Pilih Berkas';

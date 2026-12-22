@@ -5,7 +5,8 @@ import 'package:nih_kompress/presentation/screens/home/home_shortcuts.dart';
 import 'package:nih_kompress/app.dart';
 import 'package:nih_kompress/core/constants/app_strings.dart';
 import 'package:nih_kompress/presentation/screens/home/widgets/quick_compress_card.dart';
-import 'package:nih_kompress/presentation/screens/home/widgets/soft_tool_tile.dart';
+import 'package:nih_kompress/core/l10n/app_lang.dart';
+import 'package:nih_kompress/presentation/screens/home/tool_category_screen.dart';
 import 'package:nih_kompress/presentation/screens/image_compress/image_compress_screen.dart';
 import 'package:nih_kompress/presentation/screens/image_convert/image_convert_screen.dart';
 import 'package:nih_kompress/presentation/screens/image_to_pdf/image_to_pdf_screen.dart';
@@ -13,6 +14,7 @@ import 'package:nih_kompress/presentation/screens/merge_pdf/merge_pdf_screen.dar
 import 'package:nih_kompress/presentation/screens/pdf_compress/pdf_compress_screen.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class MockPathProviderPlatform extends Fake
     with MockPlatformInterfaceMixin
@@ -26,6 +28,7 @@ class MockPathProviderPlatform extends Fake
 void main() {
   setUpAll(() {
     PathProviderPlatform.instance = MockPathProviderPlatform();
+    SharedPreferences.setMockInitialValues({});
   });
 
   testWidgets('Homepage renders Nih Kompress branding, Quick Compress, and More Tools',
@@ -52,10 +55,11 @@ void main() {
     expect(find.byType(QuickCompressCard), findsNWidgets(2));
     expect(find.text(AppStrings.compressImageTitle), findsWidgets);
 
-    // 3. Alat dikelompokkan menurut tujuan
-    expect(find.text(ToolGroup.berkas.label), findsOneWidget);
-    expect(find.text(ToolGroup.scan.label), findsOneWidget);
-    expect(find.byType(SoftToolTile), findsWidgets);
+    // 3. Empat kategori; alat ada di halaman kategori, bukan di Beranda
+    for (final g in ToolGroup.values) {
+      expect(find.text(g.label), findsOneWidget);
+    }
+    expect(find.text(AppStrings.mergePdfTitle), findsNothing);
 
     // 3b. Pencarian: "pas foto" hanya menampilkan alat yang cocok
     await tester.enterText(find.byType(TextField), 'pas foto');
@@ -93,6 +97,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     // 7. Test Navigasi ke Layar Ubah Format
+    await tester.tap(find.text(ToolGroup.foto.label));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(ToolCategoryScreen), findsOneWidget);
     await tester.tap(find.text(AppStrings.convertImageTitle).first);
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 500));
@@ -100,8 +108,15 @@ void main() {
     await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
 
     // 8. Test Navigasi ke Layar Foto ke PDF
+    await tester.tap(find.text(ToolGroup.pdf.label));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(ToolCategoryScreen), findsOneWidget);
     await tester.tap(find.text(AppStrings.imageToPdfTitle).first);
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 500));
@@ -109,12 +124,22 @@ void main() {
     await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
 
     // 9. Test Navigasi ke Layar Gabung PDF
+    await tester.tap(find.text(ToolGroup.pdf.label));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(ToolCategoryScreen), findsOneWidget);
     await tester.tap(find.text(AppStrings.mergePdfTitle).first);
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byType(MergePdfScreen), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 500));
@@ -128,6 +153,23 @@ void main() {
     await tester.tap(find.text(AppStrings.navSettings));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text(AppStrings.settingsPrivacy), findsOneWidget);
+    // Pengaturan: menu kategori, tiap menu membuka halamannya sendiri.
+    expect(find.text('Privasi'), findsOneWidget);
+    await tester.tap(find.text('Tampilan & bahasa'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    // Ganti ke English: teks berubah tanpa memulai ulang aplikasi.
+    await tester.tap(find.text('English'));
+    await tester.pump();
+    expect(find.text('Appearance & language'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Privacy'), findsOneWidget);
+    expect(find.text('Home'), findsOneWidget);
+    await LangController.instance.set(AppLang.id);
+    await tester.pump();
+    expect(find.text('Privasi'), findsOneWidget);
   });
 }

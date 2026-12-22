@@ -200,18 +200,21 @@ void main() {
       await t.tap(find.text('Oke'));
       await t.pumpAndSettle();
     }
-    for (final title in [for (final t in HomeTool.values) t.title]) {
-      final f = find.text(title);
-      if (f.evaluate().isEmpty) {
-        try {
-          await t.scrollUntilVisible(f, 300, scrollable: find.byType(Scrollable).first, maxScrolls: 15);
-        } catch (_) {
-          await t.scrollUntilVisible(f, -300, scrollable: find.byType(Scrollable).first, maxScrolls: 30);
-        }
-      }
-      await t.tap(f.first);
+    // Tiap kategori dibuka, lalu tiap alat di dalamnya.
+    for (final g in ToolGroup.values) {
+      await t.tap(find.text(g.label));
       await t.pumpAndSettle();
-      expect(t.takeException(), isNull, reason: title);
+      for (final title in [for (final tool in g.tools) tool.title]) {
+        final f = find.text(title);
+        if (f.evaluate().isEmpty) {
+          await t.scrollUntilVisible(f, 200, scrollable: find.byType(Scrollable).first, maxScrolls: 20);
+        }
+        await t.tap(f.first);
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull, reason: title);
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+      }
       await t.binding.handlePopRoute();
       await t.pumpAndSettle();
     }

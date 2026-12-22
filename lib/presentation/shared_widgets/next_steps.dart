@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_dimensions.dart';
+import '../../core/l10n/app_lang.dart';
 import '../../core/theme/text_styles.dart';
 import '../screens/crop_rotate/crop_rotate_screen.dart';
 import '../screens/image_compress/image_compress_screen.dart';
@@ -11,16 +12,17 @@ import '../screens/pdf_viewer/pdf_viewer_screen.dart';
 
 /// Langkah lanjutan yang umum setelah sebuah alat selesai.
 enum NextStep {
-  viewPdf('Lihat PDF', Icons.chrome_reader_mode_outlined),
-  compressPdf('Kompres PDF', Icons.picture_as_pdf_rounded),
-  signPdf('Tanda Tangan', Icons.draw_outlined),
-  lockPdf('Kunci PDF', Icons.lock_outline_rounded),
-  compressImage('Kompres Foto', Icons.photo_size_select_small_rounded),
-  cropImage('Potong & Putar', Icons.crop_rotate_rounded);
+  viewPdf('Lihat PDF', 'View PDF', Icons.chrome_reader_mode_outlined),
+  compressPdf('Kompres PDF', 'Compress PDF', Icons.picture_as_pdf_rounded),
+  signPdf('Tanda Tangan', 'Sign', Icons.draw_outlined),
+  lockPdf('Kunci PDF', 'Protect PDF', Icons.lock_outline_rounded),
+  compressImage('Kompres Foto', 'Compress Photo', Icons.photo_size_select_small_rounded),
+  cropImage('Potong & Putar', 'Crop & Rotate', Icons.crop_rotate_rounded);
 
   final String label;
+  final String labelEn;
   final IconData icon;
-  const NextStep(this.label, this.icon);
+  const NextStep(this.label, this.labelEn, this.icon);
 
   Widget screen(String path) => switch (this) {
         NextStep.viewPdf => PdfViewerScreen(path: path),
@@ -54,7 +56,7 @@ class NextSteps extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: AppDimensions.spaceM),
-        Text('Lanjutkan dengan',
+        Text(context.tr('Lanjutkan dengan', 'Continue with'),
             style: AppTextStyles.bodySmall.copyWith(color: AppColors.textSub(context), fontWeight: FontWeight.w600)),
         const SizedBox(height: AppDimensions.spaceXS),
         Wrap(
@@ -64,7 +66,7 @@ class NextSteps extends StatelessWidget {
             for (final s in steps)
               ActionChip(
                 avatar: Icon(s.icon, size: 16, color: AppColors.textPrimary(context)),
-                label: Text(s.label),
+                label: Text(context.tr(s.label, s.labelEn)),
                 onPressed: () =>
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => s.screen(path))),
               ),

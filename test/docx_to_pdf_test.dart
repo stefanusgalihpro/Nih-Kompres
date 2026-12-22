@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +8,8 @@ import 'package:image/image.dart' as img;
 import 'package:nih_kompress/services/word/docx_model.dart';
 import 'package:nih_kompress/services/word/docx_parser.dart';
 import 'package:nih_kompress/services/word/docx_font_fit.dart';
+import 'package:nih_kompress/services/word/docx_font_shape.dart';
+import 'package:nih_kompress/services/word/docx_math.dart';
 import 'package:nih_kompress/services/word/docx_to_pdf_service.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -217,6 +220,9 @@ void main() {
       ('spasi', 3),
       ('kerning', 2),
       ('aneka_font', 5),
+      ('rumus', 1),
+      ('rumus_lain', 1),
+      ('smartart', 2),
       ('gaya_teks', 1),
     ]) {
       final (pdf, pages) = await DocxToPdfService.convertBytes(File('test/fixtures/$n.docx').readAsBytesSync(), fonts);
@@ -335,15 +341,108 @@ void main() {
     expect((runs[2].style.raise, runs[2].style.doubleUnderline, runs[2].style.stretch), (3, true, 1.5));
   });
 
-  test('rumus tampil sebagai teks sebaris', () {
+  group('rumus matematika', () {
     const m = 'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"';
     String t(String s) => '<m:r><m:t>$s</m:t></m:r>';
-    final d = DocxParser.parse(_docx(_p('<m:oMath $m>${t('x=')}<m:f><m:num>${t('a+b')}</m:num><m:den>${t('c')}</m:den></m:f>'
-        '${t('+')}<m:rad><m:radPr/><m:deg/><m:e>${t('y')}</m:e></m:rad>'
-        '<m:sSup><m:e>${t('z')}</m:e><m:sup>${t('2')}</m:sup></m:sSup></m:oMath>')));
-    final p = _paras(d).single;
-    expect(_text(p), 'x=(a+b)/c+√yz2');
-    expect(p.inlines.whereType<DocxText>().last.style.vertical, 1);
+    final fraction = '<m:f><m:num>${t('a+b')}</m:num><m:den>${t('c')}</m:den></m:f>';
+    MathTypesetter setter([double size = 10]) => MathTypesetter(size, PdfColors.black, (a, b, c) => null);
+    double height(MathNode n, {bool display = true}) =>
+        setter().pieces(n, display: display).fold(0.0, (h, p) => math.max(h, p.ascent + p.descent));
+
+    test('susunan terbaca sebagai pohon', () {
+      final d = DocxParser.parse(_docx(_p('${_r('Nilai ')}<m:oMath $m>${t('x=')}$fraction${t('+')}'
+          '<m:rad><m:radPr><m:degHide m:val="1"/></m:radPr><m:deg/><m:e>${t('y')}</m:e></m:rad>'
+          '<m:sSup><m:e>${t('z')}</m:e><m:sup>${t('2')}</m:sup></m:sSup></m:oMath>')));
+      final f = _paras(d).single.inlines.whereType<DocxMath>().single;
+      expect(f.display, isFalse);
+      final items = (f.node as MathRow).items;
+      expect(items[1], isA<MathFraction>());
+      expect((items[3] as MathRadical).degree, isNull);
+      expect((items[4] as MathScript).sup, isA<MathText>());
+    });
+
+    test('rumus yang sendirian di paragrafnya berdiri sendiri dan rata tengah', () {
+      final d = DocxParser.parse(_docx('${_p('<m:oMath $m>$fraction</m:oMath>')}'
+          '${_p('<m:oMathPara $m><m:oMathParaPr><m:jc m:val="left"/></m:oMathParaPr><m:oMath>${t('x')}</m:oMath></m:oMathPara>')}'));
+      final all = [for (final p in _paras(d)) p.inlines.whereType<DocxMath>().single];
+      expect(all.map((f) => (f.display, f.align)), [(true, DocxAlign.center), (true, DocxAlign.left)]);
+    });
+
+    test('pecahan bertingkat, mengecil di dalam kalimat', () {
+      const one = MathText('1'), frac = MathFraction(one, MathText('2'));
+      expect(height(frac), greaterThan(height(one) * 2.5));
+      expect(height(frac, display: false), lessThan(height(frac) * 0.85));
+      // Akar dan kurung mengikuti tinggi isinya.
+      expect(height(const MathRadical(frac)), greaterThan(height(frac)));
+      expect(height(const MathDelimiter([frac])), greaterThan(height(frac) * 0.85));
+    });
+
+    test('rumus panjang bisa dipecah sebelum tanda operasi', () {
+      List<MathLayout> pieces(String t) => setter().pieces(MathText(t), display: true);
+      double width(String t) => pieces(t).fold(0.0, (w, p) => w + p.width);
+      expect(pieces('a+b=c'), hasLength(3));
+      // Tanda minus di depan suku bukan operasi: tidak dipisah dan tanpa jarak.
+      expect(pieces('x=-b'), hasLength(2));
+      expect(width('-b'), closeTo(width('-') + width('b'), 0.001));
+      expect(width('a-b'), greaterThan(width('a') + width('-') + width('b') + 3));
+    });
+
+    test('rumus rusak atau kosong tidak menggagalkan konversi', () async {
+      final bytes = _docx(_p('<m:oMath $m><m:f/><m:nary><m:e/></m:nary><m:d/><m:m/><m:acc/><m:aneh>${t('x')}</m:aneh></m:oMath>') +
+          _p('<m:oMathPara $m/>') +
+          _p(_r('Penutup')));
+      final (_, pages) = await DocxToPdfService.convertBytes(bytes, DocxToPdfService.loadBundledFrom('assets/fonts/docx'));
+      expect(pages, 1);
+    });
+  });
+
+  test('SmartArt tampil dengan bentuk dan tulisannya', () {
+    final boxes = [
+      for (final p in fixture('smartart').blocks.whereType<DocxParagraph>())
+        for (final a in p.inlines.whereType<DocxAnchor>())
+            if (a.box != null) a.box!,
+    ];
+    expect(boxes, hasLength(4));
+    String text(DocxTextBox b) => [
+          for (final p in b.blocks.whereType<DocxParagraph>()) _text(p),
+          for (final c in b.children)
+            if (c.box != null) text(c.box!),
+        ].where((s) => s.isNotEmpty).join('|');
+    expect(text(boxes.first), 'Persiapan|Pelaksanaan|Evaluasi|Laporan|Arsip');
+    expect(boxes.first.children.where((c) => c.box?.fill != null), hasLength(5));
+  });
+
+  group('bentuk font pengganti', () {
+    TtfParser font(String n) => TtfParser(File('assets/fonts/docx/$n.ttf').readAsBytesSync().buffer.asByteData());
+
+    test('ukuran huruf mengikuti font asli', () {
+      final base = font('caladea-r');
+      final fit = DocxFontFit.of('georgia', 'r', base)!;
+      final shaped = TtfParser(DocxFontShape.build(base, 'georgia', 'r', fit.advance)!);
+      PdfFontMetrics at(TtfParser f, String c) => f.glyphInfoMap[f.charToGlyphIndexMap[c.codeUnitAt(0)]!]!;
+      // Paket pdf memberi nama atas dan bawah terbalik.
+      double low(TtfParser f, String c) => math.min(at(f, c).top, at(f, c).bottom);
+      double high(TtfParser f, String c) => math.max(at(f, c).top, at(f, c).bottom);
+      // Angka Georgia bergaya lama: 3 turun ke bawah garis, 1 setinggi huruf x.
+      expect(low(base, '3'), greaterThan(-0.05));
+      expect(low(shaped, '3'), lessThan(-0.15));
+      expect(high(shaped, '1'), closeTo(high(shaped, 'x'), 0.08));
+      expect(at(shaped, 'n').advanceWidth, closeTo(fit.advance(0x6E)!, 0.001));
+      // Huruf beraksen mengikuti huruf dasarnya.
+      expect(at(shaped, 'é').advanceWidth, closeTo(at(shaped, 'e').advanceWidth, 0.002));
+      expect(DocxFontShape.build(base, 'font tak dikenal', 'r', (_) => null), isNull);
+    });
+
+    test('gaya yang tidak dimiliki font dibuat dari gaya biasanya', () {
+      expect(DocxFontShape.style('tahoma', 'i'), 'r');
+      expect(DocxFontShape.style('tahoma', 'bi'), 'b');
+      expect(DocxFontShape.style('georgia', 'bi'), 'bi');
+      expect(DocxFontShape.style('arial', 'b'), 'b');
+      final base = font('carlito-r');
+      final slanted = TtfParser(DocxFontShape.restyle(base, slant: true));
+      final g = base.charToGlyphIndexMap[0x6C]!;
+      expect(slanted.glyphInfoMap[g]!.right, greaterThan(base.glyphInfoMap[g]!.right + 0.1));
+    });
   });
 
   test('paragraf wajib di bawah tabel bersarang tidak memakan baris', () {

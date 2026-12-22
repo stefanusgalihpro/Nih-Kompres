@@ -244,6 +244,9 @@ class DocxShapeWidget extends pw.Widget {
     g.restoreContext();
   }
 
+  static (double, double, double, double) boundsOf(GlyphPath path) => _bounds(path);
+  static void trace(PdfGraphics g, GlyphPath path, (double, double) Function(double, double) at) => _trace(g, path, at);
+
   static bool _isLine(String shape) => shape == 'line' || shape.contains('Connector');
 
   /// Kotak tinta satu baris huruf (x0, y0, x1, y1).

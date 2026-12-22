@@ -1,3 +1,4 @@
+import 'docx_math.dart';
 import 'dart:typed_data';
 
 /// Isi dokumen Word yang sudah dibaca, siap disusun menjadi PDF.
@@ -428,6 +429,16 @@ class DocxText extends DocxInline {
   final String text;
   final DocxRunStyle style;
   const DocxText(this.text, this.style);
+}
+
+/// Rumus matematika; [display] berarti berdiri sendiri di barisnya.
+class DocxMath extends DocxInline {
+  final MathNode node;
+  final DocxRunStyle style;
+  final bool display;
+  /// Perataan rumus yang berdiri sendiri.
+  final DocxAlign align;
+  const DocxMath(this.node, this.style, {this.display = false, this.align = DocxAlign.center});
 }
 
 class DocxImage extends DocxInline {

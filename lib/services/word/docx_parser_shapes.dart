@@ -21,6 +21,10 @@ extension _ShapeParser on DocxParser {
         'srgbClr' => DocxParser._color(v),
         'sysClr' => DocxParser._color(_attr(c, 'lastClr')) ?? (v == 'window' ? 0xFFFFFFFF : 0xFF000000),
         'schemeClr' => v == 'phClr' ? placeholder : _scheme(v ?? ''),
+        'scrgbClr' => 0xFF000000 |
+            (((_num(c, 'r') ?? 0) / 100000 * 255).round().clamp(0, 255) << 16) |
+            (((_num(c, 'g') ?? 0) / 100000 * 255).round().clamp(0, 255) << 8) |
+            ((_num(c, 'b') ?? 0) / 100000 * 255).round().clamp(0, 255),
         'prstClr' => _named[v?.toLowerCase()] ?? 0xFF000000,
         _ => null,
       };
@@ -35,6 +39,12 @@ extension _ShapeParser on DocxParser {
             base = _hsl(base!, (h, s, l) => (h, s, l * k));
           case 'lumOff':
             base = _hsl(base!, (h, s, l) => (h, s, l + k));
+          case 'hueOff':
+            base = _hsl(base!, (h, s, l) => ((h + (_num(m, 'val') ?? 0) / 3600000) % 6, s, l));
+          case 'satOff':
+            base = _hsl(base!, (h, s, l) => (h, s + k, l));
+          case 'alphaOff':
+            alpha = (alpha + k).clamp(0.0, 1.0);
           case 'satMod':
             base = _hsl(base!, (h, s, l) => (h, s * k, l));
           case 'shade':
@@ -132,6 +142,8 @@ extension _ShapeParser on DocxParser {
           box = _group(e, w, h);
         case 'chart':
           box = _chart(_attr(e, 'id'), w, h);
+        case 'relIds':
+          box = _smartArt(_attr(e, 'dm'), w, h);
       }
     }
     if (image == null && box == null) image = _image(drawing);
@@ -183,7 +195,7 @@ extension _ShapeParser on DocxParser {
       switch (e.name.local) {
         case 'pic':
           (image, box) = _picture(e, cwd, cht);
-        case 'wsp' || 'cxnSp':
+        case 'wsp' || 'cxnSp' || 'sp':
           box = _shape(e, cwd, cht);
         case 'grpSp' || 'wgp':
           box = _group(e, cwd, cht);
@@ -192,6 +204,14 @@ extension _ShapeParser on DocxParser {
       }
       if (image == null && box == null) continue;
       out.add(DocxFloat(image, (_emu(off, 'x') - ox) * sx, (_emu(off, 'y') - oy) * sy, box: box));
+      // Teks SmartArt punya kotaknya sendiri, terpisah dari bentuknya.
+      final tx = _child(e, 'txXfrm'), txBody = _child(e, 'txBody');
+      if (txBody != null) {
+        final t = tx ?? x, to = _child(t, 'off'), te = _child(t, 'ext');
+        final label = _drawingText(txBody, _tone(_child(_child(e, 'style'), 'fontRef'))?.$1, _emu(te, 'cx') * sx,
+            _emu(te, 'cy') * sy, (_num(t, 'rot') ?? 0) / 60000);
+        if (label != null) out.add(DocxFloat(null, (_emu(to, 'x') - ox) * sx, (_emu(to, 'y') - oy) * sy, box: label));
+      }
     }
     return DocxTextBox(
       width: w,
@@ -201,6 +221,131 @@ extension _ShapeParser on DocxParser {
       flipV: _attr(xfrm, 'flipV') == '1',
       children: out,
     );
+  }
+
+  /// SmartArt: Word menyimpan gambar jadinya sebagai kumpulan bentuk.
+  DocxTextBox? _smartArt(String? relId, double w, double h) {
+    final target = _rels[relId ?? ''];
+    final data = target == null ? null : _xml(_resolve(target));
+    final drawn = _rels[_attr(_deep(data, 'dataModelExt'), 'relId') ?? ''];
+    final tree = _child(drawn == null ? null : _xml(_resolve(drawn)), 'spTree');
+    if (tree != null) return _group(tree, w, h);
+    // Berkas lama tanpa gambar jadi: tampilkan isinya sebagai daftar.
+    final body = [
+      for (final pt in _kids(_child(data, 'ptLst'), 'pt'))
+        if (_child(pt, 't') case final t?) ..._textBlocks(t, null, 11),
+    ].where((p) => !p.isEmpty).toList();
+    return body.isEmpty ? null : DocxTextBox(width: w, height: h, blocks: body);
+  }
+
+  /// Kotak teks tanpa garis dan warna untuk teks DrawingML.
+  DocxTextBox? _drawingText(XmlElement txBody, int? color, double w, double h, double rotation) {
+    final blocks = _textBlocks(txBody, color, 18);
+    if (blocks.every((p) => p.isEmpty)) return null;
+    final body = _child(txBody, 'bodyPr');
+    // Spasi baris di bawah 100% menurunkan baris pertama di dalam bentuk.
+    final first = blocks.first, middle = _attr(body, 'anchor') == 'ctr';
+    final drop = first.lineExact != null || first.lineFactor >= 1 ? 0.0 : 0.87 * (1 - first.lineFactor) * first.baseStyle.size;
+    return DocxTextBox(
+      blocks: blocks,
+      width: w,
+      height: h,
+      rotation: rotation,
+      insetLeft: _emu(body, 'lIns', 91440),
+      insetTop: _emu(body, 'tIns', 45720) + drop,
+      insetRight: _emu(body, 'rIns', 91440),
+      insetBottom: _emu(body, 'bIns', 45720) - (middle ? drop : 0),
+      vAlign: switch (_attr(body, 'anchor')) {
+        'ctr' => DocxVAlign.center,
+        'b' => DocxVAlign.bottom,
+        _ => DocxVAlign.top,
+      },
+    );
+  }
+
+  List<DocxParagraph> _textBlocks(XmlElement body, int? color, double size) {
+    final list = _child(body, 'lstStyle');
+    final out = <DocxParagraph>[];
+    for (final p in _kids(body, 'p')) {
+      final own = _child(p, 'pPr');
+      final level = (_num(own, 'lvl') ?? 0).toInt();
+      final chain = [_child(list, 'defPPr'), _child(list, 'lvl${level + 1}pPr'), own].nonNulls.toList();
+      T? last<T>(T? Function(XmlElement) f) {
+        T? v;
+        for (final c in chain) {
+          v = f(c) ?? v;
+        }
+        return v;
+      }
+
+      final base = _RunProps()
+        ..font = _themeFonts['minor'] ?? 'Calibri'
+        ..size = size
+        ..color = color;
+      void style(_RunProps r, XmlElement? rPr) {
+        if (rPr == null) return;
+        if (_num(rPr, 'sz') case final v?) r.size = v / 100;
+        if (_attr(rPr, 'b') case final v?) r.bold = v == '1' || v == 'true';
+        if (_attr(rPr, 'i') case final v?) r.italic = v == '1' || v == 'true';
+        if (_attr(rPr, 'u') case final v?) r.underline = v != 'none';
+        if (_num(rPr, 'kern') case final v?) r.kern = v / 100;
+        if (_tone(_child(rPr, 'solidFill')) case final c?) r.color = c.$1;
+        final face = _attr(_child(rPr, 'latin'), 'typeface');
+        if (face != null) {
+          r.font = face.startsWith('+') ? _themeFonts[face.startsWith('+mj') ? 'major' : 'minor'] ?? r.font : face;
+        }
+      }
+
+      for (final c in chain) {
+        style(base, _child(c, 'defRPr'));
+      }
+      final inlines = <DocxInline>[];
+      for (final r in p.childElements) {
+        final name = r.name.local;
+        if (name != 'r' && name != 'br' && name != 'fld') continue;
+        final props = base.copy();
+        style(props, _child(r, 'rPr'));
+        final text = name == 'br' ? '\n' : _child(r, 't')?.innerText ?? '';
+        if (text.isNotEmpty) inlines.add(DocxText(text, props.toStyle()));
+      }
+      final first = inlines.whereType<DocxText>().firstOrNull?.style.size ?? base.size;
+      if (inlines.isEmpty) {
+        style(base, _child(p, 'endParaRPr'));
+      } else {
+        base.size = first;
+      }
+      double space(String name) =>
+          last((c) {
+            final s = _child(c, name);
+            final pct = _num(_child(s, 'spcPct'), 'val'), pts = _num(_child(s, 'spcPts'), 'val');
+            return pct != null ? pct / 100000 * first * 1.2 : (pts == null ? null : pts / 100);
+          }) ??
+          0;
+      final line = last((c) => _child(c, 'lnSpc'));
+      final bullet = last((c) => _child(c, 'buNone') != null ? '' : _attr(_child(c, 'buChar'), 'char'));
+      final left = last((c) => _num(c, 'marL')) ?? 0, indent = last((c) => _num(c, 'indent')) ?? 0;
+      final label = bullet == null || bullet.isEmpty || inlines.isEmpty ? null : bullet;
+      out.add(DocxParagraph(
+        inlines: inlines,
+        align: switch (last((c) => _attr(c, 'algn'))) {
+          'ctr' => DocxAlign.center,
+          'r' => DocxAlign.right,
+          'just' || 'dist' => DocxAlign.justify,
+          _ => DocxAlign.left,
+        },
+        // Jarak sebelum paragraf pertama tidak dipakai di dalam bentuk.
+        spaceBefore: out.isEmpty ? 0 : space('spcBef'),
+        spaceAfter: space('spcAft'),
+        lineFactor: (_num(_child(line, 'spcPct'), 'val') ?? 100000) / 100000,
+        lineExact: switch (_num(_child(line, 'spcPts'), 'val')) { final v? => v / 100, _ => null },
+        indentLeft: left / 12700,
+        firstLine: label == null ? indent / 12700 : 0,
+        listLabel: label,
+        hanging: label == null ? 0 : -indent / 12700,
+        baseStyle: base.toStyle(),
+      ));
+    }
+    return out;
   }
 
   DocxTextBox _shape(XmlElement wsp, double w, double h) {
@@ -265,17 +410,19 @@ extension _ShapeParser on DocxParser {
         'b' => DocxVAlign.bottom,
         _ => DocxVAlign.top,
       },
-      path: _customPath(_child(spPr, 'custGeom')),
+      path: _customPath(_child(spPr, 'custGeom'), w * 12700, h * 12700),
       children: [if (picture != null) DocxFloat(picture, 0, 0)],
     );
   }
 
   /// Bentuk bebas: titik diubah menjadi 0..1 terhadap ukuran bentuk.
-  List<(String, List<double>)> _customPath(XmlElement? geom) {
+  List<(String, List<double>)> _customPath(XmlElement? geom, double width, double height) {
     final out = <(String, List<double>)>[];
     for (final path in _kids(_child(geom, 'pathLst'), 'path')) {
-      final w = _num(path, 'w') ?? 0, h = _num(path, 'h') ?? 0;
-      if (w <= 0 || h <= 0) continue;
+      // Tanpa ukuran sendiri, titiknya memakai ukuran bentuk.
+      final pw = _num(path, 'w') ?? 0, ph = _num(path, 'h') ?? 0;
+      final w = pw > 0 ? pw : math.max(1.0, width), h = ph > 0 ? ph : math.max(1.0, height);
+      var px = 0.0, py = 0.0;
       for (final c in path.childElements) {
         final pts = <double>[];
         for (final p in _kids(c, 'pt')) {
@@ -292,8 +439,31 @@ extension _ShapeParser on DocxParser {
             out.add(('C', pts));
           case 'quadBezTo' when pts.length == 4:
             out.add(('Q', pts));
+          case 'arcTo':
+            // Busur elips dipecah menjadi lengkung per seperempat putaran.
+            final rx = _num(c, 'wR') ?? 0, ry = _num(c, 'hR') ?? 0;
+            final from = (_num(c, 'stAng') ?? 0) / 60000 * math.pi / 180;
+            final sweep = (_num(c, 'swAng') ?? 0) / 60000 * math.pi / 180;
+            final n = math.max(1, (sweep.abs() / (math.pi / 2)).ceil()), step = sweep / n;
+            final k = 4 / 3 * math.tan(step / 4);
+            final cx = px * w - rx * math.cos(from), cy = py * h - ry * math.sin(from);
+            for (var i = 0; i < n; i++) {
+              final a = from + i * step, b = a + step;
+              final ex = cx + rx * math.cos(b), ey = cy + ry * math.sin(b);
+              pts
+                ..clear()
+                ..addAll([
+                  (cx + rx * (math.cos(a) - k * math.sin(a))) / w, (cy + ry * (math.sin(a) + k * math.cos(a))) / h, //
+                  (ex + rx * k * math.sin(b)) / w, (ey - ry * k * math.cos(b)) / h, ex / w, ey / h,
+                ]);
+              out.add(('C', [...pts]));
+            }
           case 'close':
             out.add(('Z', const []));
+        }
+        if (pts.length >= 2) {
+          px = pts[pts.length - 2];
+          py = pts.last;
         }
       }
     }

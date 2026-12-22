@@ -4,6 +4,11 @@ part of 'docx_pdf_renderer.dart';
 
 /// Teks nomor catatan kaki di jalur yang menyusun baris sendiri (tab, samping
 /// gambar), supaya letaknya tetap tercatat.
+class _MathText extends DocxText {
+  final MathLayout math;
+  const _MathText(this.math, DocxRunStyle style) : super('\uFFFC', style);
+}
+
 class _NoteText extends DocxText {
   final int note;
   const _NoteText(this.note, super.text, super.style);

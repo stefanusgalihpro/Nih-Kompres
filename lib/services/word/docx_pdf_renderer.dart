@@ -6,7 +6,9 @@ import 'package:vector_math/vector_math_64.dart' show Matrix4;
 import 'docx_chart.dart';
 import 'docx_flow.dart';
 import 'docx_font_fit.dart';
+import 'docx_font_shape.dart';
 import 'docx_kerning.dart';
+import 'docx_math.dart';
 import 'docx_model.dart';
 import 'docx_shapes.dart';
 
@@ -46,14 +48,11 @@ class DocxPdfRenderer {
   DocxPage _page = const DocxPage();
 
   static const _aliases = {
+    ...DocxFontShape.bases,
     'calibri': 'carlito',
-    'calibri light': 'carlito',
     'carlito': 'carlito',
-    'cambria': 'caladea',
-    'cambria math': 'caladea',
     'caladea': 'caladea',
     'arial': 'libsans',
-    'arial narrow': 'libsans',
     'helvetica': 'libsans',
     'liberation sans': 'libsans',
     'arimo': 'libsans',
@@ -94,6 +93,21 @@ class DocxPdfRenderer {
 
     files.forEach(load);
     doc.embeddedFonts.forEach((k, v) => load('emb:$k', v));
+    // Word menyimpan gaya biasa di tempat gaya yang tidak dimiliki fontnya,
+    // lalu menebalkan atau memiringkannya sendiri.
+    for (final k in doc.embeddedFonts.keys) {
+      final m = _metrics['emb:$k'];
+      if (m == null) continue;
+      final style = k.split('-').last, os2 = m.tableOffsets['OS/2'];
+      final flags = os2 == null ? 0x21 : m.bytes.getUint16(os2 + 62);
+      final bold = style.contains('b') && flags & 0x20 == 0, slant = style.contains('i') && flags & 0x201 == 0;
+      if ((!bold && !slant) || m.tableOffsets['glyf'] == null) continue;
+      try {
+        load('emb:$k', DocxFontShape.restyle(m, slant: slant, embolden: bold).buffer.asUint8List());
+      } catch (_) {
+        // Biarkan bentuk aslinya.
+      }
+    }
   }
 
   /// Mengembalikan isi PDF dan jumlah halamannya.
@@ -134,6 +148,7 @@ class DocxPdfRenderer {
     _leads.addAll(from._leads);
     _ascents.addAll(from._ascents);
     _knownTops = from._knownTops;
+    _shapes.addAll(from._shapes);
   }
 
   /// Bagian dokumen siap disusun: kertas, kolom, dan header/footernya.
@@ -253,7 +268,10 @@ class DocxPdfRenderer {
       },
       s.font.name,
     ];
-    final suffix = _suffix(s);
+    // Impact selalu tebal, meski gayanya biasa.
+    if (_fonts.containsKey('emb:$fam-${_suffix(s)}')) return 'emb:$fam-${_suffix(s)}';
+    final own = DocxFontShape.style(fam, _suffix(s));
+    final suffix = fam == 'impact' ? 'b' : own;
     for (final p in prefixes) {
       if (_fonts.containsKey('$p-$suffix')) return '$p-$suffix';
     }
@@ -272,7 +290,7 @@ class DocxPdfRenderer {
       final kern = s.kerning ? _kerning(key)!.pair : null;
       final wide = s.stretch, scale = (fit?.scale ?? 1) * wide;
       return _adjusted['$key ${fit == null ? '' : '${s.family.toLowerCase()}${_suffix(s)}'} ${s.kerning} $wide'] ??= pw.Font.ttf(
-        _metrics[key]!.bytes,
+        _fitted(s)?.bytes ?? _metrics[key]!.bytes,
         kerning: kern == null || scale == 1 ? kern : (a, b) => kern(a, b) * scale,
         advance: fit == null || wide == 1
             ? fit?.advance
@@ -280,7 +298,8 @@ class DocxPdfRenderer {
                 final a = fit.advance(r);
                 return a == null ? null : a * wide;
               },
-        widthScale: scale,
+        // Huruf yang sudah disesuaikan tidak perlu dilebarkan lagi.
+        widthScale: _fitted(s) == null ? scale : wide,
       );
     }
     final bold = s.bold, italic = s.italic;
@@ -322,6 +341,30 @@ class DocxPdfRenderer {
   }
 
   TtfParser? _metric(DocxRunStyle s) => _metrics[_fontKey(s)];
+
+  /// Font pengganti yang bentuk hurufnya sudah didekatkan ke font asli dokumen.
+  final Map<String, TtfParser?> _shapes = {};
+  TtfParser? _fitted(DocxRunStyle s) {
+    final fit = _fit(s);
+    if (fit == null) return null;
+    var family = s.family.toLowerCase();
+    if (family == 'cambria math') family = 'cambria';
+    final suffix = _suffix(s), key = _fontKey(s)!;
+    return _shapes.putIfAbsent('$key $family/$suffix', () {
+      // Gaya yang tidak dimiliki fontnya (misalnya Tahoma miring) dibuat dari
+      // gaya biasanya, sama seperti yang dilakukan Word.
+      final own = DocxFontShape.style(family, suffix);
+      final data = DocxFontShape.build(
+        _metrics[key]!,
+        family,
+        own,
+        fit.advance,
+        slant: suffix.contains('i') && !own.contains('i'),
+        embolden: suffix.contains('b') && !own.contains('b'),
+      );
+      return data == null ? null : TtfParser(data);
+    });
+  }
 
   bool _hasGlyph(DocxRunStyle s, int rune) {
     final m = _metric(s);
@@ -388,8 +431,14 @@ class DocxPdfRenderer {
   /// Jarak tambahan di atas huruf supaya garis dasarnya setinggi di Word, em.
   double _lead(DocxRunStyle s) {
     final key = _fontKey(s), fit = _fit(s);
-    if (fit == null) return _leads[key] ?? 0;
-    final m = _metrics[key]!;
+    final m = _metrics[key];
+    if (fit == null || m == null) {
+      final lead = _leads[key] ?? 0;
+      // Font tertanam bisa menulis dua ukuran tinggi yang berbeda; Word memakai
+      // ukuran Windows.
+      if (m == null || !key!.startsWith('emb:')) return lead;
+      return lead + (_ascents[key] ?? 0) - m.ascent / m.unitsPerEm;
+    }
     return fit.ascent + fit.gap - m.ascent / m.unitsPerEm;
   }
 
@@ -564,6 +613,16 @@ class DocxPdfRenderer {
         cur.add(_NoteText(i.number, i.label, i.style));
         continue;
       }
+      if (i is DocxMath) {
+        flushBuf();
+        cur.addAll([for (final m in _formula(i)) _MathText(m, i.style)]);
+        continue;
+      }
+      if (i is _MathText) {
+        flushBuf();
+        cur.add(i);
+        continue;
+      }
       final (text, st) = switch (i) {
         DocxText() => (i.style.caps ? i.text.toUpperCase() : i.text, i.style),
         DocxField() => (_fieldText(i), i.style),
@@ -585,7 +644,7 @@ class DocxPdfRenderer {
     return words;
   }
 
-  double _wordWidth(List<DocxText> w) => w.fold(0.0, (a, t) => a + _width(t.text, t.style));
+  double _wordWidth(List<DocxText> w) => w.fold(0.0, (a, t) => a + (t is _MathText ? t.math.width : _width(t.text, t.style)));
 
   /// Mengisi satu baris selebar [avail] mulai kata ke-[i]; mengembalikan kata
   /// berikutnya dan lebar baris itu.
@@ -667,6 +726,7 @@ class DocxPdfRenderer {
         break;
       }
       final parts = <pw.Widget>[];
+      final before = i;
       for (final (x, end) in free) {
         if (i >= words.length) break;
         final avail = end - x, from = i;
@@ -678,8 +738,14 @@ class DocxPdfRenderer {
         parts.add(_wrapPart(p, line, x, avail, w, justify: p.align == DocxAlign.justify && (!last || w > avail)));
         if (forced) break;
       }
-      lines.add(pw.SizedBox(width: inner, height: step, child: pw.Stack(children: parts)));
-      top += step;
+      // Rumus yang tinggi meninggikan barisnya.
+      final tall = words
+          .sublist(before, i)
+          .expand((w) => w.$1)
+          .whereType<_MathText>()
+          .fold(step, (h, t) => math.max(h, t.math.ascent + t.math.descent + step * 0.25));
+      lines.add(pw.SizedBox(width: inner, height: tall, child: pw.Stack(children: parts)));
+      top += tall;
       lineNo++;
     }
     if (!touched) return null;
@@ -716,7 +782,7 @@ class DocxPdfRenderer {
         spans.add(pw.TextSpan(text: ' ', style: _style(st, 0).copyWith(wordSpacing: factor)));
       }
       for (final t in w) {
-        spans.add(_textSpan(t, t.text, 0, wordSpacing: factor));
+        spans.add(t is _MathText ? _mathSpan(t.math, _size(t.style)) : _textSpan(t, t.text, 0, wordSpacing: factor));
       }
     }
     final width = justify ? avail : natural;
@@ -736,7 +802,7 @@ class DocxPdfRenderer {
 
   /// Jumlah baris paragraf, dipatahkan per kata seperti saat disusun.
   int _estimateLines(DocxParagraph p, double width) {
-    if (p.inlines.any((i) => i is DocxImage || (i is DocxAnchor && i.vFrom == 'line'))) return 1;
+    if (p.inlines.any((i) => i is DocxImage || (i is DocxMath && i.display) || (i is DocxAnchor && i.vFrom == 'line'))) return 1;
     final inner = (width - p.indentLeft - p.indentRight).clamp(20.0, math.max(20.0, width)).toDouble();
     final words = _words(p);
     var lines = 0;
@@ -750,6 +816,7 @@ class DocxPdfRenderer {
   /// Perkiraan tinggi paragraf.
   double _estimate(DocxParagraph p, double width) =>
       _estimateLines(p, width) * _lineTarget(p, p.baseStyle) +
+      p.inlines.whereType<DocxMath>().where((m) => m.display).fold(0.0, (h, m) => h + _formulaHeight(m)) +
       (p.borderTop == null ? 0 : p.borderTop!.width + p.borderTop!.space) +
       (p.borderBottom == null ? 0 : p.borderBottom!.width + p.borderBottom!.space);
 
@@ -818,6 +885,9 @@ class DocxPdfRenderer {
       // Word menambah jarak baris (di atas tinggi tunggal) di bawah gambar.
       final (natural, _) = _lineMetrics(p.baseStyle);
       trailing = _lineTarget(p, p.baseStyle) - natural;
+    } else if (p.inlines.any((i) => i is DocxMath && i.display) &&
+        p.inlines.every((i) => i is DocxAnchor || i is DocxMath || (i is DocxText && i.text.trim().isEmpty))) {
+      (body, trailing) = _formulaBlock(p, inner);
     } else {
       (body, trailing) = _text(p, inner);
     }
@@ -985,7 +1055,7 @@ class DocxPdfRenderer {
 
   /// Garis huruf WordArt, satu daftar per baris teks.
   List<GlyphPath> _artLines(DocxWordArt art) {
-    final font = _metric(art.style);
+    final font = _fitted(art.style) ?? _metric(art.style);
     if (font == null) return const [];
     final reader = GlyphReader(font);
     final upm = font.unitsPerEm;
@@ -1097,6 +1167,8 @@ class DocxPdfRenderer {
   List<pw.InlineSpan> _spans(DocxParagraph p, List<DocxInline> inlines, double width) => [
         for (final i in inlines)
           ...switch (i) {
+            _MathText() => [_mathSpan(i.math, _size(i.style))],
+            DocxMath() => [for (final m in _formula(i)) _mathSpan(m, _size(i.style))],
             DocxText() => [
                 _textSpan(i, (i.style.caps ? i.text.toUpperCase() : i.text).replaceAll('\t', '    '), _extraLine(p, i.style)),
               ],
@@ -1132,8 +1204,8 @@ class DocxPdfRenderer {
         DocxFootnoteRef() => _NoteText(inline.number, inline.label, inline.style),
         _ => inline,
       };
-      if (i is! DocxText) {
-        if (i is DocxImage || (i is DocxAnchor && i.vFrom == 'line')) segments.last.add(i);
+      if (i is! DocxText || i is _MathText) {
+        if (i is DocxImage || i is DocxMath || i is _MathText || (i is DocxAnchor && i.vFrom == 'line')) segments.last.add(i);
         continue;
       }
       if (i is _NoteText) {
@@ -1151,6 +1223,8 @@ class DocxPdfRenderer {
         (w, t) =>
             w +
             switch (t) {
+              _MathText() => t.math.width,
+              DocxMath() => _formula(t).fold(0.0, (w, m) => w + m.width),
               DocxText() => _width(t.style.caps ? t.text.toUpperCase() : t.text, t.style),
               DocxImage() => t.width,
               DocxAnchor() => t.width,
@@ -1252,6 +1326,84 @@ class DocxPdfRenderer {
       children: [stack, pw.Expanded(child: seg(last.$2, wrap: true))],
     );
   }
+
+  // ---------- Rumus ----------
+
+  final Map<DocxMath, List<MathLayout>> _formulas = {};
+
+  /// Rumus yang sudah disusun, dipecah di tempat baris boleh patah.
+  List<MathLayout> _formula(DocxMath m) =>
+      _formulas[m] ??= MathTypesetter(_size(m.style), _color(m.style.color ?? 0xFF000000), _mathFont)
+          .pieces(m.node, display: m.display);
+
+  final Map<String, pw.Font> _mathFonts = {};
+
+  (pw.Font, TtfParser)? _mathFont(int rune, bool italic, bool bold) {
+    final suffix = bold && italic ? 'bi' : bold ? 'b' : italic ? 'i' : 'r';
+    for (final family in const ['caladea', 'libserif', 'libsans', 'carlito']) {
+      if (family == 'caladea') {
+        // Huruf rumus di Word memakai Cambria Math.
+        final m = _fitted(DocxRunStyle(size: 11, family: 'Cambria', font: DocxFontKind.serif, bold: bold, italic: italic));
+        if (m != null && (m.charToGlyphIndexMap[rune] ?? 0) != 0) {
+          return (_mathFonts[suffix] ??= pw.Font.ttf(m.bytes), m);
+        }
+      }
+      final key = '$family-$suffix', m = _metrics[key];
+      if (m != null && (m.charToGlyphIndexMap[rune] ?? 0) != 0) return (_fonts[key]!, m);
+    }
+    return null;
+  }
+
+  pw.WidgetSpan _mathSpan(MathLayout m, double size) {
+    // Pecahan di dalam baris diberi sedikit ruang di atasnya.
+    final w = DocxMathWidget(m, above: m.simple ? 0 : 0.1 * size);
+    return pw.WidgetSpan(child: w, baseline: -w.descent);
+  }
+
+  double _formulaHeight(DocxMath m) =>
+      _formula(m).fold(0.0, (h, x) => math.max(h, x.ascent + x.descent));
+
+  /// Rumus yang berdiri sendiri, dipecah bila lebih lebar dari kolom.
+  (pw.Widget, double) _formulaBlock(DocxParagraph p, double width) {
+    final rows = <pw.Widget>[];
+    for (final m in p.inlines.whereType<DocxMath>()) {
+      // Word menjorokkan baris lanjutan satu inci.
+      final indent = math.min(72.0, width / 4);
+      final lines = <(double, List<MathLayout>)>[(0, [])];
+      var w = 0.0;
+      for (final piece in _formula(m)) {
+        if (w > 0 && w + piece.width > width + 0.1) {
+          lines.add((indent, []));
+          w = indent;
+        }
+        lines.last.$2.add(piece);
+        w += piece.width;
+      }
+      double end((double, List<MathLayout>) l) => l.$2.fold(l.$1, (s, x) => s + x.width);
+      final room = math.max(0.0, width - lines.fold(0.0, (s, l) => math.max(s, end(l))));
+      final start = switch (m.align) { DocxAlign.left => 0.0, DocxAlign.right => room, _ => room / 2 };
+      final (above, below) = _formulaLeading(m);
+      for (final (dx, line) in lines) {
+        final asc = line.fold(0.0, (h, x) => math.max(h, x.ascent)) + above;
+        final desc = line.fold(0.0, (h, x) => math.max(h, x.descent)) + below;
+        rows.add(pw.SizedBox(
+          width: width,
+          height: asc + desc,
+          child: pw.Row(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.SizedBox(width: start + dx),
+              for (final x in line) DocxMathWidget(x, above: asc - x.ascent, below: desc - x.descent),
+            ],
+          ),
+        ));
+      }
+    }
+    return (pw.Column(mainAxisSize: pw.MainAxisSize.min, children: rows), 0);
+  }
+
+  /// Ruang di atas dan di bawah rumus yang berdiri sendiri.
+  (double, double) _formulaLeading(DocxMath m) => (0.132 * _size(m.style), 0.132 * _size(m.style));
 
   // ---------- Tabel ----------
 

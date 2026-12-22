@@ -29,7 +29,10 @@ const List<({String version, String title, List<String> items})> kChangelog = [
       'Garis, warna, dan tinggi baris tabel kini mengikuti gaya tabel di Word, termasuk tabel di dalam tabel.',
       'Dokumen berhuruf Cambria, Georgia, Verdana, Tahoma, Garamond, dan font umum lainnya kini patah di baris yang sama seperti di Word.',
       'Kata yang sebagian tebal atau miring tidak lagi terpotong di tengah kata.',
-      'Kapital kecil, latar warna teks, garis bawah ganda, dan teks tersembunyi kini mengikuti Word. Rumus matematika tampil sebagai teks sebaris.',
+      'Kapital kecil, latar warna teks, garis bawah ganda, dan teks tersembunyi kini mengikuti Word.',
+      'Rumus matematika kini digambar seperti di Word: pecahan bertingkat, akar, pangkat, jumlah, integral, dan matriks.',
+      'SmartArt (bagan organisasi, alur, siklus, dan lainnya) kini ikut tampil dengan warna dan tulisannya.',
+      'Bentuk, tinggi, dan tebal huruf pengganti kini didekatkan ke font asli dokumen, misalnya Georgia, Verdana, dan Garamond.',
     ],
   ),
   (

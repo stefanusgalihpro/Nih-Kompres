@@ -4,8 +4,10 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:image/image.dart' as img;
 import 'package:xml/xml.dart';
+import 'docx_math.dart';
 import 'docx_model.dart';
 
+part 'docx_parser_math.dart';
 part 'docx_parser_shapes.dart';
 part 'docx_parser_table.dart';
 
@@ -599,7 +601,7 @@ class DocxParser {
     var part = <DocxInline>[];
     var firstPart = true;
     DocxParagraph make(List<DocxInline> ins, {required bool isFirst, required bool isLast}) => DocxParagraph(
-          inlines: ins,
+          inlines: label == null ? _soloFormula(ins) : ins,
           align: props.align,
           spaceBefore: isFirst ? props.before : 0,
           spaceAfter: isLast ? props.after : 0,
@@ -710,72 +712,15 @@ class DocxParser {
           final style = _runStyle(_kids(e, 'r').firstOrNull, base);
           final text = e.descendantElements.where((d) => d.name.local == 't').map((d) => d.innerText).join();
           out.add(DocxField(_pageField(_attr(e, 'instr')!)!, style, text));
-        case 'oMath' || 'oMathPara':
-          _math(e, base.copy()..font = 'Cambria', out);
+        case 'oMath':
+          out.add(_formula(e, base));
+        case 'oMathPara':
+          out.addAll(_formulas(e, base));
         case 'hyperlink' || 'ins' || 'moveTo' || 'smartTag' || 'fldSimple' || 'customXml' || 'dir' || 'bdo':
           _inlines(e, base, out);
         case 'sdt':
           final c = _child(e, 'sdtContent');
           if (c != null) _inlines(c, base, out);
-      }
-    }
-  }
-
-  /// Rumus ditulis sebaris: pecahan "(a+b)/c", akar "√(x)", pangkat dan indeks
-  /// sebagai superskrip dan subskrip.
-  void _math(XmlElement e, _RunProps base, List<DocxInline> out) {
-    void put(String s) {
-      if (s.isNotEmpty) out.add(DocxText(s, base.toStyle()));
-    }
-
-    void part(XmlElement parent, String name, {int level = 0}) {
-      final c = _child(parent, name);
-      if (c != null) _math(c, level == 0 ? base : (base.copy()..vertical = level), out);
-    }
-
-    String plain(XmlElement? x) => x == null
-        ? ''
-        : x.descendantElements.where((d) => d.name.local == 't').map((d) => d.innerText).join();
-
-    // Kurung hanya bila isinya lebih dari satu suku.
-    void group(XmlElement parent, String name) {
-      final many = RegExp(r'[+\-−×÷=/ ]').hasMatch(plain(_child(parent, name)));
-      if (many) put('(');
-      part(parent, name);
-      if (many) put(')');
-    }
-
-    for (final c in e.childElements) {
-      final pr = c.childElements.where((x) => x.name.local.endsWith('Pr')).firstOrNull;
-      switch (c.name.local) {
-        case 'r':
-          put(c.childElements.where((x) => x.name.local == 't').map((x) => x.innerText).join());
-        case 'f':
-          group(c, 'num');
-          put('/');
-          group(c, 'den');
-        case 'sSup' || 'sSub' || 'sSubSup' || 'sPre':
-          part(c, 'e');
-          part(c, 'sub', level: -1);
-          part(c, 'sup', level: 1);
-        case 'rad':
-          part(c, 'deg', level: 1);
-          put('√');
-          group(c, 'e');
-        case 'nary':
-          put(_attr(_child(pr, 'chr'), 'val') ?? '∫');
-          part(c, 'sub', level: -1);
-          part(c, 'sup', level: 1);
-          part(c, 'e');
-        case 'd':
-          put(_attr(_child(pr, 'begChr'), 'val') ?? '(');
-          for (final (i, x) in _kids(c, 'e').indexed) {
-            if (i > 0) put(_attr(_child(pr, 'sepChr'), 'val') ?? '|');
-            _math(x, base, out);
-          }
-          put(_attr(_child(pr, 'endChr'), 'val') ?? ')');
-        case final n when !n.endsWith('Pr'):
-          _math(c, base, out);
       }
     }
   }
@@ -932,7 +877,13 @@ class DocxParser {
           if (a == null) {
             // Sebaris dengan teks.
             final effect = _child(_child(c, 'inline'), 'effectExtent');
-            final above = (_num(effect, 't') ?? 0) / 12700, below = (_num(effect, 'b') ?? 0) / 12700;
+            var above = (_num(effect, 't') ?? 0) / 12700, below = (_num(effect, 'b') ?? 0) / 12700;
+            // Untuk SmartArt, Word memakai ruang efek ini hanya sejauh melewati
+            // kaki huruf di barisnya.
+            if (c.descendantElements.any((d) => d.name.local == 'relIds')) {
+              above = 0;
+              below = math.max(0, below - 0.262 * base.size);
+            }
             final i = drawn.image;
             out.add(i != null
                 ? DocxImage(i.bytes, i.width, i.height, spaceTop: above, spaceBottom: below)

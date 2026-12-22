@@ -11,6 +11,11 @@ Kop surat dan header.
 - Paragraf panjang kini bersambung ke halaman berikutnya seperti di Word, tidak lagi pindah utuh dan menyisakan ruang kosong.
 - Tanda tangan dan stempel yang diletakkan di depan atau di belakang teks muncul di tempatnya tanpa menggeser tulisan.
 - Dokumen dengan beberapa bagian, misalnya satu halaman mendatar untuk tabel lebar di tengah laporan, kini memakai ukuran kertas dan header masing-masing bagian.
+- Kotak teks (misalnya catatan berbingkai atau label berwarna) kini ikut tampil, dengan isi, warna, dan bingkainya.
+- Teks yang mengalir di samping gambar atau kotak teks kini tersusun di sampingnya seperti di Word, tidak lagi dipindah ke bawah gambar.
+- Catatan kaki kini tampil di bawah halaman tempat nomornya muncul, lengkap dengan garis pemisahnya.
+- Perataan kiri-kanan kini merapatkan spasi seperti Word, jadi baris patah di kata yang sama.
+- Judul berhuruf Calibri Light kini selebar aslinya di Word.
 
 ## v1.4.0
 Word ke PDF.

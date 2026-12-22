@@ -193,6 +193,8 @@ void main() {
       ('laporan', 6),
       ('tanda_tangan', 1),
       ('multi_bagian', 3),
+      ('bungkus', 2),
+      ('catatan_kaki', 3),
     ]) {
       final (pdf, pages) = await DocxToPdfService.convertBytes(File('test/fixtures/$n.docx').readAsBytesSync(), fonts);
       expect(pdf.length, greaterThan(1000));
@@ -246,5 +248,29 @@ void main() {
     expect(headerText(mb.sections[2]), 'Header bagian 4');
     // Footer nomor halaman diwarisi dari bagian pertama.
     expect(mb.sections.every((s) => s.footerFor(1, 1, false)?.hasPageField ?? false), isTrue);
+  });
+
+  test('kotak teks, teks mengalir di samping gambar, dan catatan kaki', () {
+    final bk = DocxParser.parse(File('test/fixtures/bungkus.docx').readAsBytesSync());
+    final anchors = bk.blocks.whereType<DocxParagraph>().expand((p) => p.inlines.whereType<DocxAnchor>()).toList();
+    expect(anchors, hasLength(3));
+    final boxes = anchors.where((a) => a.box != null).toList();
+    expect(boxes, hasLength(2));
+    // Kotak "Catatan" berbungkus persegi, kotak "PENTING" di depan teks.
+    final note = boxes.firstWhere((a) => a.wrap);
+    expect(note.width, closeTo(150, 0.5));
+    expect(_text(note.box!.blocks.whereType<DocxParagraph>().first), startsWith('Catatan'));
+    final important = boxes.firstWhere((a) => !a.wrap);
+    expect(important.box!.fill, isNotNull);
+    final picture = anchors.firstWhere((a) => a.image != null);
+    expect(picture.wrap, isTrue);
+    expect(picture.distLeft, closeTo(9, 0.1));
+
+    final fn = DocxParser.parse(File('test/fixtures/catatan_kaki.docx').readAsBytesSync());
+    final refs = fn.blocks.whereType<DocxParagraph>().expand((p) => p.inlines.whereType<DocxFootnoteRef>()).toList();
+    expect(refs.map((r) => r.number), List.generate(16, (i) => i + 1));
+    expect(fn.footnotes, hasLength(16));
+    expect(_text(fn.footnotes[3]!.whereType<DocxParagraph>().first), startsWith('3 Sumber 3:'));
+    expect(fn.footnoteSeparator, isNotNull);
   });
 }

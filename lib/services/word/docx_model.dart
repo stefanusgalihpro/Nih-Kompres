@@ -12,11 +12,17 @@ class DocxDocument {
   final double defaultTab;
   /// Huruf yang tertanam di dokumen, kunci 'nama keluarga huruf kecil-r|b|i|bi'.
   final Map<String, Uint8List> embeddedFonts;
+  /// Isi catatan kaki menurut nomornya (1, 2, ...).
+  final Map<int, List<DocxBlock>> footnotes;
+  /// Paragraf garis pemisah catatan kaki (gaya dan spasinya).
+  final DocxParagraph? footnoteSeparator;
   const DocxDocument({
+    this.footnoteSeparator,
     required this.sections,
     this.evenAndOdd = false,
     this.defaultTab = 36,
     this.embeddedFonts = const {},
+    this.footnotes = const {},
   });
 
   /// Kertas bagian pertama.
@@ -79,13 +85,40 @@ class DocxHeaderFooter {
       });
 }
 
-/// Gambar dengan posisi tetap dari pojok kiri atas kertas.
+/// Gambar atau kotak teks dengan posisi tetap dari pojok kiri atas kertas.
 class DocxFloat {
-  final DocxImage image;
+  final DocxImage? image;
+  final DocxTextBox? box;
   final double x, y;
   /// Di belakang teks.
   final bool behind;
-  const DocxFloat(this.image, this.x, this.y, {this.behind = false});
+  const DocxFloat(this.image, this.x, this.y, {this.behind = false, this.box});
+  double get width => box?.width ?? image!.width;
+  double get height => box?.height ?? image!.height;
+}
+
+/// Kotak teks: isi paragraf/tabel di dalam bingkai berukuran tetap.
+class DocxTextBox {
+  final List<DocxBlock> blocks;
+  final double width, height;
+  final int? fill;
+  /// Tebal bingkai (0 tanpa bingkai) dan warnanya.
+  final double line;
+  final int lineColor;
+  /// Jarak isi dari tepi kotak.
+  final double insetLeft, insetTop, insetRight, insetBottom;
+  const DocxTextBox({
+    required this.blocks,
+    required this.width,
+    required this.height,
+    this.fill,
+    this.line = 0,
+    this.lineColor = 0xFF000000,
+    this.insetLeft = 7.2,
+    this.insetTop = 3.6,
+    this.insetRight = 7.2,
+    this.insetBottom = 3.6,
+  });
 }
 
 /// Garis tepi paragraf (atas/bawah).
@@ -249,8 +282,21 @@ class DocxImage extends DocxInline {
 
 /// Gambar mengambang di isi dokumen (di depan atau di belakang teks),
 /// misalnya tanda tangan atau stempel. Tidak mendorong teks.
+/// Nomor rujukan catatan kaki di teks.
+class DocxFootnoteRef extends DocxInline {
+  final int number;
+  final DocxRunStyle style;
+  const DocxFootnoteRef(this.number, this.style);
+}
+
 class DocxAnchor extends DocxInline {
-  final DocxImage image;
+  /// Gambar, atau null bila ini kotak teks ([box]).
+  final DocxImage? image;
+  final DocxTextBox? box;
+  /// Teks mengalir di sampingnya (bungkus persegi/ketat), bukan menumpuk.
+  final bool wrap;
+  /// Jarak teks dari tepi gambar.
+  final double distLeft, distRight, distTop, distBottom;
   /// Acuan mendatar: 'page', 'margin', 'column', 'leftMargin', 'rightMargin'.
   final String hFrom;
   /// Acuan tegak: 'page', 'margin', 'topMargin', 'paragraph', 'line'.
@@ -261,7 +307,21 @@ class DocxAnchor extends DocxInline {
   final String? hAlign, vAlign;
   final bool behind;
   const DocxAnchor(this.image,
-      {this.hFrom = 'column', this.vFrom = 'paragraph', this.x, this.y, this.hAlign, this.vAlign, this.behind = false});
+      {this.hFrom = 'column',
+      this.vFrom = 'paragraph',
+      this.x,
+      this.y,
+      this.hAlign,
+      this.vAlign,
+      this.behind = false,
+      this.box,
+      this.wrap = false,
+      this.distLeft = 0,
+      this.distRight = 0,
+      this.distTop = 0,
+      this.distBottom = 0});
+  double get width => box?.width ?? image!.width;
+  double get height => box?.height ?? image!.height;
 }
 
 /// Nomor halaman (PAGE) atau jumlah halaman (NUMPAGES).

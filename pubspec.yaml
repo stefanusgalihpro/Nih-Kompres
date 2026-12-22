@@ -32,6 +32,11 @@ dependencies:
   flutter_svg: ^2.6.0
   crypto: ^3.0.8
 
+# Salinan paket pdf dengan perapatan spasi ala Word (lihat THIRD_PARTY.md).
+dependency_overrides:
+  pdf:
+    path: third_party/pdf
+
 dev_dependencies:
   integration_test:
     sdk: flutter

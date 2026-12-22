@@ -24,6 +24,14 @@ class DocxPdfRenderer {
   final Map<String, double> _ascents = {};
   /// Nomor halaman dan jumlah halaman saat menyusun header/footer.
   int? _pageNo, _pageCount;
+  /// Catatan kaki: halaman (nomor dokumen) tempat nomornya tampil, dari
+  /// susunan sebelumnya, dan yang tercatat pada susunan sekarang.
+  Map<int, int> _footnotePage = {};
+  Map<int, int> _footnoteSeen = {};
+  /// Catatan yang terdorong ke halaman berikutnya bersama nomornya: ruangnya
+  /// tetap dipesan (tak terlihat) di halaman semula agar nomornya tidak
+  /// kembali naik, seperti Word memindahkan baris yang tidak muat.
+  final Map<int, int> _footnoteReserve = {};
   /// Kertas bagian yang sedang disusun.
   DocxPage _page = const DocxPage();
   /// Widget isi pertama di tiap halaman (untuk aturan spasi di awal halaman).
@@ -76,12 +84,29 @@ class DocxPdfRenderer {
 
   /// Mengembalikan isi PDF dan jumlah halamannya.
   Future<(Uint8List, int)> render() async {
-    final pdf = pw.Document(creator: 'Nih Kompress', producer: 'Nih Kompress');
-    for (final section in doc.sections) {
-      _addSection(pdf, section);
+    final first = pw.Document(creator: 'Nih Kompress', producer: 'Nih Kompress');
+    // Spasi teks rata kiri-kanan boleh dirapatkan seperti di Word.
+    pw.RichText.justifyCompression = true;
+    try {
+      // Catatan kaki menempati bawah halaman tempat nomornya muncul, dan
+      // ruangnya menggeser isi: susun ulang sampai letaknya tetap.
+      for (var pass = 0;; pass++) {
+        final pdf = pass == 0 ? first : pw.Document(creator: 'Nih Kompress', producer: 'Nih Kompress');
+        _footnoteSeen = {};
+        for (final section in doc.sections) {
+          _addSection(pdf, section);
+        }
+        final bytes = await pdf.save();
+        final stable = _footnoteSeen.length == _footnotePage.length &&
+            _footnoteSeen.entries.every((e) => _footnotePage[e.key] == e.value);
+        if (doc.footnotes.isEmpty || stable || pass >= 8) {
+          return (bytes, pdf.document.pdfPageList.pages.length);
+        }
+        _footnotePage = _nextFootnotePages();
+      }
+    } finally {
+      pw.RichText.justifyCompression = false;
     }
-    final bytes = await pdf.save();
-    return (bytes, pdf.document.pdfPageList.pages.length);
   }
 
   /// Satu bagian dokumen: kertas, margin, dan header/footer sendiri,
@@ -130,11 +155,99 @@ class DocxPdfRenderer {
       ),
       header: (ctx) =>
           _headerFooterArea(page, headerOf(ctx), ctx, where(ctx).$2, page.marginTop - headerTop, top: true),
-      footer: (ctx) =>
-          _headerFooterArea(page, footerOf(ctx), ctx, where(ctx).$2, page.marginBottom - footerBottom, top: false),
+      footer: (ctx) {
+        final area =
+            _headerFooterArea(page, footerOf(ctx), ctx, where(ctx).$2, page.marginBottom - footerBottom, top: false);
+        final notes = _footnoteArea(page, ctx.pageNumber);
+        if (notes == null) return area;
+        return pw.Column(
+          mainAxisSize: pw.MainAxisSize.min,
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [notes, area],
+        );
+      },
       maxPages: 2000,
       build: (_) => content,
     ));
+  }
+
+  /// Garis pemisah dan catatan kaki halaman ini, tepat di atas margin bawah.
+  pw.Widget? _footnoteArea(DocxPage page, int pageNumber) {
+    final numbers = [
+      for (final e in _footnotePage.entries)
+        if (e.value == pageNumber && doc.footnotes.containsKey(e.key)) e.key,
+    ]..sort();
+    final reserved = [
+      for (final e in _footnoteReserve.entries)
+        if (e.value == pageNumber && _footnotePage[e.key] != pageNumber && doc.footnotes.containsKey(e.key)) e.key,
+    ]..sort();
+    if (numbers.isEmpty && reserved.isEmpty) return null;
+    _page = page;
+    final sep = doc.footnoteSeparator;
+    final sepStyle = sep?.baseStyle ?? const DocxRunStyle(size: 11);
+    final sepHeight = sep == null ? _lineMetrics(sepStyle).$1 : _lineTarget(sep, sepStyle);
+    // Garis Word: 144 pt, sedikit di atas garis dasar baris pemisah.
+    final ascent = (_ascents[_fontKey(sepStyle)] ?? 0.9) * _size(sepStyle);
+    final lineCenter = (ascent - 0.205 * _size(sepStyle)).clamp(0.4, sepHeight - 0.4).toDouble();
+    return pw.Column(
+      mainAxisSize: pw.MainAxisSize.min,
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.SizedBox(
+          height: sepHeight,
+          child: pw.Stack(children: [
+            pw.Positioned(
+              left: 0,
+              top: lineCenter - 0.375,
+              child: pw.Container(width: math.min(144, page.contentWidth), height: 0.75, color: PdfColors.black),
+            ),
+          ]),
+        ),
+        for (final n in numbers) ..._blocks(doc.footnotes[n]!, page.contentWidth),
+      ],
+    ).let((area) {
+      if (reserved.isEmpty) return area;
+      final hidden = _Hidden(pw.Column(
+        mainAxisSize: pw.MainAxisSize.min,
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [for (final n in reserved) ..._blocks(doc.footnotes[n]!, page.contentWidth)],
+      ));
+      return numbers.isEmpty
+          ? _Hidden(pw.Column(mainAxisSize: pw.MainAxisSize.min, children: [area, hidden]))
+          : pw.Column(
+              mainAxisSize: pw.MainAxisSize.min,
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [hidden, area],
+            );
+    });
+  }
+
+  /// Halaman ini memuat (atau memesan ruang) catatan kaki.
+  bool _hasFootnotes(int pageNumber) =>
+      _footnotePage.values.contains(pageNumber) || _footnoteReserve.values.contains(pageNumber);
+
+  /// Letak catatan kaki untuk susunan berikutnya. Catatan yang nomornya
+  /// terdorong ke halaman berikut diuji satu per satu (terkecil dulu); bila
+  /// hanya catatan terakhir halaman itu yang terdorong, berarti ia memang tidak
+  /// muat bersama barisnya: ruangnya dipesan dan ia pindah bersama barisnya.
+  Map<int, int> _nextFootnotePages() {
+    final next = Map.of(_footnoteSeen);
+    final pushed = <int, List<int>>{};
+    for (final e in _footnoteSeen.entries) {
+      final before = _footnotePage[e.key];
+      if (before != null && e.value > before) (pushed[before] ??= []).add(e.key);
+    }
+    for (final MapEntry(key: page, value: list) in pushed.entries) {
+      list.sort();
+      final assigned = [for (final e in _footnotePage.entries) if (e.value == page) e.key];
+      final last = assigned.reduce(math.max);
+      if (list.length == 1 && list.first == last) {
+        _footnoteReserve[last] = page;
+      } else {
+        next[list.first] = page;
+      }
+    }
+    return next;
   }
 
   pw.Widget _headerFooterArea(DocxPage page, DocxHeaderFooter? hf, pw.Context ctx, int number, double minHeight,
@@ -164,7 +277,7 @@ class DocxPdfRenderer {
     return pw.FullPage(
       ignoreMargins: true,
       child: pw.Stack(children: [
-        for (final f in items) pw.Positioned(left: f.x, top: f.y, child: _imageWidget(f.image, page.width)),
+        for (final f in items) pw.Positioned(left: f.x, top: f.y, child: _shape(f.image, f.box, page.width)),
       ]),
     );
   }
@@ -245,9 +358,17 @@ class DocxPdfRenderer {
     var w = 0.0;
     for (final r in text.runes) {
       final g = m.charToGlyphIndexMap[r] ?? 0;
-      w += (m.glyphInfoMap[g]?.advanceWidth ?? 0.5) * size + s.spacing;
+      w += (m.glyphInfoMap[g]?.advanceWidth ?? 0.5) * size + _tracking(s);
     }
     return w;
+  }
+
+  /// Jarak antarhuruf. Calibri Light (huruf judul bawaan Word) 1,3% lebih
+  /// sempit dari Carlito secara merata (0,006 em per huruf, diukur dari
+  /// huruf aslinya), jadi dirapatkan supaya baris judul patah sama.
+  double _tracking(DocxRunStyle s) {
+    final light = s.family.toLowerCase() == 'calibri light' && !(_fontKey(s)?.startsWith('emb:') ?? false);
+    return s.spacing + (light ? -0.006 * _size(s) : 0);
   }
 
   static double _size(DocxRunStyle s) => s.vertical != 0 ? s.size * 0.65 : s.size;
@@ -271,7 +392,7 @@ class DocxPdfRenderer {
       decoration: decorations.isEmpty ? null : pw.TextDecoration.combine(decorations),
       background: s.highlight == null ? null : pw.BoxDecoration(color: _color(s.highlight!)),
       lineSpacing: lineSpacing,
-      letterSpacing: s.spacing == 0 ? null : s.spacing,
+      letterSpacing: _tracking(s) == 0 ? null : _tracking(s),
     );
   }
 
@@ -310,6 +431,10 @@ class DocxPdfRenderer {
     var pendingAfter = 0.0;
     var afterBreak = false;
     List<pw.Widget>? frame;
+    // Gambar/kotak bungkus persegi yang masih menjorok ke paragraf berikutnya.
+    var obstacles = <_Obstacle>[];
+    List<_Obstacle> moved(List<_Obstacle> list, double dy) =>
+        [for (final o in list) if (o.bottom - dy > 0) _Obstacle(o.left, o.right, o.top - dy, o.bottom - dy)];
     void gap(double h, [double atTop = 0]) {
       if (h <= 0) return;
       out.add(flow ? _Gap(this, h, atTop) : pw.SizedBox(height: h));
@@ -323,6 +448,7 @@ class DocxPdfRenderer {
           if (!inCell) out.add(pw.NewPage());
           pendingAfter = 0;
           afterBreak = true;
+          obstacles = [];
         case DocxParagraph() when !flow && b.frame && index + 1 < blocks.length && blocks[index + 1] is DocxParagraph:
           // Bingkai digambar menumpuk pada paragraf berikutnya.
           frame = _paragraph(b, width);
@@ -339,7 +465,10 @@ class DocxPdfRenderer {
           final g = afterBreak ? 0.0 : math.max(b.spaceBefore, pendingAfter);
           // Word juga menghapus spasi "sebelum" di awal halaman baru.
           const atTop = 0.0;
-          final widgets = _paragraph(b, width, flow: flow);
+          final own = _ownObstacles(b, width);
+          final here = [...moved(obstacles, g), ...own];
+          final widgets = _paragraph(b, width, flow: flow, obstacles: here);
+          obstacles = moved(here, _lastHeight);
           final keep = flow && (b.keepNext || b.keepLines) && _estimate(b, width) < _bodyHeight * 0.6;
           if (keep) {
             final need = b.keepNext ? _needAfter(blocks, index, width, 0) : 0.0;
@@ -353,6 +482,7 @@ class DocxPdfRenderer {
           afterBreak = false;
         case DocxTable():
           gap(pendingAfter);
+          obstacles = [];
           out.addAll(_table(b, width));
           pendingAfter = 0;
           afterBreak = false;
@@ -367,6 +497,186 @@ class DocxPdfRenderer {
             ? w
             : _Track(this, w),
     ];
+  }
+
+  /// Tinggi (perkiraan) paragraf terakhir yang disusun [_paragraph].
+  double _lastHeight = 0;
+
+  /// Gambar/kotak bungkus persegi milik paragraf ini, dalam koordinat area
+  /// teks (x dari tepi kiri area, y dari atas paragraf).
+  List<_Obstacle> _ownObstacles(DocxParagraph p, double width) {
+    final out = <_Obstacle>[];
+    for (final a in p.inlines.whereType<DocxAnchor>()) {
+      if (!a.wrap || a.vFrom != 'paragraph') continue;
+      final (start, size) = switch (a.hFrom) {
+        'page' => (-_page.marginLeft, _page.width),
+        'leftMargin' || 'insideMargin' => (-_page.marginLeft, _page.marginLeft),
+        'rightMargin' || 'outsideMargin' => (width, _page.marginRight),
+        _ => (0.0, width),
+      };
+      final x = start +
+          (a.x ??
+              switch (a.hAlign) {
+                'center' => (size - a.width) / 2,
+                'right' || 'outside' => size - a.width,
+                _ => 0.0,
+              });
+      final y = a.y ?? 0;
+      out.add(_Obstacle(x - a.distLeft, x + a.width + a.distRight, y - a.distTop, y + a.height + a.distBottom));
+    }
+    return out;
+  }
+
+  /// Menyusun baris paragraf yang bersebelahan dengan gambar/kotak bungkus
+  /// persegi: tiap baris memakai ruang kosong terlebar di sampingnya, rata
+  /// kiri-kanan dihitung sendiri. Sisa paragraf di bawahnya disusun biasa.
+  /// Null bila paragraf tidak bersinggungan atau berisi tab.
+  List<pw.Widget>? _wrapAround(DocxParagraph p, double inner, List<_Obstacle> obstacles) {
+    if (p.inlines.any((i) => i is DocxImage || (i is DocxText && i.text.contains('\t')))) return null;
+    final texts = p.inlines.whereType<DocxText>().toList();
+    final style = texts.isEmpty ? p.baseStyle : texts.first.style;
+    final step = _lineTarget(p, style);
+    final estimate = _lastHeight;
+    final relevant = [for (final o in obstacles) if (o.top < estimate && o.bottom > 0) o];
+    if (relevant.isEmpty) return null;
+
+    // Pecah menjadi kata (bisa berisi beberapa gaya) dan tanda ganti baris.
+    final words = <List<DocxText>>[];
+    final forced = <bool>[];
+    var cur = <DocxText>[];
+    final buf = StringBuffer();
+    DocxRunStyle? bufStyle;
+    void flushBuf() {
+      if (buf.isNotEmpty) cur.add(DocxText(buf.toString(), bufStyle!));
+      buf.clear();
+    }
+
+    void endWord({bool newline = false}) {
+      flushBuf();
+      if (cur.isNotEmpty || newline) {
+        words.add(cur);
+        forced.add(newline);
+      }
+      cur = [];
+    }
+
+    for (final i in p.inlines) {
+      final (text, st) = switch (i) {
+        DocxText() => (i.style.caps ? i.text.toUpperCase() : i.text, i.style),
+        DocxField() => (_fieldText(i), i.style),
+        DocxFootnoteRef() => ('${i.number}', i.style),
+        _ => ('', p.baseStyle),
+      };
+      for (final ch in text.split('')) {
+        if (bufStyle != st) flushBuf();
+        bufStyle = st;
+        if (ch == ' ') {
+          endWord();
+        } else if (ch == '\n') {
+          endWord(newline: true);
+        } else {
+          buf.write(ch);
+        }
+      }
+    }
+    endWord();
+
+    double wordWidth(List<DocxText> w) => w.fold(0.0, (a, t) => a + _width(t.text, t.style));
+    double spaceOf(List<DocxText> w) => _width(' ', w.isEmpty ? style : w.last.style);
+    final lowest = relevant.map((o) => o.bottom).reduce(math.max);
+    final firstIndent = p.listLabel == null && p.firstLine > 0 ? p.firstLine : 0.0;
+
+    final lines = <pw.Widget>[];
+    var top = 0.0;
+    var i = 0;
+    var lineNo = 0;
+    while (i < words.length && lowest > top) {
+      // Ruang kosong terlebar di baris ini.
+      var free = [(lineNo == 0 ? firstIndent : 0.0, inner)];
+      for (final o in relevant) {
+        // Word: setiap baris yang bersinggungan sedikit pun ikut menyamping.
+        if (o.bottom <= top || o.top >= top + step) continue;
+        final l = o.left - p.indentLeft, r = o.right - p.indentLeft;
+        free = [
+          for (final (a, b) in free) ...[
+            if (l > a) (a, math.min(b, l)),
+            if (r < b) (math.max(a, r), b),
+          ],
+        ].where((f) => f.$2 > f.$1).toList();
+      }
+      final (x, end) = free.isEmpty ? (0.0, 0.0) : free.reduce((a, b) => (b.$2 - b.$1) > (a.$2 - a.$1) ? b : a);
+      final avail = end - x;
+      if (avail < 24) {
+        lines.add(pw.SizedBox(height: step));
+        top += step;
+        continue;
+      }
+      final line = <List<DocxText>>[];
+      var w = 0.0;
+      while (i < words.length) {
+        final ww = wordWidth(words[i]);
+        final sp = line.isEmpty ? 0.0 : spaceOf(line.last);
+        // Rata kiri-kanan: spasi boleh dirapatkan seperti di Word.
+        final allowance = p.align == DocxAlign.justify ? math.min(0.25 * sp * line.length, 0.4 * ww) : 0.0;
+        if (line.isNotEmpty && w + sp + ww > avail + 0.01 + allowance) break;
+        line.add(words[i]);
+        w += sp + ww;
+        i++;
+        if (forced[i - 1]) break;
+      }
+      final last = i >= words.length || forced[i - 1];
+      lines.add(_wrapLine(p, line, x, avail, w, inner, step, justify: p.align == DocxAlign.justify && (!last || w > avail)));
+      top += step;
+      lineNo++;
+    }
+    // Sisa paragraf dengan lebar penuh.
+    if (i < words.length) {
+      final rest = <DocxInline>[];
+      for (var k = i; k < words.length; k++) {
+        rest.addAll(words[k]);
+        if (k + 1 < words.length) rest.add(DocxText(forced[k] ? '\n' : ' ', words[k].isEmpty ? style : words[k].last.style));
+      }
+      lines.add(_rich(p, rest, inner));
+      _lastHeight = top + (estimate - top).clamp(step, 100000);
+    } else {
+      _lastHeight = top;
+    }
+    return lines;
+  }
+
+  pw.Widget _wrapLine(DocxParagraph p, List<List<DocxText>> words, double x, double avail, double natural,
+      double inner, double step,
+      {required bool justify}) {
+    final spaces = words.length - 1;
+    final spaceW = _width(' ', words.isEmpty || words.first.isEmpty ? p.baseStyle : words.first.first.style);
+    final factor = justify && spaces > 0 && spaceW > 0 ? 1 + (avail - natural) / spaces / spaceW : 1.0;
+    final spans = <pw.InlineSpan>[];
+    for (final (k, w) in words.indexed) {
+      if (k > 0) {
+        final st = words[k - 1].isEmpty ? p.baseStyle : words[k - 1].last.style;
+        spans.add(pw.TextSpan(text: ' ', style: _style(st, 0).copyWith(wordSpacing: factor)));
+      }
+      for (final t in w) {
+        spans.add(pw.TextSpan(text: t.text, style: _style(t.style, 0).copyWith(wordSpacing: factor)));
+      }
+    }
+    final width = justify ? avail : natural;
+    final left = switch (p.align) {
+      DocxAlign.center => x + (avail - natural) / 2,
+      DocxAlign.right => x + avail - natural,
+      _ => x,
+    };
+    return pw.SizedBox(
+      width: inner,
+      height: step,
+      child: pw.Stack(children: [
+        pw.Positioned(
+          left: left,
+          top: 0,
+          child: pw.SizedBox(width: width + 1, child: pw.RichText(softWrap: false, text: pw.TextSpan(children: spans))),
+        ),
+      ]),
+    );
   }
 
   double get _bodyHeight => _page.height - _page.marginTop - _page.marginBottom;
@@ -420,7 +730,7 @@ class DocxPdfRenderer {
     }
   }
 
-  List<pw.Widget> _paragraph(DocxParagraph p, double width, {bool flow = false}) {
+  List<pw.Widget> _paragraph(DocxParagraph p, double width, {bool flow = false, List<_Obstacle> obstacles = const []}) {
     // Spasi sebelum/sesudah diatur oleh [_blocks].
     final out = <pw.Widget>[];
     final inner = (width - p.indentLeft - p.indentRight).clamp(20.0, width).toDouble();
@@ -428,9 +738,21 @@ class DocxPdfRenderer {
     // Paket pdf tidak menambah jarak baris setelah baris terakhir; Word ya.
     var trailing = 0.0;
     final images = p.inlines.whereType<DocxImage>().toList();
-    final onlyImages = images.isNotEmpty &&
-        p.inlines.every((i) => i is DocxImage || (i is DocxText && i.text.trim().isEmpty));
-    if (p.inlines.isEmpty || (p.isEmpty && images.isEmpty)) {
+    final lineBoxes = p.inlines.whereType<DocxAnchor>().where((a) => a.vFrom == 'line').toList();
+    final onlyImages = (images.isNotEmpty || lineBoxes.isNotEmpty) &&
+        p.inlines.every((i) =>
+            i is DocxImage || (i is DocxAnchor && i.vFrom == 'line') || (i is DocxText && i.text.trim().isEmpty));
+    _lastHeight = _estimate(p, width);
+    List<pw.Widget>? wrapped;
+    if (obstacles.isNotEmpty && !onlyImages) wrapped = _wrapAround(p, inner, obstacles);
+    // Isi kotak teks disusun lewat [_paragraph] juga; simpan tinggi paragraf ini.
+    final height = _lastHeight;
+    if (wrapped != null) {
+      body = pw.SizedBox();
+      // Sisa paragraf (lebar penuh) tetap mendapat jarak baris di bawah baris
+      // terakhirnya, seperti paragraf biasa.
+      if (wrapped.last is pw.RichText) trailing = _text(p, inner).$2;
+    } else if (p.inlines.isEmpty || (p.isEmpty && images.isEmpty && lineBoxes.isEmpty)) {
       body = pw.SizedBox(height: _lineTarget(p, p.baseStyle));
     } else if (onlyImages) {
       body = pw.Wrap(
@@ -440,7 +762,13 @@ class DocxPdfRenderer {
           _ => pw.WrapAlignment.start,
         },
         spacing: 4,
-        children: [for (final i in images) _imageWidget(i, inner)],
+        children: [
+          for (final i in p.inlines)
+            if (i is DocxImage)
+              _imageWidget(i, inner)
+            else if (i is DocxAnchor && i.vFrom == 'line')
+              _shape(i.image, i.box, inner),
+        ],
       );
       // Word menambah jarak baris (di atas tinggi tunggal) di bawah gambar.
       final (natural, _) = _lineMetrics(p.baseStyle);
@@ -485,12 +813,12 @@ class DocxPdfRenderer {
         p.widowControl &&
         body is pw.RichText &&
         texts.isNotEmpty &&
-        p.inlines.every((i) => i is DocxText || i is DocxField || i is DocxAnchor) &&
+        p.inlines.every((i) => i is DocxText || i is DocxField || i is DocxFootnoteRef || i is DocxAnchor) &&
         texts.every((t) => t.style.size == texts.first.style.size && t.style.vertical == 0);
     final style = uniform ? texts.first.style : p.baseStyle;
     final anchors = [
       for (final a in p.inlines.whereType<DocxAnchor>())
-        (a, pw.Image(pw.MemoryImage(a.image.bytes), width: a.image.width, height: a.image.height, fit: pw.BoxFit.fill)),
+        if (a.vFrom != 'line') (a, _shape(a.image, a.box, width)),
     ];
     final indent = _Indent(
       page: _page,
@@ -504,16 +832,65 @@ class DocxPdfRenderer {
       widow: uniform,
       step: _lineTarget(p, style),
       extra: _extraLine(p, style),
+      after: trailing + p.spaceAfter,
       child: body is pw.SpanningWidget ? body : _Wrap(body),
     );
-    out.add(p.shadingColor == null ? indent : pw.Container(color: _color(p.shadingColor!), child: indent));
+    if (wrapped != null) {
+      // Baris di samping gambar/kotak disusun satu per satu; sisa paragraf
+      // (bila ada) memakai lebar penuh.
+      // Gambar di belakang teks digambar bersama baris pertama, yang di depan
+      // bersama baris terakhir supaya menutupi semua baris.
+      var shift = 0.0;
+      for (final (k, line) in wrapped.indexed) {
+        final last = k == wrapped.length - 1;
+        out.add(_Indent(
+          page: _page,
+          anchors: k == 0 || last ? anchors : const [],
+          anchorShift: shift,
+          anchorLayer: k == 0 && last ? null : (k == 0 ? true : false),
+          left: left,
+          right: right,
+          label: k == 0 ? labelWidget : null,
+          labelOffset: p.hanging,
+          flow: flow ? this : null,
+          child: line is pw.SpanningWidget ? line : _Wrap(line),
+        ));
+        if (line is pw.SizedBox) shift += line.height ?? 0;
+      }
+    } else {
+      out.add(p.shadingColor == null ? indent : pw.Container(color: _color(p.shadingColor!), child: indent));
+    }
     if (trailing > 0) out.add(flow ? _Gap(this, trailing, 0) : pw.SizedBox(height: trailing));
     if (p.borderBottom case final b?) {
       out
         ..add(pw.SizedBox(height: b.space))
         ..add(border(b));
     }
+    _lastHeight = height;
     return out;
+  }
+
+  /// Gambar atau kotak teks berukuran tetap.
+  pw.Widget _shape(DocxImage? image, DocxTextBox? box, double maxWidth) {
+    if (box == null) {
+      return pw.Image(pw.MemoryImage(image!.bytes), width: image.width, height: image.height, fit: pw.BoxFit.fill);
+    }
+    final innerW = (box.width - box.insetLeft - box.insetRight).clamp(10.0, 2000.0).toDouble();
+    return pw.Container(
+      width: box.width,
+      height: box.height,
+      decoration: pw.BoxDecoration(
+        color: box.fill == null ? null : _color(box.fill!),
+        border: box.line > 0 ? pw.Border.all(width: box.line, color: _color(box.lineColor)) : null,
+      ),
+      padding: pw.EdgeInsets.fromLTRB(box.insetLeft, box.insetTop, box.insetRight, box.insetBottom),
+      alignment: pw.Alignment.topLeft,
+      child: pw.Column(
+        mainAxisSize: pw.MainAxisSize.min,
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: _blocks(box.blocks, innerW, inCell: true),
+      ),
+    );
   }
 
   pw.Widget _imageWidget(DocxImage i, double maxWidth) {
@@ -595,6 +972,14 @@ class DocxPdfRenderer {
           spans.add(pw.WidgetSpan(child: _imageWidget(i, width)));
         case DocxField():
           spans.add(pw.TextSpan(text: _fieldText(i), style: _style(i.style, _extraLine(p, i.style))));
+        case DocxFootnoteRef():
+          // Nomor catatan kaki; halamannya dicatat saat digambar.
+          spans.add(pw.TextSpan(
+            text: '${i.number}',
+            style: _style(i.style, _extraLine(p, i.style)),
+            baseline: i.style.vertical == 1 ? i.style.size * 0.33 : (i.style.vertical == -1 ? -i.style.size * 0.12 : 0),
+            annotation: _FootnoteMark(this, i.number),
+          ));
         case DocxAnchor() || DocxInlineBreak():
           break;
       }
@@ -612,7 +997,11 @@ class DocxPdfRenderer {
     // Kumpulkan segmen di antara tab.
     final segments = <List<DocxText>>[[]];
     for (final inline in line) {
-      final i = inline is DocxField ? DocxText(_fieldText(inline), inline.style) : inline;
+      final i = switch (inline) {
+        DocxField() => DocxText(_fieldText(inline), inline.style),
+        DocxFootnoteRef() => DocxText('${inline.number}', inline.style),
+        _ => inline,
+      };
       if (i is! DocxText) continue;
       final parts = i.text.split('\t');
       for (var k = 0; k < parts.length; k++) {
@@ -737,7 +1126,8 @@ class DocxPdfRenderer {
         final inner = w - 10.8;
         cells.add(pw.Container(
           color: c.fill == null ? null : _color(c.fill!),
-          padding: const pw.EdgeInsets.symmetric(horizontal: 5.4, vertical: 0.5),
+          // Garis tabel menambah tinggi baris setebal garisnya, seperti di Word.
+          padding: pw.EdgeInsets.symmetric(horizontal: 5.4, vertical: t.borders ? 0.5 : 0),
           child: c.mergedContinue
               ? pw.SizedBox()
               : pw.Column(
@@ -757,6 +1147,49 @@ class DocxPdfRenderer {
     }
     return out;
   }
+}
+
+/// Memakan tempat seperti [child] tanpa menggambarnya.
+class _Hidden extends pw.StatelessWidget {
+  final pw.Widget child;
+  _Hidden(this.child);
+
+  @override
+  pw.Widget build(pw.Context context) => _HiddenBox(child);
+}
+
+class _HiddenBox extends pw.Widget {
+  final pw.Widget child;
+  _HiddenBox(this.child);
+
+  @override
+  void layout(pw.Context context, pw.BoxConstraints constraints, {bool parentUsesSize = false}) {
+    child.layout(context, constraints, parentUsesSize: true);
+    box = PdfRect(0, 0, child.box!.width, child.box!.height);
+  }
+}
+
+extension<T> on T {
+  R let<R>(R Function(T) f) => f(this);
+}
+
+/// Mencatat halaman tempat nomor catatan kaki digambar.
+class _FootnoteMark extends pw.PaintObserver {
+  final DocxPdfRenderer renderer;
+  final int number;
+  _FootnoteMark(this.renderer, this.number);
+
+  @override
+  void observe(pw.Context context, PdfRect box) {
+    renderer._footnoteSeen.putIfAbsent(number, () => context.pageNumber);
+  }
+}
+
+/// Area yang tidak boleh diisi teks: x dari tepi kiri area teks, y dari
+/// atas paragraf.
+class _Obstacle {
+  final double left, right, top, bottom;
+  const _Obstacle(this.left, this.right, this.top, this.bottom);
 }
 
 /// Menggambar [child] dengan geseran [dy] dari bawah kotak induk.
@@ -876,7 +1309,7 @@ class _NoContext extends pw.WidgetContext {
 
 /// Indentasi kiri/kanan yang tetap bisa bersambung ke halaman berikutnya,
 /// dengan label daftar ("1.", "•") yang menggantung di kiri baris pertama.
-class _Indent extends pw.Widget with pw.SpanningWidget {
+class _Indent extends pw.Widget with pw.SpanningWidget implements pw.TrailingSpace {
   final double left, right, labelOffset, firstLine;
   final pw.Widget? label;
   final pw.SpanningWidget child;
@@ -887,8 +1320,15 @@ class _Indent extends pw.Widget with pw.SpanningWidget {
   final bool widow;
   final double step, extra;
   /// Gambar mengambang milik paragraf ini dan ukuran kertasnya.
-  final List<(DocxAnchor, pw.Image)> anchors;
+  final List<(DocxAnchor, pw.Widget)> anchors;
   final DocxPage page;
+  /// Untuk baris paragraf yang disusun satu per satu: jarak baris ini dari
+  /// atas paragraf, dan lapisan yang digambar (true belakang, false depan).
+  final double anchorShift;
+  final bool? anchorLayer;
+  /// Spasi di bawah paragraf; di halaman bercatatan kaki Word ikut
+  /// menghitungnya saat menentukan paragraf muat atau tidak.
+  final double after;
   bool _labelPainted = false;
   bool _anchorsPainted = false;
   bool _empty = false;
@@ -896,6 +1336,9 @@ class _Indent extends pw.Widget with pw.SpanningWidget {
   _Indent({
     this.anchors = const [],
     this.page = const DocxPage(),
+    this.anchorShift = 0,
+    this.anchorLayer,
+    this.after = 0,
     required this.left,
     required this.right,
     required this.child,
@@ -914,7 +1357,19 @@ class _Indent extends pw.Widget with pw.SpanningWidget {
     final maxW = constraints.maxWidth.isFinite ? constraints.maxWidth : 500.0;
     final innerW = (maxW - left - right).clamp(10.0, maxW).toDouble();
     pw.BoxConstraints inner(double h) => pw.BoxConstraints(minWidth: innerW, maxWidth: innerW, maxHeight: h);
-    child.layout(context, inner(constraints.maxHeight), parentUsesSize: parentUsesSize);
+    var maxH = constraints.maxHeight;
+    child.layout(context, inner(maxH), parentUsesSize: parentUsesSize);
+    final c = child;
+    if (constraints.hasBoundedHeight && trailingSpace(context) > 0 && c is pw.RichText) {
+      // Akhir paragraf beserta spasinya harus muat di atas catatan kaki.
+      final fit = (c.saveContext() as pw.RichTextContext).endOffset;
+      c.layout(context, inner(double.infinity), parentUsesSize: parentUsesSize);
+      final all = (c.saveContext() as pw.RichTextContext).endOffset;
+      if (fit >= all - 0.01 && all + (c.saveContext() as pw.RichTextContext).startOffset + after > maxH + 0.01) {
+        maxH = math.max(0.01, maxH - after);
+      }
+      c.layout(context, inner(maxH), parentUsesSize: parentUsesSize);
+    }
     _empty = false;
     final rt = child;
     if (widow && step > 0 && constraints.hasBoundedHeight && rt is pw.RichText) {
@@ -938,14 +1393,14 @@ class _Indent extends pw.Widget with pw.SpanningWidget {
         }
       }
       final limit = keep <= done ? 0.01 : keep * step - extra - consumed + 0.5;
-      rt.layout(context, inner(keep == upTo ? constraints.maxHeight : limit), parentUsesSize: parentUsesSize);
+      rt.layout(context, inner(keep == upTo ? maxH : limit), parentUsesSize: parentUsesSize);
       _empty = keep <= done;
     }
     final cb = child.box!;
     child.box = PdfRect(left, 0, cb.width, cb.height);
     label?.layout(context, pw.BoxConstraints(maxWidth: labelOffset > 0 ? labelOffset + left : maxW));
-    for (final (_, img) in anchors) {
-      img.layout(context, const pw.BoxConstraints());
+    for (final (a, img) in anchors) {
+      img.layout(context, pw.BoxConstraints.tightFor(width: a.width, height: a.height));
     }
     box = PdfRect(0, 0, constraints.hasBoundedWidth ? maxW : cb.width + left + right, cb.height);
   }
@@ -960,9 +1415,9 @@ class _Indent extends pw.Widget with pw.SpanningWidget {
       ..setTransform(mat);
     final paintAnchors = anchors.isNotEmpty && !_anchorsPainted;
     _anchorsPainted = true;
-    if (paintAnchors) _paintAnchors(context, behind: true);
+    if (paintAnchors && anchorLayer != false) _paintAnchors(context, behind: true);
     child.paint(context);
-    if (paintAnchors) _paintAnchors(context, behind: false);
+    if (paintAnchors && anchorLayer != true) _paintAnchors(context, behind: false);
     final l = label;
     if (l != null && !_labelPainted) {
       _labelPainted = true;
@@ -981,10 +1436,10 @@ class _Indent extends pw.Widget with pw.SpanningWidget {
     final ox = m.storage[12], oy = m.storage[13];
     final w = box!.width, h = box!.height;
     // Tepi atas paragraf diukur dari atas kertas.
-    final paraTop = page.height - (oy + h);
+    final paraTop = page.height - (oy + h) - anchorShift;
     for (final (a, img) in anchors) {
       if (a.behind != behind) continue;
-      final iw = a.image.width, ih = a.image.height;
+      final iw = a.width, ih = a.height;
       final (hs, hz) = switch (a.hFrom) {
         'page' => (0.0, page.width),
         'margin' => (page.marginLeft, page.contentWidth),
@@ -1023,6 +1478,10 @@ class _Indent extends pw.Widget with pw.SpanningWidget {
 
   @override
   bool get hasMoreWidgets => child.hasMoreWidgets;
+
+  @override
+  double trailingSpace(pw.Context context) =>
+      after > 0 && flow != null && flow!._hasFootnotes(context.pageNumber) ? after : 0;
 
   @override
   pw.WidgetContext saveContext() => child.saveContext();

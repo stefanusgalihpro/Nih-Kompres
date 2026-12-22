@@ -3,7 +3,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/l10n/app_lang.dart';
 import '../../core/theme/text_styles.dart';
 
-/// Penanda kecil "Ketuk untuk unggah" di kartu pilih berkas, supaya jelas
+/// Penanda kecil "Unggah" di kartu pilih berkas, supaya jelas
 /// bahwa kartu itu bisa diketuk.
 class UploadHint extends StatelessWidget {
   const UploadHint({super.key});
@@ -22,7 +22,7 @@ class UploadHint extends StatelessWidget {
         Icon(Icons.file_upload_outlined, size: 16, color: color),
         const SizedBox(width: 6),
         Flexible(
-          child: Text(context.tr('Ketuk untuk unggah', 'Tap to upload'),
+          child: Text(context.tr('Unggah', 'Upload'),
               textAlign: TextAlign.center,
               style: AppTextStyles.bodySmall.copyWith(color: color, fontWeight: FontWeight.w600)),
         ),

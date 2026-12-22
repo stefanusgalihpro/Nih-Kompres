@@ -136,7 +136,7 @@ void main() {
       for (final l in labels) {
         expect(t.getSize(find.text(l)).height, lessThan(24), reason: '"$l" turun ke baris kedua');
       }
-      expect(find.text(lang == AppLang.id ? 'Ketuk untuk unggah' : 'Tap to upload'), findsOneWidget);
+      expect(find.text(lang == AppLang.id ? 'Unggah' : 'Upload'), findsOneWidget);
     });
   }
 }

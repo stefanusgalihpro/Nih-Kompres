@@ -7,7 +7,7 @@ Di aplikasi: Pengaturan → Riwayat Versi.
 Hasil scan lebih rapi.
 - Hasil scan tidak lagi miring: dokumen mendatar yang difoto dengan HP tegak diputar otomatis sesuai arah tulisannya.
 - Foto ke PDF: ukuran kertas dan orientasi halaman kini dipilih lewat ikon (Otomatis, Tegak, Mendatar).
-- Kartu pilih berkas kini bertanda "Ketuk untuk unggah".
+- Kartu pilih berkas kini bertanda "Unggah".
 - Kartu Potong & Putar kini sejajar di atas seperti layar lain.
 - Nama alat diseragamkan: "PDF ke Gambar" menjadi "PDF ke Foto", sepasang dengan "Foto ke PDF".
 - Bahasa di layar alat dibuat lebih profesional, misalnya "Keperluan" dan "Tingkat kompresi".

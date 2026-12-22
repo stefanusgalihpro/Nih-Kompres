@@ -90,8 +90,10 @@ enum HomeTool {
   }
 }
 
-const kMaxShortcuts = 4;
-const kDefaultShortcuts = [HomeTool.compressImage, HomeTool.compressPdf];
+const kMaxShortcuts = 6;
+const kDefaultShortcuts = [HomeTool.compressImage, HomeTool.compressPdf, HomeTool.scan, HomeTool.portal];
+// Bawaan versi lama; pengguna yang belum pernah mengubahnya ikut dapat bawaan baru.
+const _kOldDefault = ['compressImage', 'compressPdf'];
 const _kKey = 'home_shortcuts';
 
 /// Urutan shortcut pilihan pengguna, disimpan di HP.
@@ -101,7 +103,9 @@ class HomeShortcutsNotifier extends StateNotifier<List<HomeTool>> {
   }
 
   static List<HomeTool> parse(List<String>? names) {
-    if (names == null) return kDefaultShortcuts;
+    if (names == null || (names.length == 2 && names[0] == _kOldDefault[0] && names[1] == _kOldDefault[1])) {
+      return kDefaultShortcuts;
+    }
     final byName = {for (final t in HomeTool.values) t.name: t};
     final list = <HomeTool>[];
     for (final n in names) {

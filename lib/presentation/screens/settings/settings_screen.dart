@@ -107,8 +107,38 @@ class SettingsScreen extends ConsumerWidget {
               ],
             ),
           ),
+          const SizedBox(height: AppDimensions.spaceXL),
+          const _StudioSignature(),
         ],
       ),
+    );
+  }
+}
+
+/// Tanda studio di bawah menu: logo ORCA STUDIO, kredit, dan versi.
+class _StudioSignature extends StatelessWidget {
+  const _StudioSignature();
+
+  @override
+  Widget build(BuildContext context) {
+    final sub = AppColors.textSub(context);
+    return Column(
+      children: [
+        const OrcaMark(size: 48.0),
+        const SizedBox(height: AppDimensions.spaceS),
+        Text(AppStrings.studioName,
+            style: AppTextStyles.title.copyWith(
+                fontSize: 12.0, fontWeight: FontWeight.w800, letterSpacing: 2.0, color: AppColors.textPrimary(context))),
+        const SizedBox(height: 2),
+        FutureBuilder<PackageInfo>(
+          future: PackageInfo.fromPlatform(),
+          builder: (_, snap) => Text(
+            [AppStrings.creatorCredit, if (snap.hasData) 'v${snap.data!.version}'].join(' · '),
+            textAlign: TextAlign.center,
+            style: AppTextStyles.bodySmall.copyWith(fontSize: 11.0, color: sub),
+          ),
+        ),
+      ],
     );
   }
 }

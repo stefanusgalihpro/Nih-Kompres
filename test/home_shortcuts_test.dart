@@ -6,6 +6,7 @@ void main() {
     expect(HomeShortcutsNotifier.parse(null), kDefaultShortcuts);
     expect(HomeShortcutsNotifier.parse(['nope']), kDefaultShortcuts);
     expect(HomeShortcutsNotifier.parse(['scan', 'scan', 'ktp']), [HomeTool.scan, HomeTool.ktp]);
-    expect(HomeShortcutsNotifier.parse(['scan', 'ktp', 'merge', 'split', 'exif']).length, kMaxShortcuts);
+    expect(HomeShortcutsNotifier.parse(['scan', 'ktp', 'merge', 'split', 'exif', 'crop', 'ocr']).length, kMaxShortcuts);
+    expect(HomeShortcutsNotifier.parse(['compressImage', 'compressPdf']), kDefaultShortcuts);
   });
 }

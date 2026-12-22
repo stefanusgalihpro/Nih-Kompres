@@ -52,7 +52,7 @@ void main() {
 
     // 2. Pintasan di atas
     expect(find.text('Pintasan'), findsOneWidget);
-    expect(find.byType(QuickCompressCard), findsNWidgets(2));
+    expect(find.byType(QuickCompressCard), findsNWidgets(kDefaultShortcuts.length));
     expect(find.text(AppStrings.compressImageTitle), findsWidgets);
 
     // 3. Empat kategori; alat ada di halaman kategori, bukan di Beranda

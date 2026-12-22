@@ -105,8 +105,14 @@ void main() {
         await t.pumpWidget(ProviderScope(child: MaterialApp(home: LangScope(child: e.value))));
         await t.pumpAndSettle();
         expect(t.takeException(), isNull);
-        final pos = t.state<ScrollableState>(find.byType(Scrollable).first).position;
-        expect(pos.maxScrollExtent, 0, reason: 'must fit without scrolling');
+        if (e.key == 'Home') {
+          final pos = t.state<ScrollableState>(find.byType(Scrollable).first).position;
+          expect(pos.maxScrollExtent, 0, reason: 'must fit without scrolling');
+        } else {
+          // Semua menu terlihat; logo studio di bawahnya boleh lewat layar.
+          final last = find.text(lang == AppLang.en ? 'About' : 'Tentang aplikasi');
+          expect(t.getBottomLeft(last).dy, lessThan(690));
+        }
       });
     }
   }

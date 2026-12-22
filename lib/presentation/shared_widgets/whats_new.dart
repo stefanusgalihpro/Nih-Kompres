@@ -12,7 +12,7 @@ const List<({String version, String title, List<String> items})> kChangelog = [
     title: 'Lebih mudah dipakai',
     items: [
       'Cari alat langsung dari Beranda, misalnya ketik "pdf kecil" atau "pas foto".',
-      'Beranda lebih ringkas: pintasan dan empat kategori alat (Berkas & Identitas, Scan & Teks, Foto, PDF), tanpa perlu menggulir.',
+      'Beranda lebih ringkas: pintasan dan empat kategori alat (Berkas & Identitas, Scan & Teks, Foto, PDF), dan alat di tiap kategori tampil sebagai kisi kartu.',
       'Lihat PDF langsung di aplikasi, bisa dicubit untuk memperbesar.',
       'Lanjutkan dengan: hasil bisa langsung dikompres, ditandatangani, atau dikunci.',
       'Semua layar punya tombol kembali.',

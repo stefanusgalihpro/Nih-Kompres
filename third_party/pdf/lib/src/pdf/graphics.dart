@@ -584,10 +584,11 @@ class PdfGraphics {
     setFont(
       font,
       size,
-      charSpace: charSpace,
+      // Nih Kompress: skala mendatar ikut mengalikan jarak antarhuruf.
+      charSpace: charSpace == null ? null : charSpace / font.widthScale,
       mode: mode,
       rise: rise,
-      scale: scale,
+      scale: font.widthScale == 1 ? scale : font.widthScale,
       wordSpace: wordSpace,
     );
 
@@ -628,6 +629,7 @@ class PdfGraphics {
       return true;
     }());
 
+    if (font.widthScale != 1) _buf.putString('100 Tz ');
     _buf.putString('ET ');
 
     assert(() {

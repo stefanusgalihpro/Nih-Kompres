@@ -10,7 +10,7 @@ import 'custom_app_bar.dart';
 const List<({String version, String title, List<String> items})> kChangelog = [
   (
     version: '1.4.1',
-    title: 'Kop surat dan header',
+    title: 'Word ke PDF lebih lengkap',
     items: [
       'Word ke PDF kini membawa header dan footer: kop surat dengan logo dan garis, teks di atas atau bawah halaman, serta "Halaman 1 dari 3".',
       'Halaman pertama yang berbeda (misalnya sampul tanpa nomor halaman) dan logo yang diletakkan bebas di header ikut terbawa.',
@@ -23,6 +23,13 @@ const List<({String version, String title, List<String> items})> kChangelog = [
       'Catatan kaki kini tampil di bawah halaman tempat nomornya muncul, lengkap dengan garis pemisahnya.',
       'Perataan kiri-kanan kini merapatkan spasi seperti Word, jadi baris patah di kata yang sama.',
       'Judul berhuruf Calibri Light kini selebar aslinya di Word.',
+      'Grafik (batang, garis, lingkaran, dan jenis umum lainnya), WordArt, bentuk, dan tanda air dari Word kini ikut tampil.',
+      'Teks yang mengikuti lekuk gambar dan teks berkolom seperti koran kini tersusun seperti di Word.',
+      'Catatan kaki yang panjang bersambung ke halaman berikutnya, dan catatan akhir (endnote) kini ikut tampil.',
+      'Garis, warna, dan tinggi baris tabel kini mengikuti gaya tabel di Word, termasuk tabel di dalam tabel.',
+      'Dokumen berhuruf Cambria, Georgia, Verdana, Tahoma, Garamond, dan font umum lainnya kini patah di baris yang sama seperti di Word.',
+      'Kata yang sebagian tebal atau miring tidak lagi terpotong di tengah kata.',
+      'Kapital kecil, latar warna teks, garis bawah ganda, dan teks tersembunyi kini mengikuti Word. Rumus matematika tampil sebagai teks sebaris.',
     ],
   ),
   (

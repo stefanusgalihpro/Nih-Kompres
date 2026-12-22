@@ -40,12 +40,6 @@ abstract class WidgetContext {
   void apply(covariant WidgetContext other);
 }
 
-/// Nih Kompress: widget yang meminta ruang kosong di bawahnya ikut muat di
-/// halaman yang sama (misalnya spasi sesudah paragraf di atas catatan kaki).
-abstract interface class TrailingSpace {
-  double trailingSpace(Context context);
-}
-
 mixin SpanningWidget on Widget {
   bool get canSpan;
 
@@ -377,12 +371,9 @@ class MultiPage extends Page {
       assert(child.box != null);
 
       final canSpan = child is SpanningWidget && child.canSpan;
-      // Nih Kompress: ruang tambahan yang harus muat di bawah widget.
-      final trailing =
-          child is TrailingSpace ? (child as TrailingSpace).trailingSpace(context) : 0.0;
 
       // What to do if the widget is too big for the page?
-      if (offsetStart! - child.box!.height - trailing < offsetEnd) {
+      if (offsetStart! - child.box!.height < offsetEnd) {
         // If it is not a multi-page widget and its height
         // is smaller than a full new page, we schedule a new page creation
         if (child.box!.height <= pageHeight - pageHeightMargin && !canSpan) {

@@ -283,6 +283,9 @@ See https://github.com/DavBfr/dart_pdf/wiki/Fonts-Management
   /// Height of an empty line
   double get emptyLineHeight => ascent + (-descent);
 
+  /// Nih Kompress: skala mendatar huruf saat digambar.
+  double get widthScale => 1;
+
   /// Internal units per
   int get unitsPerEm;
 

@@ -64,6 +64,27 @@ class PdfTtfFont extends PdfFont {
   @override
   String get subtype => _useType0 ? '/Type0' : super.subtype;
 
+  /// Nih Kompress: tambahan jarak antara dua huruf berurutan, dalam em.
+  double Function(int a, int b)? kerning;
+
+  /// Nih Kompress: lebar huruf (em) sebagai ganti lebar aslinya.
+  double? Function(int rune)? advance;
+
+  @override
+  double widthScale = 1;
+
+  /// Nih Kompress: ukuran huruf setelah skala dan lebar pengganti.
+  PdfFontMetrics _fitted(int rune) {
+    final m = glyphMetrics(rune);
+    if (widthScale == 1 && advance == null) return m;
+    return m.copyWith(
+      left: m.left * widthScale,
+      right: m.right * widthScale,
+      leftBearing: m.leftBearing * widthScale,
+      advanceWidth: advance?.call(rune) ?? m.advanceWidth * widthScale,
+    );
+  }
+
   late PdfUnicodeCmap unicodeCMap;
 
   late PdfFontDescriptor descriptor;
@@ -191,7 +212,22 @@ class PdfTtfFont extends PdfFont {
     final runes = text.runes;
 
     stream.putByte(0x3c);
+    int? before;
     for (final rune in runes) {
+      // Nih Kompress: geser huruf berikutnya sesuai pasangan hurufnya.
+      final gap = before == null
+          ? 0.0
+          : (kerning?.call(before, rune) ?? 0.0) +
+                _fitted(before).advanceWidth -
+                glyphMetrics(before).advanceWidth * widthScale;
+      before = rune;
+      if (gap.abs() > 0.00005) {
+        stream.putBytes(
+          latin1.encode(
+            '>${(-gap * 1000 / widthScale).toStringAsFixed(1)}<',
+          ),
+        );
+      }
       var char = unicodeCMap.cmap.indexOf(rune);
       if (char == -1) {
         char = unicodeCMap.cmap.length;
@@ -213,8 +249,19 @@ class PdfTtfFont extends PdfFont {
     final bytes = <int>[];
     runes.forEach(bytes.add);
 
-    final metrics = bytes.map(glyphMetrics);
-    return PdfFontMetrics.append(metrics, letterSpacing: letterSpacing);
+    final metrics = bytes.map(_fitted);
+    final result = PdfFontMetrics.append(metrics, letterSpacing: letterSpacing);
+    final kern = kerning;
+    if (kern == null) return result;
+    // Nih Kompress: lebar ikut menghitung jarak antarpasangan huruf.
+    var gap = 0.0;
+    for (var i = 1; i < bytes.length; i++) {
+      gap += kern(bytes[i - 1], bytes[i]);
+    }
+    return result.copyWith(
+      right: result.right + gap,
+      advanceWidth: result.advanceWidth + gap,
+    );
   }
 
   @override

@@ -51,6 +51,10 @@ enum TextOverflow {
 }
 
 abstract class _Span {
+  /// Nih Kompress: menyambung ke potongan sebelumnya tanpa spasi, jadi tidak
+  /// diberi celah saat teks diratakan kiri-kanan.
+  bool joined = false;
+
   _Span(this.style);
 
   final TextStyle style;
@@ -607,16 +611,21 @@ class _Line {
           break;
         }
 
-        final gap = (totalWidth - wordsWidth) / (spans.length - 1);
+        var gaps = 0;
+        for (var i = 1; i < spans.length; i++) {
+          if (!spans[i].joined) gaps++;
+        }
+        final gap = gaps == 0 ? 0.0 : (totalWidth - wordsWidth) / gaps;
         var x = 0.0;
-        for (final span in spans) {
+        for (var i = 0; i < spans.length; i++) {
+          final span = spans[i];
+          if (i > 0 && !span.joined) x += gap;
           span.offset = PdfPoint(
             isRTL
                 ? delta - x - (span.offset.x + span.width)
                 : span.offset.x + x,
             span.offset.y - baseline,
           );
-          x += gap;
         }
 
         return;
@@ -985,11 +994,19 @@ class RichText extends Widget with SpanningWidget {
     var overflow = false;
     // Nih Kompress: jumlah spasi di baris yang sedang disusun.
     var lineSpaces = 0;
+    // Nih Kompress: rapatan huruf dengan spasi terakhir di baris ini.
+    var spaceKern = 0.0;
+    // Nih Kompress: lebar sambungan kata ini di potongan berikutnya yang sudah
+    // dipastikan muat di baris yang sama.
+    var held = 0.0;
+    // Nih Kompress: potongan terakhir tidak diakhiri spasi.
+    var open = false;
 
     _preprocessed ??= _preProcessSpans(context);
 
     void _buildLines() {
-      for (final span in _preprocessed!) {
+      for (var at = 0; at < _preprocessed!.length; at++) {
+        final span = _preprocessed![at];
         final style = span.style;
         final annotation = span.annotation;
 
@@ -1035,6 +1052,18 @@ class RichText extends Widget with SpanningWidget {
                   ) *
                   (style.fontSize! * textScaleFactor);
 
+              // Nih Kompress: kata yang gayanya berganti di tengah ("meng" +
+              // "hasilkan" miring) tidak boleh patah di pergantian itu.
+              final joined = held > 0;
+              if (joined) {
+                held = math.max(0.0, held - metrics.advanceWidth - 0.0001);
+              } else if (RichText.justifyCompression &&
+                  index == words.length - 1 &&
+                  line == spanLines.length - 1) {
+                final tail = _joinedWidth(context, at + 1);
+                if (metrics.advanceWidth + tail <= constraintWidth) held = tail;
+              }
+
               // Nih Kompress: seperti Word, teks rata kiri-kanan boleh merapatkan
               // spasi hingga 1/4 lebarnya (paling banyak 0,4 lebar kata
               // terakhir) supaya satu kata lagi muat.
@@ -1044,13 +1073,15 @@ class RichText extends Widget with SpanningWidget {
                       lineSpaces > 0
                   ? math.min(
                       0.25 * space.advanceWidth * style.wordSpacing! * lineSpaces,
-                      0.4 * metrics.width,
+                      0.4 * (metrics.width + held),
                     )
                   : 0.0;
               // Word mengukur dengan lebar langkah huruf, bukan lebar tinta.
               if (_softWrap &&
+                  !joined &&
                   offsetX +
-                          (allowance > 0
+                          held +
+                          (RichText.justifyCompression
                               ? metrics.advanceWidth
                               : metrics.width) >
                       constraintWidth + 0.00001 + allowance) {
@@ -1091,6 +1122,7 @@ class RichText extends Widget with SpanningWidget {
                       spanCount,
                       bottom,
                       offsetX -
+                          spaceKern -
                           space.advanceWidth * style.wordSpacing! -
                           style.letterSpacing!,
                       _textDirection,
@@ -1102,6 +1134,7 @@ class RichText extends Widget with SpanningWidget {
                   spanCount = 0;
 
                   offsetX = 0.0;
+                  spaceKern = 0.0;
                   lineSpaces = 0;
                   offsetY += bottom - top;
                   top = 0;
@@ -1139,6 +1172,7 @@ class RichText extends Widget with SpanningWidget {
 
               final wd = _Word(word, style, metrics);
               wd.offset = PdfPoint(offsetX, -offsetY + baseline);
+              wd.joined = open && index == 0 && line == 0 && spanCount > 0;
               _spans.add(wd);
               spanCount++;
 
@@ -1157,6 +1191,17 @@ class RichText extends Widget with SpanningWidget {
                   space.advanceWidth * style.wordSpacing! +
                   style.letterSpacing!;
               lineSpaces++;
+              // Nih Kompress: pasangan huruf-spasi dan spasi-huruf.
+              final kern = font is PdfTtfFont ? font.kerning : null;
+              spaceKern = kern == null || index + 1 >= words.length
+                  ? 0.0
+                  : (kern(word.runes.last, 0x20) +
+                            (words[index + 1].isEmpty
+                                ? 0.0
+                                : kern(0x20, words[index + 1].runes.first))) *
+                        style.fontSize! *
+                        textScaleFactor;
+              offsetX += spaceKern;
             }
 
             if (line < spanLines.length - 1) {
@@ -1203,6 +1248,9 @@ class RichText extends Widget with SpanningWidget {
           offsetX -=
               space.advanceWidth * style.wordSpacing! - style.letterSpacing!;
           if (lineSpaces > 0) lineSpaces--;
+          if (span.text!.isNotEmpty) {
+            open = !RegExp(r'\s$').hasMatch(span.text!);
+          }
         } else if (span is WidgetSpan) {
           span.child.layout(
             context,
@@ -1252,6 +1300,8 @@ class RichText extends Widget with SpanningWidget {
           bottom = math.max(bottom, ws.height + baseline);
 
           ws.offset = PdfPoint(offsetX, -offsetY + baseline);
+          ws.joined = open && spanCount > 0;
+          open = true;
           _spans.add(ws);
           spanCount++;
 
@@ -1406,6 +1456,34 @@ class RichText extends Widget with SpanningWidget {
     if (_mustClip) {
       context.canvas.restoreContext();
     }
+  }
+
+  /// Nih Kompress: lebar huruf yang menyambung langsung (tanpa spasi) mulai
+  /// potongan ke-[at].
+  double _joinedWidth(Context context, int at) {
+    var width = 0.0;
+    for (; at < _preprocessed!.length; at++) {
+      final span = _preprocessed![at];
+      if (span is! TextSpan || span.text == null) break;
+      final text = span.text!;
+      final end = text.indexOf(RegExp(r'\s'));
+      final part = end < 0 ? text : text.substring(0, end);
+      if (part.isNotEmpty) {
+        final style = span.style!;
+        final size = style.fontSize! * textScaleFactor;
+        width +=
+            (style.font!
+                        .getFont(context)
+                        .stringMetrics(
+                          part,
+                          letterSpacing: style.letterSpacing! / size,
+                        ) *
+                    size)
+                .advanceWidth;
+      }
+      if (end >= 0) break;
+    }
+    return width;
   }
 
   int _splitWord(String word, PdfFont font, TextStyle style, double maxWidth) {

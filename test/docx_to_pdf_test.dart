@@ -6,7 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:nih_kompress/services/word/docx_model.dart';
 import 'package:nih_kompress/services/word/docx_parser.dart';
+import 'package:nih_kompress/services/word/docx_font_fit.dart';
 import 'package:nih_kompress/services/word/docx_to_pdf_service.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
 
 const _ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
     'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
@@ -195,6 +198,26 @@ void main() {
       ('multi_bagian', 3),
       ('bungkus', 2),
       ('catatan_kaki', 3),
+      ('kaki_campur', 1),
+      ('kaki_panjang', 2),
+      ('catatan_akhir', 1),
+      ('kolom', 1),
+      ('kolom_panjang', 3),
+      ('tanda_air', 2),
+      ('wordart', 1),
+      ('lekuk', 1),
+      ('grafik', 1),
+      ('tabel_rapi', 1),
+      ('tabel_panjang', 3),
+      ('tabel_gaya', 1),
+      ('tabel_bersarang', 1),
+      ('skripsi', 19),
+      ('dua_sisi', 1),
+      ('bentuk_grup', 1),
+      ('spasi', 3),
+      ('kerning', 2),
+      ('aneka_font', 5),
+      ('gaya_teks', 1),
     ]) {
       final (pdf, pages) = await DocxToPdfService.convertBytes(File('test/fixtures/$n.docx').readAsBytesSync(), fonts);
       expect(pdf.length, greaterThan(1000));
@@ -272,5 +295,100 @@ void main() {
     expect(fn.footnotes, hasLength(16));
     expect(_text(fn.footnotes[3]!.whereType<DocxParagraph>().first), startsWith('3 Sumber 3:'));
     expect(fn.footnoteSeparator, isNotNull);
+  });
+
+  DocxDocument fixture(String name) => DocxParser.parse(File('test/fixtures/$name.docx').readAsBytesSync());
+  List<DocxAnchor> anchorsOf(DocxDocument d) =>
+      _paras(d).expand((p) => p.inlines.whereType<DocxAnchor>()).toList();
+
+  test('kolom koran, tanda air, dan bungkus mengikuti lekuk gambar', () {
+    expect(fixture('kolom').sections.any((s) => s.columns.length > 1), isTrue);
+
+    final water = fixture('tanda_air');
+    final marks = water.sections.expand((s) => s.headers.values).expand((h) => h.floats);
+    expect(marks, isNotEmpty);
+    expect(marks.any((f) => f.behind), isTrue);
+
+    final curved = anchorsOf(fixture('lekuk')).where((a) => a.outline.length > 4);
+    expect(curved, isNotEmpty);
+    expect(curved.every((a) => a.wrap), isTrue);
+  });
+
+  test('kapital kecil, teks tersembunyi, dan gaya teks lain', () {
+    final d = DocxParser.parse(_docx(
+      _p(_r('Pak Budi 7', rPr: '<w:smallCaps/><w:sz w:val="22"/>')) +
+          _p(_r('Rahasia', rPr: '<w:vanish/>'), pPr: '<w:rPr><w:vanish/></w:rPr>') +
+          _p(_r('Tampil') +
+              _r('rahasia', rPr: '<w:vanish/>') +
+              _r('latar', rPr: '<w:shd w:val="clear" w:fill="FFF2CC"/>') +
+              _r('naik', rPr: '<w:position w:val="6"/><w:u w:val="double"/><w:w w:val="150"/>')),
+    ));
+    final ps = _paras(d);
+    expect(ps, hasLength(2));
+    expect(_text(ps[0]), 'PAK BUDI 7');
+    expect(ps[0].inlines.whereType<DocxText>().map((t) => (t.text, t.style.size)), [
+      ('P', 11), ('AK ', 9), ('B', 11), ('UDI ', 9), ('7', 11),
+    ]);
+    expect(_text(ps[1]), 'Tampillatarnaik');
+    final runs = ps[1].inlines.whereType<DocxText>().toList();
+    expect(runs[1].style.highlight, 0xFFFFF2CC);
+    expect((runs[2].style.raise, runs[2].style.doubleUnderline, runs[2].style.stretch), (3, true, 1.5));
+  });
+
+  test('rumus tampil sebagai teks sebaris', () {
+    const m = 'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"';
+    String t(String s) => '<m:r><m:t>$s</m:t></m:r>';
+    final d = DocxParser.parse(_docx(_p('<m:oMath $m>${t('x=')}<m:f><m:num>${t('a+b')}</m:num><m:den>${t('c')}</m:den></m:f>'
+        '${t('+')}<m:rad><m:radPr/><m:deg/><m:e>${t('y')}</m:e></m:rad>'
+        '<m:sSup><m:e>${t('z')}</m:e><m:sup>${t('2')}</m:sup></m:sSup></m:oMath>')));
+    final p = _paras(d).single;
+    expect(_text(p), 'x=(a+b)/c+√yz2');
+    expect(p.inlines.whereType<DocxText>().last.style.vertical, 1);
+  });
+
+  test('paragraf wajib di bawah tabel bersarang tidak memakan baris', () {
+    final outer = fixture('tabel_bersarang').blocks.whereType<DocxTable>().single;
+    expect(outer.rows[2].cells[1].blocks.single, isA<DocxTable>());
+  });
+
+  test('font pengganti memakai lebar dan tinggi baris font asli', () {
+    final base = TtfParser(File('assets/fonts/docx/caladea-r.ttf').readAsBytesSync().buffer.asByteData());
+    final cambria = DocxFontFit.of('cambria', 'r', base)!;
+    expect(cambria.height, closeTo(2401 / 2048, 0.001));
+    // Caladea sedikit lebih sempit dari Cambria, jadi dilebarkan.
+    expect(cambria.scale, closeTo(1.044, 0.005));
+    expect(cambria.advance(0x20), closeTo(0.22, 0.01));
+    expect(DocxFontFit.of('font tak dikenal', 'r', base), isNull);
+  });
+
+  test('kata dengan gaya campuran tidak patah atau renggang di tengah', () async {
+    pw.RichText.justifyCompression = true;
+    addTearDown(() => pw.RichText.justifyCompression = false);
+    final doc = pw.Document(compress: false);
+    final bold = pw.TextStyle(font: pw.Font.helveticaBold(), fontSize: 10);
+    final plain = pw.TextStyle(font: pw.Font.helvetica(), fontSize: 10);
+    doc.addPage(pw.Page(
+      build: (_) => pw.SizedBox(
+        width: 100,
+        child: pw.RichText(
+          textAlign: pw.TextAlign.justify,
+          text: pw.TextSpan(children: [
+            pw.TextSpan(text: 'satu dua tiga meng', style: plain),
+            pw.TextSpan(text: 'hasilkan', style: bold),
+            pw.TextSpan(text: ' lagi dan seterusnya', style: plain),
+          ]),
+        ),
+      ),
+    ));
+    final out = latin1.decode(await doc.save());
+    (double, double) at(String word) {
+      final m = RegExp('([\\d.-]+) ([\\d.-]+) Td \\[\\($word\\)').firstMatch(out)!;
+      return (double.parse(m[1]!), double.parse(m[2]!));
+    }
+
+    expect(at('meng').$2, at('hasilkan').$2);
+    expect(at('meng').$2, lessThan(at('tiga').$2));
+    // Lebar "meng" pada Helvetica 10 pt: 25,01 pt.
+    expect(at('hasilkan').$1 - at('meng').$1, closeTo(25.01, 0.3));
   });
 }

@@ -1,9 +1,13 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:image/image.dart' as img;
 import 'package:xml/xml.dart';
 import 'docx_model.dart';
+
+part 'docx_parser_shapes.dart';
+part 'docx_parser_table.dart';
 
 /// Berkas bukan .docx yang bisa dibaca. [legacyDoc] true untuk .doc lama
 /// atau .docx yang dikunci password (keduanya berformat OLE).
@@ -19,8 +23,22 @@ class DocxParser {
   Map<String, String> _rels = {};
   /// Catatan kaki: id di footnotes.xml ke nomor urut tampilannya.
   final Map<String, int> _footnoteIds = {};
-  /// Nomor catatan kaki yang isinya sedang dibaca (untuk w:footnoteRef).
-  int? _footnoteNumber;
+  /// Tanda tiap catatan kaki ("1", "*") menurut urutannya.
+  final Map<int, String> _footnoteLabels = {};
+  /// Catatan akhir: id di endnotes.xml ke nomor urutnya.
+  final Map<String, int> _endnoteIds = {};
+  int _footnoteCount = 0;
+  String _footnoteFormat = 'decimal', _endnoteFormat = 'lowerRoman';
+  int _footnoteStart = 1, _endnoteStart = 1;
+  /// Tanda catatan yang isinya sedang dibaca (untuk w:footnoteRef).
+  String? _noteLabel;
+  /// Catatan dengan tanda buatan sendiri, menunggu teks tandanya.
+  int? _customNote;
+  /// Mode kompatibilitas Word (15 untuk Word 2013 ke atas).
+  int _compat = 15;
+  final Map<String, int> _themeColors = {};
+  /// Warna huruf bawaan di dalam bentuk yang sedang dibaca.
+  int? _boxColor;
   DocxParagraph? _footnoteSeparator;
   /// Penampung gambar mengambang saat membaca header/footer.
   List<DocxFloat>? _floats;
@@ -114,8 +132,19 @@ class DocxParser {
     final settings = _xml('word/settings.xml');
     final tab = _num(_child(settings, 'defaultTabStop'), 'val');
     if (tab != null && tab > 0) _defaultTab = tab / 20;
-
+    for (final c in _kids(_child(settings, 'compat'), 'compatSetting')) {
+      if (_attr(c, 'name') == 'compatibilityMode') _compat = int.tryParse(_attr(c, 'val') ?? '') ?? _compat;
+    }
     final body = _child(doc, 'body');
+    // Bentuk nomor catatan: bagian terakhir menang atas setelan dokumen.
+    for (final holder in [settings, _kids(body, 'sectPr').lastOrNull]) {
+      final f = _child(holder, 'footnotePr'), e = _child(holder, 'endnotePr');
+      _footnoteFormat = _attr(_child(f, 'numFmt'), 'val') ?? _footnoteFormat;
+      _endnoteFormat = _attr(_child(e, 'numFmt'), 'val') ?? _endnoteFormat;
+      _footnoteStart = _num(_child(f, 'numStart'), 'val')?.toInt() ?? _footnoteStart;
+      _endnoteStart = _num(_child(e, 'numStart'), 'val')?.toInt() ?? _endnoteStart;
+    }
+
     final blocks = _blocks(body, null);
     // Pisah per bagian: sectPr di paragraf menutup bagian sebelumnya,
     // sectPr di akhir body menutup bagian terakhir.
@@ -129,6 +158,7 @@ class DocxParser {
         current.add(b);
       }
     }
+    current.addAll(_endnotes());
     groups.add((current, _kids(body, 'sectPr').lastOrNull));
 
     final sections = <DocxSection>[];
@@ -149,11 +179,17 @@ class DocxParser {
       }
       final last = sections.lastOrNull;
       final continuous = _attr(_child(sect, 'type'), 'val') == 'continuous';
-      if (last != null &&
+      final sameLine = last != null &&
           continuous &&
           (last.page.width - page.width).abs() < 1 &&
-          (last.page.height - page.height).abs() < 1) {
-        // Bagian bersambung di kertas yang sama: tidak pindah halaman.
+          (last.page.height - page.height).abs() < 1;
+      final (columns, rule) = _columns(sect);
+      if (sameLine &&
+          columns.isEmpty &&
+          last.columns.isEmpty &&
+          (last.page.marginLeft - page.marginLeft).abs() < 0.5 &&
+          (last.page.marginRight - page.marginRight).abs() < 0.5) {
+        // Bagian bersambung dengan susunan yang sama: cukup digabung.
         sections[sections.length - 1] = DocxSection(
           page: last.page,
           blocks: [...last.blocks, ...part],
@@ -161,6 +197,7 @@ class DocxParser {
           footers: last.footers,
           titlePage: last.titlePage,
           pageStart: last.pageStart,
+          continuous: last.continuous,
         );
         continue;
       }
@@ -171,6 +208,9 @@ class DocxParser {
         footers: footers,
         titlePage: _on(_child(sect, 'titlePg')),
         pageStart: int.tryParse(_attr(_child(sect, 'pgNumType'), 'start') ?? ''),
+        continuous: sameLine,
+        columns: columns,
+        columnRule: rule,
       ));
     }
     return DocxDocument(
@@ -183,20 +223,47 @@ class DocxParser {
     );
   }
 
-  /// Isi catatan kaki yang dirujuk di teks, menurut nomornya.
-  Map<int, List<DocxBlock>> _footnotes() {
-    if (_footnoteIds.isEmpty) return const {};
-    const path = 'word/footnotes.xml';
-    final root = _xml(path);
-    if (root == null) return const {};
+  /// Kolom koran: lebar tiap kolom dan jarak sesudahnya, serta garisnya.
+  (List<(double, double)>, bool) _columns(XmlElement? sect) {
+    final cols = _child(sect, 'cols');
+    final n = _num(cols, 'num')?.toInt() ?? 1;
+    final own = _kids(cols, 'col').toList();
+    final equal = _attr(cols, 'equalWidth');
+    final sep = _attr(cols, 'sep');
+    final rule = sep == '1' || sep == 'true' || sep == 'on';
+    if (own.length > 1 && (equal == '0' || equal == 'false')) {
+      return ([for (final c in own) ((_num(c, 'w') ?? 0) / 20, (_num(c, 'space') ?? 0) / 20)], rule);
+    }
+    if (n < 2) return (const [], false);
+    final space = (_num(cols, 'space') ?? 720) / 20;
+    final width = (_page(sect).contentWidth - space * (n - 1)) / n;
+    if (width < 12) return (const [], false);
+    return ([for (var i = 0; i < n; i++) (width, i == n - 1 ? 0.0 : space)], rule);
+  }
+
+  /// Menjalankan [read] dengan rels milik berkas [path].
+  T _withRels<T>(String path, T Function() read) {
     final saved = _rels;
+    final slash = path.lastIndexOf('/');
     _rels = {};
-    for (final r in _kids(_xml('word/_rels/footnotes.xml.rels'), 'Relationship')) {
+    for (final r in _kids(_xml('${path.substring(0, slash + 1)}_rels/${path.substring(slash + 1)}.rels'), 'Relationship')) {
       final id = _attr(r, 'Id'), target = _attr(r, 'Target');
       if (id != null && target != null) _rels[id] = target;
     }
-    final out = <int, List<DocxBlock>>{};
     try {
+      return read();
+    } finally {
+      _noteLabel = null;
+      _rels = saved;
+    }
+  }
+
+  /// Isi catatan kaki yang dirujuk di teks, menurut urutannya.
+  Map<int, List<DocxBlock>> _footnotes() {
+    final root = _footnoteIds.isEmpty ? null : _xml('word/footnotes.xml');
+    if (root == null) return const {};
+    return _withRels('word/footnotes.xml', () {
+      final out = <int, List<DocxBlock>>{};
       for (final f in _kids(root, 'footnote')) {
         if (_attr(f, 'type') == 'separator') {
           _footnoteSeparator = _blocks(f, null).whereType<DocxParagraph>().firstOrNull;
@@ -204,97 +271,48 @@ class DocxParser {
         }
         final number = _footnoteIds[_attr(f, 'id') ?? ''];
         if (number == null) continue;
-        _footnoteNumber = number;
+        _noteLabel = _footnoteLabels[number];
         out[number] = _blocks(f, null);
       }
-    } finally {
-      _footnoteNumber = null;
-      _rels = saved;
-    }
-    return out;
+      return out;
+    });
+  }
+
+  /// Catatan akhir: garis pemisah lalu isinya, setelah paragraf terakhir.
+  List<DocxBlock> _endnotes() {
+    final root = _endnoteIds.isEmpty ? null : _xml('word/endnotes.xml');
+    if (root == null) return const [];
+    return _withRels('word/endnotes.xml', () {
+      DocxParagraph? separator;
+      final notes = <int, List<DocxBlock>>{};
+      for (final f in _kids(root, 'endnote')) {
+        if (_attr(f, 'type') == 'separator') {
+          separator = _blocks(f, null).whereType<DocxParagraph>().firstOrNull;
+          continue;
+        }
+        final number = _endnoteIds[_attr(f, 'id') ?? ''];
+        if (number == null) continue;
+        _noteLabel = _format(number, _endnoteFormat);
+        notes[number] = _blocks(f, null);
+      }
+      return [
+        DocxNoteSeparator(separator),
+        for (final n in notes.keys.toList()..sort()) ...notes[n]!,
+      ];
+    });
   }
 
   /// Membaca header/footer dengan rels miliknya sendiri.
   DocxHeaderFooter? _headerFooter(String path, bool isHeader) {
     final root = _xml(path);
     if (root == null) return null;
-    final saved = _rels;
-    final slash = path.lastIndexOf('/');
-    final relsPath = '${path.substring(0, slash + 1)}_rels/${path.substring(slash + 1)}.rels';
-    _rels = {};
-    for (final r in _kids(_xml(relsPath), 'Relationship')) {
-      final id = _attr(r, 'Id'), target = _attr(r, 'Target');
-      if (id != null && target != null) _rels[id] = target;
-    }
     _floats = [];
     _inHeader = isHeader;
     try {
-      return DocxHeaderFooter(_blocks(root, null), _floats!);
+      return _withRels(path, () => DocxHeaderFooter(_blocks(root, null), _floats!));
     } finally {
       _floats = null;
-      _rels = saved;
     }
-  }
-
-  /// Posisi gambar mengambang (wp:anchor) dari pojok kiri atas kertas.
-  DocxFloat _float(XmlElement anchor, DocxImage? image, [DocxTextBox? box]) {
-    final iw = box?.width ?? image!.width, ih = box?.height ?? image!.height;
-    final pg = _pageInfo;
-    double place(String local, bool horiz) {
-      final pos = _child(anchor, local);
-      final from = _attr(pos, 'relativeFrom') ?? (horiz ? 'column' : 'paragraph');
-      final (start, size) = horiz
-          ? switch (from) {
-              'page' => (0.0, pg.width),
-              'leftMargin' || 'insideMargin' => (0.0, pg.marginLeft),
-              'rightMargin' || 'outsideMargin' => (pg.width - pg.marginRight, pg.marginRight),
-              _ => (pg.marginLeft, pg.contentWidth),
-            }
-          : switch (from) {
-              'page' => (0.0, pg.height),
-              'margin' => (pg.marginTop, pg.height - pg.marginTop - pg.marginBottom),
-              'topMargin' => (0.0, pg.marginTop),
-              'bottomMargin' => (pg.height - pg.marginBottom, pg.marginBottom),
-              // Relatif ke paragraf: perkiraan awal area header/footer.
-              _ => _inHeader ? (pg.header, 0.0) : (pg.height - pg.footer - ih, 0.0),
-            };
-      final extent = horiz ? iw : ih;
-      final off = double.tryParse(_child(pos, 'posOffset')?.innerText.trim() ?? '');
-      if (off != null) return start + off / 12700;
-      return switch (_child(pos, 'align')?.innerText.trim()) {
-        'center' => start + (size - extent) / 2,
-        'right' || 'bottom' || 'outside' => start + size - extent,
-        _ => start,
-      };
-    }
-
-    return DocxFloat(image, place('positionH', true), place('positionV', false),
-        behind: _attr(anchor, 'behindDoc') == '1', box: box);
-  }
-
-  DocxAnchor _anchor(XmlElement anchor, DocxImage? image, [DocxTextBox? box]) {
-    final ph = _child(anchor, 'positionH'), pv = _child(anchor, 'positionV');
-    double? off(XmlElement? p) {
-      final v = double.tryParse(_child(p, 'posOffset')?.innerText.trim() ?? '');
-      return v == null ? null : v / 12700;
-    }
-
-    return DocxAnchor(
-      image,
-      hFrom: _attr(ph, 'relativeFrom') ?? 'column',
-      vFrom: _attr(pv, 'relativeFrom') ?? 'paragraph',
-      x: off(ph),
-      y: off(pv),
-      hAlign: _child(ph, 'align')?.innerText.trim(),
-      vAlign: _child(pv, 'align')?.innerText.trim(),
-      behind: _attr(anchor, 'behindDoc') == '1',
-      box: box,
-      wrap: _child(anchor, 'wrapNone') == null,
-      distLeft: (_num(anchor, 'distL') ?? 0) / 12700,
-      distRight: (_num(anchor, 'distR') ?? 0) / 12700,
-      distTop: (_num(anchor, 'distT') ?? 0) / 12700,
-      distBottom: (_num(anchor, 'distB') ?? 0) / 12700,
-    );
   }
 
   /// Huruf tertanam (Simpan huruf dalam berkas di Word). Berkas .odttf
@@ -337,6 +355,13 @@ class DocxParser {
     final theme = _xml(themeTarget == null ? 'word/theme/theme1.xml' : _resolve(themeTarget));
     if (theme == null) return;
     for (final e in theme.descendantElements) {
+      if (e.name.local == 'clrScheme') {
+        for (final c in e.childElements) {
+          final v = c.childElements.firstOrNull;
+          final color = _color(_attr(v, 'lastClr') ?? _attr(v, 'val'));
+          if (color != null) _themeColors[c.name.local] = color;
+        }
+      }
       if (e.name.local == 'majorFont' || e.name.local == 'minorFont') {
         final latin = _attr(_child(e, 'latin'), 'typeface');
         if (latin != null) _themeFonts[e.name.local == 'majorFont' ? 'major' : 'minor'] = latin;
@@ -359,6 +384,7 @@ class DocxParser {
         pPr: _child(s, 'pPr'),
         rPr: _child(s, 'rPr'),
         tblPr: _child(s, 'tblPr'),
+        parts: _kids(s, 'tblStylePr').toList(),
       );
       if (_attr(s, 'default') == '1') {
         if (type == 'paragraph') _defParaStyle = id;
@@ -461,6 +487,13 @@ class DocxParser {
           }
           final sect = _child(_child(e, 'pPr'), 'sectPr');
           final paras = _paragraph(e, props, tableStyle);
+          // Paragraf yang isinya dan tandanya tersembunyi tidak memakan baris.
+          if (sect == null &&
+              e.descendantElements.any((d) => d.name.local == 'vanish') &&
+              paras.every((b) => b is DocxParagraph && b.inlines.isEmpty) &&
+              (_paraRunBase(e, tableStyle)..apply(_child(_child(e, 'pPr'), 'rPr'), _themeFonts)).hidden) {
+            continue;
+          }
           // Paragraf kosong yang hanya memuat pemisah bagian tidak tampil di Word.
           final onlyMark = sect != null &&
               paras.every((b) => b is DocxParagraph && b.isEmpty && b.inlines.every((i) => i is! DocxAnchor));
@@ -503,6 +536,8 @@ class DocxParser {
         shadingColor: p.shadingColor,
         borderTop: p.borderTop,
         borderBottom: p.borderBottom,
+        borderLeft: p.borderLeft,
+        borderRight: p.borderRight,
         keepNext: p.keepNext,
         keepLines: p.keepLines,
         widowControl: p.widowControl,
@@ -525,6 +560,7 @@ class DocxParser {
 
   _RunProps _paraRunBase(XmlElement p, String? tableStyle) {
     final r = _defRun.copy();
+    if (_boxColor != null) r.color = _boxColor;
     for (final s in _chain(tableStyle)) {
       r.apply(s.rPr, _themeFonts);
     }
@@ -581,6 +617,8 @@ class DocxParser {
           shadingColor: props.shading,
           borderTop: isFirst ? props.borderTop : null,
           borderBottom: isLast ? props.borderBottom : null,
+          borderLeft: props.borderLeft,
+          borderRight: props.borderRight,
           keepNext: isLast && props.keepNext,
           keepLines: props.keepLines,
           widowControl: props.widowControl,
@@ -589,7 +627,7 @@ class DocxParser {
     for (final i in inlines) {
       if (i is DocxInlineBreak) {
         if (part.isNotEmpty) out.add(make(part, isFirst: firstPart, isLast: false));
-        out.add(const DocxPageBreak());
+        out.add(DocxPageBreak(column: i.column));
         part = [];
         firstPart = false;
       } else {
@@ -672,11 +710,72 @@ class DocxParser {
           final style = _runStyle(_kids(e, 'r').firstOrNull, base);
           final text = e.descendantElements.where((d) => d.name.local == 't').map((d) => d.innerText).join();
           out.add(DocxField(_pageField(_attr(e, 'instr')!)!, style, text));
-        case 'hyperlink' || 'ins' || 'smartTag' || 'fldSimple' || 'customXml' || 'dir' || 'bdo':
+        case 'oMath' || 'oMathPara':
+          _math(e, base.copy()..font = 'Cambria', out);
+        case 'hyperlink' || 'ins' || 'moveTo' || 'smartTag' || 'fldSimple' || 'customXml' || 'dir' || 'bdo':
           _inlines(e, base, out);
         case 'sdt':
           final c = _child(e, 'sdtContent');
           if (c != null) _inlines(c, base, out);
+      }
+    }
+  }
+
+  /// Rumus ditulis sebaris: pecahan "(a+b)/c", akar "√(x)", pangkat dan indeks
+  /// sebagai superskrip dan subskrip.
+  void _math(XmlElement e, _RunProps base, List<DocxInline> out) {
+    void put(String s) {
+      if (s.isNotEmpty) out.add(DocxText(s, base.toStyle()));
+    }
+
+    void part(XmlElement parent, String name, {int level = 0}) {
+      final c = _child(parent, name);
+      if (c != null) _math(c, level == 0 ? base : (base.copy()..vertical = level), out);
+    }
+
+    String plain(XmlElement? x) => x == null
+        ? ''
+        : x.descendantElements.where((d) => d.name.local == 't').map((d) => d.innerText).join();
+
+    // Kurung hanya bila isinya lebih dari satu suku.
+    void group(XmlElement parent, String name) {
+      final many = RegExp(r'[+\-−×÷=/ ]').hasMatch(plain(_child(parent, name)));
+      if (many) put('(');
+      part(parent, name);
+      if (many) put(')');
+    }
+
+    for (final c in e.childElements) {
+      final pr = c.childElements.where((x) => x.name.local.endsWith('Pr')).firstOrNull;
+      switch (c.name.local) {
+        case 'r':
+          put(c.childElements.where((x) => x.name.local == 't').map((x) => x.innerText).join());
+        case 'f':
+          group(c, 'num');
+          put('/');
+          group(c, 'den');
+        case 'sSup' || 'sSub' || 'sSubSup' || 'sPre':
+          part(c, 'e');
+          part(c, 'sub', level: -1);
+          part(c, 'sup', level: 1);
+        case 'rad':
+          part(c, 'deg', level: 1);
+          put('√');
+          group(c, 'e');
+        case 'nary':
+          put(_attr(_child(pr, 'chr'), 'val') ?? '∫');
+          part(c, 'sub', level: -1);
+          part(c, 'sup', level: 1);
+          part(c, 'e');
+        case 'd':
+          put(_attr(_child(pr, 'begChr'), 'val') ?? '(');
+          for (final (i, x) in _kids(c, 'e').indexed) {
+            if (i > 0) put(_attr(_child(pr, 'sepChr'), 'val') ?? '|');
+            _math(x, base, out);
+          }
+          put(_attr(_child(pr, 'endChr'), 'val') ?? ')');
+        case final n when !n.endsWith('Pr'):
+          _math(c, base, out);
       }
     }
   }
@@ -687,7 +786,9 @@ class DocxParser {
     return switch (code) { 'PAGE' => false, 'NUMPAGES' || 'SECTIONPAGES' => true, _ => null };
   }
 
-  DocxRunStyle _runStyle(XmlElement? r, _RunProps base) {
+  DocxRunStyle _runStyle(XmlElement? r, _RunProps base) => _runProps(r, base).toStyle();
+
+  _RunProps _runProps(XmlElement? r, _RunProps base) {
     final rPr = _child(r, 'rPr');
     final props = base.copy();
     final rStyle = _attr(_child(rPr, 'rStyle'), 'val');
@@ -695,16 +796,28 @@ class DocxParser {
       props.apply(s.rPr, _themeFonts);
     }
     props.apply(rPr, _themeFonts);
-    return props.toStyle();
+    return props;
   }
 
   void _run(XmlElement r, _RunProps base, List<DocxInline> out) {
-    final style = _runStyle(r, base);
+    final props = _runProps(r, base);
+    // Teks tersembunyi tidak ikut tercetak; kode field di dalamnya tetap dibaca.
+    if (props.hidden && !r.childElements.any((c) => c.name.local == 'fldChar' || c.name.local == 'instrText')) return;
+    final style = props.toStyle();
     final buf = StringBuffer();
     void flush() {
-      if (buf.isNotEmpty) {
-        out.add(DocxText(buf.toString(), style));
-        buf.clear();
+      if (buf.isEmpty) return;
+      final text = buf.toString();
+      buf.clear();
+      if (!props.smallCaps || props.caps) {
+        out.add(DocxText(text, style));
+        return;
+      }
+      // Kapital kecil: huruf kecil dan spasi tampil sebagai kapital berukuran 80%.
+      final small = (props.copy()..size = props.smallSize).toStyle();
+      for (final m in RegExp(r'[\p{Ll} ]+|[^\p{Ll} ]+', unicode: true).allMatches(text)) {
+        final part = m[0]!, up = part.toUpperCase();
+        out.add(DocxText(up, up != part || part.trim().isEmpty ? small : style));
       }
     }
 
@@ -712,11 +825,13 @@ class DocxParser {
       final name = c.name.local;
       if (name == 'AlternateContent') {
         // Pilihan baru (wps/wpg) dulu; versi lama (VML) bila tidak terbaca.
-        final before = out.length + buf.length;
+        flush();
+        int made() => out.length + buf.length + (_floats?.length ?? 0);
+        final before = made();
         for (final e in _child(c, 'Choice')?.childElements ?? const <XmlElement>[]) {
           handle(e);
         }
-        if (out.length + buf.length == before) {
+        if (made() == before) {
           for (final e in _child(c, 'Fallback')?.childElements ?? const <XmlElement>[]) {
             handle(e);
           }
@@ -759,6 +874,13 @@ class DocxParser {
       }
       switch (name) {
         case 't':
+          final custom = _customNote;
+          if (custom != null && c.innerText.isNotEmpty) {
+            _customNote = null;
+            _footnoteLabels[custom] = c.innerText;
+            out.add(DocxFootnoteRef(custom, style, c.innerText));
+            return;
+          }
           buf.write(c.innerText);
         case 'tab':
           buf.write('\t');
@@ -766,6 +888,9 @@ class DocxParser {
           if (_attr(c, 'type') == 'page') {
             flush();
             out.add(const DocxInlineBreak());
+          } else if (_attr(c, 'type') == 'column') {
+            flush();
+            out.add(const DocxInlineBreak(column: true));
           } else {
             buf.write('\n');
           }
@@ -775,33 +900,48 @@ class DocxParser {
           buf.write('-');
         case 'footnoteReference':
           final id = _attr(c, 'id');
-          if (id != null && _attr(c, 'customMarkFollows') != '1') {
-            flush();
-            final number = _footnoteIds.putIfAbsent(id, () => _footnoteIds.length + 1);
-            out.add(DocxFootnoteRef(number, style));
+          if (id == null) return;
+          flush();
+          final number = _footnoteIds.putIfAbsent(id, () => _footnoteIds.length + 1);
+          final custom = _attr(c, 'customMarkFollows');
+          if (custom == '1' || custom == 'true') {
+            // Tandanya (misalnya "*") ada di teks sesudahnya.
+            _customNote = number;
+            return;
           }
-        case 'footnoteRef':
-          if (_footnoteNumber != null) buf.write('$_footnoteNumber');
+          final label = _footnoteLabels[number] ??= _format(_footnoteStart + _footnoteCount++, _footnoteFormat);
+          out.add(DocxFootnoteRef(number, style, label));
+        case 'endnoteReference':
+          final id = _attr(c, 'id');
+          if (id == null) return;
+          final number = _endnoteIds.putIfAbsent(id, () => _endnoteStart + _endnoteIds.length);
+          if (_attr(c, 'customMarkFollows') != '1') buf.write(_format(number, _endnoteFormat));
+        case 'footnoteRef' || 'endnoteRef':
+          buf.write(_noteLabel ?? '');
         case 'sym':
           buf.write('•');
         case 'drawing' || 'pict' || 'object':
           flush();
-          final anchor = name == 'drawing' ? _child(c, 'anchor') : null;
-          final inline = name == 'drawing' ? _child(c, 'inline') : null;
-          final box = name == 'drawing' ? _textBox(c) : null;
-          final image = box == null ? _image(c) : null;
-          if (box == null && image == null) return;
-          if (anchor != null && _floats != null) {
-            _floats!.add(_float(anchor, image, box));
-          } else if (anchor != null && _child(anchor, 'wrapTopAndBottom') == null) {
-            // Di depan/belakang teks melayang tanpa mendorong teks; dengan
-            // bungkus persegi/ketat teks mengalir di sampingnya.
-            out.add(_anchor(anchor, image, box));
-          } else if (box != null) {
-            // Kotak teks sebaris atau atas-bawah: menempati barisnya sendiri.
-            out.add(DocxAnchor(null, box: box, wrap: true, x: 0, y: 0, hFrom: 'column', vFrom: inline != null ? 'line' : 'paragraph'));
+          final drawn = name == 'drawing' ? _drawing(c) : _vml(c);
+          if (drawn == null) {
+            final image = name == 'drawing' ? null : _image(c);
+            if (image != null) out.add(image);
+            return;
+          }
+          final a = drawn.anchor;
+          if (a == null) {
+            // Sebaris dengan teks.
+            final effect = _child(_child(c, 'inline'), 'effectExtent');
+            final above = (_num(effect, 't') ?? 0) / 12700, below = (_num(effect, 'b') ?? 0) / 12700;
+            final i = drawn.image;
+            out.add(i != null
+                ? DocxImage(i.bytes, i.width, i.height, spaceTop: above, spaceBottom: below)
+                : DocxAnchor(null,
+                    box: drawn.box, wrap: true, x: 0, y: 0, vFrom: 'line', distTop: above, distBottom: below));
+          } else if (_floats != null) {
+            _floats!.add(_float(a));
           } else {
-            out.add(image!);
+            out.add(a);
           }
       }
     }
@@ -812,62 +952,9 @@ class DocxParser {
     flush();
   }
 
-  /// Kotak teks (wps:txbx) di dalam gambar, atau null.
-  DocxTextBox? _textBox(XmlElement drawing) {
-    XmlElement? content, wsp, extent;
-    for (final d in drawing.descendantElements) {
-      final n = d.name.local;
-      if (n == 'extent' && extent == null) extent = d;
-      if (n == 'wsp' && wsp == null) wsp = d;
-      if (n == 'txbxContent') {
-        content = d;
-        break;
-      }
-    }
-    if (content == null) return null;
-    final spPr = _child(wsp, 'spPr');
-    int? clr(XmlElement? fill) {
-      if (fill == null) return null;
-      final rgb = _attr(_child(fill, 'srgbClr'), 'val');
-      if (rgb != null) return _color(rgb);
-      final preset = _attr(_child(fill, 'prstClr'), 'val');
-      return preset == 'white' ? 0xFFFFFFFF : 0xFF000000;
-    }
-
-    final ln = _child(spPr, 'ln');
-    final hasLine = ln != null && _child(ln, 'noFill') == null;
-    final body = _child(wsp, 'bodyPr');
-    double ins(String k, double def) => (_num(body, k) ?? def * 12700) / 12700;
-    // Isi kotak dibaca seperti paragraf biasa; simpan status field paragraf luar.
-    final depth = _fldDepth, state = _fldState, style = _fldStyle;
-    final instr = _fldInstr.toString(), result = _fldResult.toString();
-    final blocks = _blocks(content, null);
-    _fldDepth = depth;
-    _fldState = state;
-    _fldStyle = style;
-    _fldInstr
-      ..clear()
-      ..write(instr);
-    _fldResult
-      ..clear()
-      ..write(result);
-    return DocxTextBox(
-      blocks: blocks,
-      width: (_num(extent, 'cx') ?? 0) / 12700,
-      height: (_num(extent, 'cy') ?? 0) / 12700,
-      fill: clr(_child(spPr, 'solidFill')),
-      line: hasLine ? (_num(ln, 'w') ?? 9525) / 12700 : 0,
-      lineColor: hasLine ? (clr(_child(ln, 'solidFill')) ?? 0xFF000000) : 0xFF000000,
-      insetLeft: ins('lIns', 7.2),
-      insetTop: ins('tIns', 3.6),
-      insetRight: ins('rIns', 7.2),
-      insetBottom: ins('bIns', 3.6),
-    );
-  }
-
-  DocxImage? _image(XmlElement e) {
+  DocxImage? _image(XmlElement e, [double? w, double? h]) {
     String? relId;
-    double? w, h;
+    XmlElement? crop;
     for (final d in e.descendantElements) {
       final n = d.name.local;
       if (n == 'extent' && w == null) {
@@ -878,6 +965,8 @@ class DocxParser {
         }
       } else if (n == 'blip') {
         relId ??= _attr(d, 'embed');
+      } else if (n == 'srcRect') {
+        crop ??= d;
       } else if (n == 'imagedata') {
         relId ??= _attr(d, 'id');
       } else if (n == 'shape' && w == null) {
@@ -906,6 +995,21 @@ class DocxParser {
       if (decoded == null) return null;
       bytes = Uint8List.fromList(img.encodePng(decoded));
     }
+    // Bagian gambar yang dipotong di Word tidak ikut tampil.
+    double side(String k) => ((_num(crop, k) ?? 0) / 100000).clamp(0.0, 0.95).toDouble();
+    final cl = side('l'), ct = side('t'), cr = side('r'), cb = side('b');
+    if (cl + ct + cr + cb > 0.001 && cl + cr < 0.98 && ct + cb < 0.98) {
+      decoded ??= img.decodeImage(bytes);
+      if (decoded != null) {
+        final part = img.copyCrop(decoded,
+            x: (decoded.width * cl).round(),
+            y: (decoded.height * ct).round(),
+            width: math.max(1, (decoded.width * (1 - cl - cr)).round()),
+            height: math.max(1, (decoded.height * (1 - ct - cb)).round()));
+        decoded = part;
+        bytes = Uint8List.fromList(isJpg ? img.encodeJpg(part, quality: 92) : img.encodePng(part));
+      }
+    }
     if (w == null || h == null || w <= 0 || h <= 0) {
       decoded ??= img.decodeImage(bytes);
       if (decoded == null) return null;
@@ -915,63 +1019,14 @@ class DocxParser {
     return DocxImage(bytes, w, h);
   }
 
-  DocxTable _table(XmlElement t) {
-    final tblPr = _child(t, 'tblPr');
-    final styleId = _attr(_child(tblPr, 'tblStyle'), 'val') ?? _defTableStyle;
-    final grid = [
-      for (final g in _kids(_child(t, 'tblGrid'), 'gridCol')) (_num(g, 'w') ?? 0) / 20,
-    ];
-    final borders = _tableBorders(tblPr, styleId);
-    final rows = <DocxRow>[];
-    for (final tr in _kids(t, 'tr')) {
-      final cells = <DocxCell>[];
-      for (final tc in _kids(tr, 'tc')) {
-        final tcPr = _child(tc, 'tcPr');
-        final vMerge = _child(tcPr, 'vMerge');
-        cells.add(DocxCell(
-          span: int.tryParse(_attr(_child(tcPr, 'gridSpan'), 'val') ?? '') ?? 1,
-          mergedContinue: vMerge != null && _attr(vMerge, 'val') != 'restart',
-          blocks: _blocks(tc, styleId),
-          fill: _color(_attr(_child(tcPr, 'shd'), 'fill')),
-        ));
-      }
-      rows.add(DocxRow(cells));
-    }
-    var g = grid;
-    final maxCols = rows.fold<int>(0, (m, r) => r.cells.fold<int>(0, (s, c) => s + c.span) > m
-        ? r.cells.fold<int>(0, (s, c) => s + c.span)
-        : m);
-    if (g.length < maxCols || g.every((w) => w <= 0)) {
-      g = List.filled(maxCols == 0 ? 1 : maxCols, 0);
-    }
-    return DocxTable(
-      grid: g,
-      rows: rows,
-      borders: borders,
-      indent: (_num(_child(tblPr, 'tblInd'), 'w') ?? 0) / 20,
-    );
-  }
-
-  bool _tableBorders(XmlElement? tblPr, String? styleId) {
-    XmlElement? b = _child(tblPr, 'tblBorders');
-    if (b == null) {
-      for (final s in _chain(styleId).reversed) {
-        b = _child(s.tblPr, 'tblBorders');
-        if (b != null) break;
-      }
-    }
-    if (b == null) return false;
-    return b.childElements.any((e) {
-      final v = _attr(e, 'val');
-      return v != null && v != 'nil' && v != 'none';
-    });
-  }
 }
 
 class _Style {
   final String? basedOn;
   final XmlElement? pPr, rPr, tblPr;
-  _Style({this.basedOn, this.pPr, this.rPr, this.tblPr});
+  /// Bagian gaya tabel (baris kepala, selang-seling, ...).
+  final List<XmlElement> parts;
+  _Style({this.basedOn, this.pPr, this.rPr, this.tblPr, this.parts = const []});
 }
 
 class _Level {
@@ -990,14 +1045,27 @@ class _Level {
 
 class _RunProps {
   bool bold = false, italic = false, underline = false, strike = false, caps = false;
+  bool smallCaps = false, hidden = false, doubleUnderline = false;
+  double raise = 0, stretch = 1;
+  /// Warna latar (shading) teks; stabilo menang atasnya.
+  int? shade;
   double size = 10;
   int? color, highlight;
   String font = 'Calibri';
   int vertical = 0;
   double spacing = 0;
+  /// Ukuran huruf terkecil (pt) yang pasangan hurufnya dirapatkan; 0 = mati.
+  double kern = 0;
 
   _RunProps copy() => _RunProps()
     ..spacing = spacing
+    ..kern = kern
+    ..smallCaps = smallCaps
+    ..hidden = hidden
+    ..doubleUnderline = doubleUnderline
+    ..raise = raise
+    ..stretch = stretch
+    ..shade = shade
     ..bold = bold
     ..italic = italic
     ..underline = underline
@@ -1019,10 +1087,21 @@ class _RunProps {
           italic = DocxParser._on(e);
         case 'u':
           underline = DocxParser._on(e);
+          doubleUnderline = underline && DocxParser._attr(e, 'val') == 'double';
         case 'strike' || 'dstrike':
           strike = DocxParser._on(e);
         case 'caps':
           caps = DocxParser._on(e);
+        case 'smallCaps':
+          smallCaps = DocxParser._on(e);
+        case 'vanish':
+          hidden = DocxParser._on(e);
+        case 'position':
+          raise = (DocxParser._num(e, 'val') ?? 0) / 2;
+        case 'w':
+          stretch = ((DocxParser._num(e, 'val') ?? 100) / 100).clamp(0.1, 6).toDouble();
+        case 'shd':
+          shade = DocxParser._color(DocxParser._attr(e, 'fill'));
         case 'sz':
           final v = DocxParser._num(e, 'val');
           if (v != null && v > 0) size = v / 2;
@@ -1032,6 +1111,8 @@ class _RunProps {
           highlight = _highlight(DocxParser._attr(e, 'val'));
         case 'spacing':
           spacing = (DocxParser._num(e, 'val') ?? 0) / 20;
+        case 'kern':
+          kern = (DocxParser._num(e, 'val') ?? 0) / 2;
         case 'vertAlign':
           final v = DocxParser._attr(e, 'val');
           vertical = v == 'superscript' ? 1 : (v == 'subscript' ? -1 : 0);
@@ -1052,17 +1133,29 @@ class _RunProps {
         'green' => 0xFF00FF00,
         'cyan' => 0xFF00FFFF,
         'magenta' => 0xFFFF00FF,
-        'lightGray' => 0xFFD3D3D3,
+        'lightGray' => 0xFFC0C0C0,
+        'darkGray' => 0xFF808080,
+        'darkBlue' => 0xFF000080,
+        'darkCyan' => 0xFF008080,
+        'darkGreen' => 0xFF008000,
+        'darkMagenta' => 0xFF800080,
+        'darkRed' => 0xFF800000,
+        'darkYellow' => 0xFF808000,
+        'black' => 0xFF000000,
         'red' => 0xFFFF0000,
         'blue' => 0xFF0000FF,
         _ => null,
       };
 
+  /// Ukuran huruf kapital kecil: 80%, dibulatkan ke setengah poin.
+  double get smallSize => (size * 1.6).round() / 2;
+
   DocxRunStyle toStyle() {
     final f = font.toLowerCase();
     final kind = RegExp(r'courier|consolas|mono|lucida console').hasMatch(f)
         ? DocxFontKind.mono
-        : RegExp(r'times|cambria|georgia|garamond|book antiqua|palatino|bookman|constantia|serif|caladea|century')
+        : !RegExp(r'sans|gothic').hasMatch(f) &&
+                RegExp(r'times|cambria|georgia|garamond|book antiqua|palatino|bookman|constantia|serif|caladea|century')
                 .hasMatch(f)
             ? DocxFontKind.serif
             : DocxFontKind.sans;
@@ -1073,12 +1166,16 @@ class _RunProps {
       strike: strike,
       size: size,
       color: color,
-      highlight: highlight,
+      highlight: highlight ?? shade,
       font: kind,
       family: font,
       vertical: vertical,
       caps: caps,
       spacing: spacing,
+      kerning: kern > 0 && size >= kern,
+      doubleUnderline: doubleUnderline,
+      raise: raise,
+      stretch: stretch,
     );
   }
 }
@@ -1095,13 +1192,15 @@ class _ParaProps {
   int ilvl = 0;
   int? shading;
   List<DocxTabStop> tabs = const [];
-  DocxBorder? borderTop, borderBottom;
+  DocxBorder? borderTop, borderBottom, borderLeft, borderRight;
   bool keepNext = false, keepLines = false, widowControl = true, frame = false;
 
   _ParaProps copy() => _ParaProps()
     ..frame = frame
     ..borderTop = borderTop
     ..borderBottom = borderBottom
+    ..borderLeft = borderLeft
+    ..borderRight = borderRight
     ..keepNext = keepNext
     ..keepLines = keepLines
     ..widowControl = widowControl
@@ -1199,10 +1298,12 @@ class _ParaProps {
           }
           borderTop = border('top');
           borderBottom = border('bottom');
+          borderLeft = border('left');
+          borderRight = border('right');
         case 'contextualSpacing':
           contextual = DocxParser._on(e);
         case 'shd':
-          shading = DocxParser._color(DocxParser._attr(e, 'fill'));
+          shading = _TableParser._shade(e);
         case 'tabs':
           final list = [...tabs];
           for (final t in DocxParser._kids(e, 'tab')) {

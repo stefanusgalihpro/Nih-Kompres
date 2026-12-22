@@ -61,7 +61,19 @@ class Font {
   factory Font.timesItalic() => Font.type1(Type1Fonts.timesItalic);
   factory Font.symbol() => Font.type1(Type1Fonts.symbol);
   factory Font.zapfDingbats() => Font.type1(Type1Fonts.zapfDingbats);
-  factory Font.ttf(ByteData data) => TtfFont(data);
+  // Nih Kompress: [kerning] memberi jarak antarpasangan huruf, [advance]
+  // lebar huruf pengganti (keduanya em), [widthScale] skala mendatar.
+  factory Font.ttf(
+    ByteData data, {
+    double Function(int a, int b)? kerning,
+    double? Function(int rune)? advance,
+    double widthScale = 1,
+  }) => TtfFont(
+    data,
+    kerning: kerning,
+    advance: advance,
+    widthScale: widthScale,
+  );
 
   final Type1Fonts? font;
 
@@ -141,7 +153,22 @@ class Font {
 }
 
 class TtfFont extends Font {
-  TtfFont(this.data, {this.protect = false});
+  TtfFont(
+    this.data, {
+    this.protect = false,
+    this.kerning,
+    this.advance,
+    this.widthScale = 1,
+  });
+
+  /// Nih Kompress: jarak antarpasangan huruf.
+  final double Function(int a, int b)? kerning;
+
+  /// Nih Kompress: lebar huruf yang dipakai sebagai ganti lebar aslinya.
+  final double? Function(int rune)? advance;
+
+  /// Nih Kompress: skala mendatar bentuk huruf.
+  final double widthScale;
 
   final ByteData data;
 
@@ -149,7 +176,10 @@ class TtfFont extends Font {
 
   @override
   PdfFont buildFont(PdfDocument pdfDocument) {
-    return PdfTtfFont(pdfDocument, data, protect: protect);
+    return PdfTtfFont(pdfDocument, data, protect: protect)
+      ..kerning = kerning
+      ..advance = advance
+      ..widthScale = widthScale;
   }
 
   @override

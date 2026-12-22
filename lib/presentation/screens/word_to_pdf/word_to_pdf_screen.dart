@@ -167,8 +167,8 @@ class _WordToPdfScreenState extends State<WordToPdfScreen> {
               Expanded(
                 child: Text(
                   context.tr(
-                      'Baris dan halaman terpotong sama seperti di Word untuk teks, daftar, tabel, gambar, kotak teks, dan catatan kaki. WordArt dan grafik belum didukung.',
-                      'Lines and pages break just like in Word for text, lists, tables, images, text boxes, and footnotes. WordArt and charts are not supported yet.'),
+                      'Baris dan halaman terpotong sama seperti di Word, termasuk tabel, kolom, catatan kaki, grafik, WordArt, dan tanda air. Rumus matematika ditampilkan sebagai teks sebaris.',
+                      'Lines and pages break just like in Word, including tables, columns, footnotes, charts, WordArt, and watermarks. Math equations appear as inline text.'),
                   style: context.text.bodySmall.copyWith(color: subColor),
                 ),
               ),

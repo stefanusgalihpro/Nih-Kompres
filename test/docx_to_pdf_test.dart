@@ -185,10 +185,39 @@ void main() {
     // Dengan huruf aplikasi (lebar sama dengan huruf Microsoft) jumlah
     // halaman harus sama dengan PDF yang diekspor Word.
     final fonts = DocxToPdfService.loadBundledFrom('assets/fonts/docx');
-    for (final (n, wordPages) in [('surat_lamaran', 3), ('daftar_hadir', 1), ('probe', 3)]) {
+    for (final (n, wordPages) in [
+      ('surat_lamaran', 3),
+      ('daftar_hadir', 1),
+      ('probe', 3),
+      ('kop_surat', 2),
+      ('laporan', 6),
+    ]) {
       final (pdf, pages) = await DocxToPdfService.convertBytes(File('test/fixtures/$n.docx').readAsBytesSync(), fonts);
       expect(pdf.length, greaterThan(1000));
       expect(pages, wordPages, reason: n);
     }
+  });
+
+  test('header dan footer: kop surat, nomor halaman, logo mengambang', () {
+    final kop = DocxParser.parse(File('test/fixtures/kop_surat.docx').readAsBytesSync());
+    final header = kop.headerFor(1)!;
+    final table = header.blocks.whereType<DocxTable>().single;
+    expect(table.rows.single.cells.first.blocks.whereType<DocxParagraph>().first.inlines.whereType<DocxImage>(), isNotEmpty);
+    // Garis tebal di bawah kop.
+    expect(header.blocks.whereType<DocxParagraph>().last.borderBottom?.width, closeTo(2.25, 0.01));
+    final footer = kop.footerFor(2)!.blocks.whereType<DocxParagraph>().first.inlines;
+    expect(footer.whereType<DocxField>().map((f) => f.total), [false, true]);
+    expect(kop.pageNumbers, isTrue);
+
+    final lap = DocxParser.parse(File('test/fixtures/laporan.docx').readAsBytesSync());
+    expect(lap.titlePage, isTrue);
+    // Halaman pertama khusus: header kosong; halaman berikutnya ada logo.
+    expect(lap.headerFor(1)?.floats ?? const [], isEmpty);
+    final logo = lap.headerFor(2)!.floats.single;
+    expect(logo.x, closeTo(72 + 440, 1));
+    expect(logo.y, closeTo(22, 1));
+    final headings = _paras(lap).where((p) => _text(p).startsWith('Bab '));
+    expect(headings, isNotEmpty);
+    expect(headings.every((p) => p.keepNext && p.keepLines), isTrue);
   });
 }

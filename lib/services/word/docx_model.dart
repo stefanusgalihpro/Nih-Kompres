@@ -5,8 +5,12 @@ import 'dart:typed_data';
 class DocxDocument {
   final DocxPage page;
   final List<DocxBlock> blocks;
-  /// Footer berisi nomor halaman (field PAGE).
-  final bool pageNumbers;
+  /// Header dan footer, kunci 'default', 'first', 'even'.
+  final Map<String, DocxHeaderFooter> headers, footers;
+  /// Halaman pertama memakai header/footer 'first'.
+  final bool titlePage;
+  /// Halaman genap memakai header/footer 'even'.
+  final bool evenAndOdd;
   /// Jarak tab bawaan.
   final double defaultTab;
   /// Huruf yang tertanam di dokumen, kunci 'nama keluarga huruf kecil-r|b|i|bi'.
@@ -14,20 +18,71 @@ class DocxDocument {
   const DocxDocument({
     required this.page,
     required this.blocks,
-    this.pageNumbers = false,
+    this.headers = const {},
+    this.footers = const {},
+    this.titlePage = false,
+    this.evenAndOdd = false,
     this.defaultTab = 36,
     this.embeddedFonts = const {},
   });
+
+  /// Ada footer yang memuat nomor halaman.
+  bool get pageNumbers => footers.values.any((f) => f.hasPageField);
+
+  /// Header/footer untuk halaman ke-[page] (mulai 1), atau null.
+  DocxHeaderFooter? headerFor(int page) => _pick(headers, page);
+  DocxHeaderFooter? footerFor(int page) => _pick(footers, page);
+
+  DocxHeaderFooter? _pick(Map<String, DocxHeaderFooter> m, int page) {
+    // Halaman pertama khusus tanpa header 'first' berarti kosong.
+    if (titlePage && page == 1) return m['first'];
+    if (evenAndOdd && page.isEven) return m['even'];
+    return m['default'];
+  }
+}
+
+/// Isi header atau footer: blok biasa dan gambar yang posisinya tetap
+/// di halaman (misalnya logo kop surat).
+class DocxHeaderFooter {
+  final List<DocxBlock> blocks;
+  final List<DocxFloat> floats;
+  const DocxHeaderFooter(this.blocks, [this.floats = const []]);
+
+  bool get hasPageField => _hasField(blocks);
+
+  static bool _hasField(List<DocxBlock> blocks) => blocks.any((b) => switch (b) {
+        DocxParagraph() => b.inlines.any((i) => i is DocxField),
+        DocxTable() => b.rows.any((r) => r.cells.any((c) => _hasField(c.blocks))),
+        _ => false,
+      });
+}
+
+/// Gambar dengan posisi tetap dari pojok kiri atas kertas.
+class DocxFloat {
+  final DocxImage image;
+  final double x, y;
+  /// Di belakang teks.
+  final bool behind;
+  const DocxFloat(this.image, this.x, this.y, {this.behind = false});
+}
+
+/// Garis tepi paragraf (atas/bawah).
+class DocxBorder {
+  /// Tebal garis dan jaraknya dari teks, dalam point.
+  final double width, space;
+  final int color;
+  const DocxBorder(this.width, this.space, [this.color = 0xFF000000]);
 }
 
 class DocxPage {
   final double width, height, marginTop, marginRight, marginBottom, marginLeft;
-  /// Jarak footer dari tepi bawah kertas.
-  final double footer;
+  /// Jarak header dari tepi atas dan footer dari tepi bawah kertas.
+  final double header, footer;
   const DocxPage({
     this.width = 595.3,
     this.height = 841.9,
     this.marginTop = 72,
+    this.header = 36,
     this.footer = 36,
     this.marginRight = 72,
     this.marginBottom = 72,
@@ -77,6 +132,16 @@ class DocxParagraph extends DocxBlock {
   final DocxRunStyle baseStyle;
   final double? shading;
   final int? shadingColor;
+  final DocxBorder? borderTop, borderBottom;
+  /// Tetap satu halaman dengan paragraf berikutnya.
+  final bool keepNext;
+  /// Semua baris tetap di satu halaman.
+  final bool keepLines;
+  /// Tidak menyisakan satu baris sendirian di bawah/atas halaman.
+  final bool widowControl;
+  /// Paragraf berbingkai (framePr): melayang di atas paragraf berikutnya,
+  /// misalnya nomor halaman di footer.
+  final bool frame;
   const DocxParagraph({
     required this.inlines,
     this.align = DocxAlign.left,
@@ -95,6 +160,12 @@ class DocxParagraph extends DocxBlock {
     this.baseStyle = const DocxRunStyle(),
     this.shading,
     this.shadingColor,
+    this.borderTop,
+    this.borderBottom,
+    this.keepNext = false,
+    this.keepLines = false,
+    this.widowControl = true,
+    this.frame = false,
   });
 
   bool get isEmpty => inlines.every((i) => i is DocxText && i.text.trim().isEmpty);
@@ -113,6 +184,8 @@ class DocxRunStyle {
   /// -1 subskrip, 0 normal, 1 superskrip.
   final int vertical;
   final bool caps;
+  /// Jarak antarhuruf tambahan dalam point.
+  final double spacing;
   const DocxRunStyle({
     this.bold = false,
     this.italic = false,
@@ -125,6 +198,7 @@ class DocxRunStyle {
     this.family = 'Calibri',
     this.vertical = 0,
     this.caps = false,
+    this.spacing = 0,
   });
 }
 
@@ -143,6 +217,15 @@ class DocxImage extends DocxInline {
   final Uint8List bytes;
   final double width, height;
   const DocxImage(this.bytes, this.width, this.height);
+}
+
+/// Nomor halaman (PAGE) atau jumlah halaman (NUMPAGES).
+class DocxField extends DocxInline {
+  final bool total;
+  final DocxRunStyle style;
+  /// Teks tersimpan dari Word, dipakai bila nomor halaman tidak diketahui.
+  final String fallback;
+  const DocxField(this.total, this.style, this.fallback);
 }
 
 /// Pindah halaman di tengah paragraf.

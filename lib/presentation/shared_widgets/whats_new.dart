@@ -9,6 +9,16 @@ import 'custom_app_bar.dart';
 /// Catatan per versi. Versi terbaru di atas. Tambah entri tiap rilis.
 const List<({String version, String title, List<String> items})> kChangelog = [
   (
+    version: '1.4.1',
+    title: 'Kop surat dan header',
+    items: [
+      'Word ke PDF kini membawa header dan footer: kop surat dengan logo dan garis, teks di atas atau bawah halaman, serta "Halaman 1 dari 3".',
+      'Halaman pertama yang berbeda (misalnya sampul tanpa nomor halaman) dan logo yang diletakkan bebas di header ikut terbawa.',
+      'Pemenggalan halaman mengikuti Word: judul tidak tertinggal sendirian di bawah halaman, dan tidak ada satu baris paragraf yang tertinggal sendirian.',
+      'Paragraf panjang kini bersambung ke halaman berikutnya seperti di Word, tidak lagi pindah utuh dan menyisakan ruang kosong.',
+    ],
+  ),
+  (
     version: '1.4.0',
     title: 'Word ke PDF',
     items: [

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -21,6 +22,10 @@ class DocxPdfRenderer {
   final Map<String, (double, double)> _heights = {};
   /// Ascent Word (usWinAscent) per 1 pt.
   final Map<String, double> _ascents = {};
+  /// Nomor halaman dan jumlah halaman saat menyusun header/footer.
+  int? _pageNo, _pageCount;
+  /// Widget isi pertama di tiap halaman (untuk aturan spasi di awal halaman).
+  final Map<Object, Object> _firstOnPage = {};
 
   static const _aliases = {
     'calibri': 'carlito',
@@ -71,40 +76,76 @@ class DocxPdfRenderer {
   Future<(Uint8List, int)> render() async {
     final page = doc.page;
     final pdf = pw.Document(creator: 'Nih Kompress', producer: 'Nih Kompress');
-    final content = doc.blocks.isEmpty ? <pw.Widget>[pw.SizedBox()] : _blocks(doc.blocks, page.contentWidth);
-    const footerStyle = DocxRunStyle(size: 11);
+    final content = doc.blocks.isEmpty
+        ? <pw.Widget>[pw.SizedBox()]
+        : _blocks(doc.blocks, page.contentWidth, flow: true);
+    // Header dan footer mulai di jaraknya dari tepi kertas. Isinya yang
+    // lebih tinggi dari margin mendorong isi halaman, seperti di Word.
+    final headerTop = page.header.clamp(0, page.marginTop).toDouble();
+    final footerBottom = page.footer.clamp(0, page.marginBottom).toDouble();
+    final hasFloats = [...doc.headers.values, ...doc.footers.values].any((h) => h.floats.isNotEmpty);
     pdf.addPage(pw.MultiPage(
       pageTheme: pw.PageTheme(
         pageFormat: PdfPageFormat(
           page.width,
           page.height,
-          marginTop: page.marginTop,
-          marginBottom: page.marginBottom,
+          marginTop: headerTop,
+          marginBottom: footerBottom,
           marginLeft: page.marginLeft,
           marginRight: page.marginRight,
         ),
-        theme: pw.ThemeData.withFont(base: _font(footerStyle)),
-        // Nomor halaman di area footer (di luar margin), seperti di Word,
-        // supaya ruang isi halaman tidak berkurang.
-        buildForeground: doc.pageNumbers
-            ? (ctx) => pw.FullPage(
-                  ignoreMargins: true,
-                  child: pw.Padding(
-                    padding: pw.EdgeInsets.only(bottom: page.footer),
-                    child: pw.Align(
-                      alignment: pw.Alignment.bottomCenter,
-                      child: pw.Text('${ctx.pageNumber}', style: _style(footerStyle, 0)),
-                    ),
-                  ),
-                )
-            : null,
+        theme: pw.ThemeData.withFont(base: _font(const DocxRunStyle(size: 11))),
+        buildBackground: hasFloats ? (ctx) => _floatLayer(ctx, behind: true) : null,
+        buildForeground: hasFloats ? (ctx) => _floatLayer(ctx, behind: false) : null,
       ),
+      header: (ctx) => _headerFooterArea(doc.headerFor(ctx.pageNumber), ctx, page.marginTop - headerTop, top: true),
+      footer: (ctx) => _headerFooterArea(doc.footerFor(ctx.pageNumber), ctx, page.marginBottom - footerBottom, top: false),
       maxPages: 2000,
       build: (_) => content,
     ));
     final bytes = await pdf.save();
     return (bytes, pdf.document.pdfPageList.pages.length);
   }
+
+  pw.Widget _headerFooterArea(DocxHeaderFooter? hf, pw.Context ctx, double minHeight, {required bool top}) {
+    _pageNo = ctx.pageNumber;
+    _pageCount = ctx.pagesCount;
+    final children = hf == null ? const <pw.Widget>[] : _blocks(hf.blocks, doc.page.contentWidth);
+    _pageNo = null;
+    _pageCount = null;
+    return pw.Container(
+      constraints: pw.BoxConstraints(minHeight: minHeight < 0 ? 0 : minHeight),
+      alignment: top ? pw.Alignment.topLeft : pw.Alignment.bottomLeft,
+      child: pw.Column(
+        mainAxisSize: pw.MainAxisSize.min,
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: children,
+      ),
+    );
+  }
+
+  /// Gambar mengambang header/footer (misalnya logo) di posisi tetap.
+  pw.Widget _floatLayer(pw.Context ctx, {required bool behind}) {
+    final n = ctx.pageNumber;
+    final items = [...?doc.headerFor(n)?.floats, ...?doc.footerFor(n)?.floats].where((f) => f.behind == behind);
+    if (items.isEmpty) return pw.SizedBox();
+    return pw.FullPage(
+      ignoreMargins: true,
+      child: pw.Stack(children: [
+        for (final f in items) pw.Positioned(left: f.x, top: f.y, child: _imageWidget(f.image, doc.page.width)),
+      ]),
+    );
+  }
+
+  String _fieldText(DocxField f) {
+    final v = f.total ? _pageCount : _pageNo;
+    return v == null ? f.fallback : '$v';
+  }
+
+  /// Menandai widget isi pertama di halaman ini. Hasilnya tetap sama saat
+  /// widget yang sama disusun ulang untuk digambar.
+  bool _claimFirst(pw.Context context, Object widget) =>
+      identical(_firstOnPage.putIfAbsent(context.page, () => widget), widget);
 
   // ---------- Huruf ----------
 
@@ -172,7 +213,7 @@ class DocxPdfRenderer {
     var w = 0.0;
     for (final r in text.runes) {
       final g = m.charToGlyphIndexMap[r] ?? 0;
-      w += (m.glyphInfoMap[g]?.advanceWidth ?? 0.5) * size;
+      w += (m.glyphInfoMap[g]?.advanceWidth ?? 0.5) * size + s.spacing;
     }
     return w;
   }
@@ -198,6 +239,7 @@ class DocxPdfRenderer {
       decoration: decorations.isEmpty ? null : pw.TextDecoration.combine(decorations),
       background: s.highlight == null ? null : pw.BoxDecoration(color: _color(s.highlight!)),
       lineSpacing: lineSpacing,
+      letterSpacing: s.spacing == 0 ? null : s.spacing,
     );
   }
 
@@ -228,23 +270,51 @@ class DocxPdfRenderer {
   ///   (tidak dijumlah);
   /// - "sebelum" dihapus untuk paragraf pertama setelah pindah halaman;
   /// - "sesudah" paragraf terakhir tetap dihitung (misalnya di dalam sel).
-  List<pw.Widget> _blocks(List<DocxBlock> blocks, double width, {bool inCell = false}) {
+  /// [flow] untuk isi utama dokumen: di awal halaman baru tidak ada jarak
+  /// antarparagraf, judul tetap bersama paragraf sesudahnya, dan
+  /// tidak ada satu baris paragraf yang tertinggal sendirian.
+  List<pw.Widget> _blocks(List<DocxBlock> blocks, double width, {bool inCell = false, bool flow = false}) {
     final out = <pw.Widget>[];
     var pendingAfter = 0.0;
     var afterBreak = false;
-    void gap(double h) {
-      if (h > 0) out.add(pw.SizedBox(height: h));
+    List<pw.Widget>? frame;
+    void gap(double h, [double atTop = 0]) {
+      if (h <= 0) return;
+      out.add(flow ? _Gap(this, h, atTop) : pw.SizedBox(height: h));
     }
 
-    for (final b in blocks) {
+    for (final (index, b) in blocks.indexed) {
       switch (b) {
         case DocxPageBreak():
           if (!inCell) out.add(pw.NewPage());
           pendingAfter = 0;
           afterBreak = true;
+        case DocxParagraph() when !flow && b.frame && index + 1 < blocks.length && blocks[index + 1] is DocxParagraph:
+          // Bingkai digambar menumpuk pada paragraf berikutnya.
+          frame = _paragraph(b, width);
+        case DocxParagraph() when frame != null:
+          gap(math.max(b.spaceBefore, pendingAfter));
+          out.add(pw.Stack(children: [
+            pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: _paragraph(b, width)),
+            pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: frame),
+          ]));
+          frame = null;
+          pendingAfter = b.spaceAfter;
+          afterBreak = false;
         case DocxParagraph():
-          gap(afterBreak ? 0 : (b.spaceBefore > pendingAfter ? b.spaceBefore : pendingAfter));
-          out.addAll(_paragraph(b, width));
+          final g = afterBreak ? 0.0 : math.max(b.spaceBefore, pendingAfter);
+          // Word juga menghapus spasi "sebelum" di awal halaman baru.
+          const atTop = 0.0;
+          final widgets = _paragraph(b, width, flow: flow);
+          final keep = flow && (b.keepNext || b.keepLines) && _estimate(b, width) < _bodyHeight * 0.6;
+          if (keep) {
+            final need = b.keepNext ? _needAfter(blocks, index, width, 0) : 0.0;
+            out.add(_Keep(this, widgets, g, atTop, need));
+            if (need > 0) out.add(_Reclaim(need));
+          } else {
+            gap(g, atTop);
+            out.addAll(widgets);
+          }
           pendingAfter = b.spaceAfter;
           afterBreak = false;
         case DocxTable():
@@ -255,10 +325,68 @@ class DocxPdfRenderer {
       }
     }
     gap(pendingAfter);
-    return out;
+    if (!flow) return out;
+    // Semua widget isi utama ikut ditandai agar "awal halaman" tepat.
+    return [
+      for (final w in out)
+        w is _Gap || w is _Keep || w is _Reclaim || w is pw.NewPage || (w is _Indent && w.flow != null)
+            ? w
+            : _Track(this, w),
+    ];
   }
 
-  List<pw.Widget> _paragraph(DocxParagraph p, double width) {
+  double get _bodyHeight => doc.page.height - doc.page.marginTop - doc.page.marginBottom;
+
+  /// Perkiraan jumlah baris paragraf.
+  int _estimateLines(DocxParagraph p, double width) {
+    final inner = (width - p.indentLeft - p.indentRight).clamp(20.0, width).toDouble();
+    var lines = 1;
+    var w = p.firstLine > 0 ? p.firstLine : 0.0;
+    for (final i in p.inlines) {
+      if (i is DocxText) {
+        final parts = i.text.split('\n');
+        for (var k = 0; k < parts.length; k++) {
+          if (k > 0) {
+            lines += (w / inner).ceil().clamp(1, 1000);
+            w = 0;
+          }
+          w += _width(parts[k].replaceAll('\t', '    '), i.style);
+        }
+      } else if (i is DocxImage) {
+        return 1;
+      }
+    }
+    return lines - 1 + (w / inner).ceil().clamp(1, 1000);
+  }
+
+  /// Perkiraan tinggi paragraf.
+  double _estimate(DocxParagraph p, double width) =>
+      _estimateLines(p, width) * _lineTarget(p, p.baseStyle) +
+      (p.borderTop == null ? 0 : p.borderTop!.width + p.borderTop!.space) +
+      (p.borderBottom == null ? 0 : p.borderBottom!.width + p.borderBottom!.space);
+
+  /// Ruang yang harus tersedia di bawah paragraf "tetap dengan berikutnya":
+  /// jarak ke paragraf berikutnya dan baris-baris pertamanya.
+  double _needAfter(List<DocxBlock> blocks, int index, double width, int depth) {
+    if (index + 1 >= blocks.length || depth > 4) return 0;
+    final p = blocks[index] as DocxParagraph;
+    final next = blocks[index + 1];
+    switch (next) {
+      case DocxParagraph():
+        final g = math.max(p.spaceAfter, next.spaceBefore);
+        if (next.keepNext) return g + _estimate(next, width) + _needAfter(blocks, index + 1, width, depth + 1);
+        final lines = _estimateLines(next, width);
+        // Dengan kontrol baris yatim, paragraf 3 baris tidak bisa dipecah 2+1.
+        final first = !next.widowControl || lines < 2 ? 1 : (lines == 3 ? 3 : 2);
+        return g + first * _lineTarget(next, next.baseStyle);
+      case DocxTable():
+        return p.spaceAfter + 16;
+      case DocxPageBreak():
+        return 0;
+    }
+  }
+
+  List<pw.Widget> _paragraph(DocxParagraph p, double width, {bool flow = false}) {
     // Spasi sebelum/sesudah diatur oleh [_blocks].
     final out = <pw.Widget>[];
     final inner = (width - p.indentLeft - p.indentRight).clamp(20.0, width).toDouble();
@@ -306,19 +434,45 @@ class DocxPdfRenderer {
       final lift = (symbolAscent - asc) * p.baseStyle.size * (p.lineExact == null ? p.lineFactor : 1);
       if (lift > 0) out.add(pw.SizedBox(height: lift));
     }
-    body = _Indent(
-      left: p.indentLeft.clamp(0, width * 0.8).toDouble(),
-      right: p.indentRight.clamp(0, width * 0.5).toDouble(),
+    final left = p.indentLeft.clamp(0, width * 0.8).toDouble();
+    final right = p.indentRight.clamp(0, width * 0.5).toDouble();
+    pw.Widget border(DocxBorder b) => pw.Padding(
+          padding: pw.EdgeInsets.only(left: left, right: right),
+          child: pw.Container(height: b.width, color: _color(b.color)),
+        );
+    if (p.borderTop case final b?) {
+      out
+        ..add(border(b))
+        ..add(pw.SizedBox(height: b.space));
+    }
+    // Kontrol baris yatim hanya untuk paragraf teks dengan satu ukuran huruf.
+    final texts = p.inlines.whereType<DocxText>().toList();
+    final uniform = flow &&
+        p.widowControl &&
+        body is pw.RichText &&
+        texts.isNotEmpty &&
+        p.inlines.every((i) => i is DocxText || i is DocxField) &&
+        texts.every((t) => t.style.size == texts.first.style.size && t.style.vertical == 0);
+    final style = uniform ? texts.first.style : p.baseStyle;
+    final indent = _Indent(
+      left: left,
+      right: right,
       label: labelWidget,
       labelOffset: p.hanging,
       firstLine: firstIndent,
+      flow: flow && p.shadingColor == null ? this : null,
+      widow: uniform,
+      step: _lineTarget(p, style),
+      extra: _extraLine(p, style),
       child: body is pw.SpanningWidget ? body : _Wrap(body),
     );
-    if (p.shadingColor != null) {
-      body = pw.Container(color: _color(p.shadingColor!), child: body);
+    out.add(p.shadingColor == null ? indent : pw.Container(color: _color(p.shadingColor!), child: indent));
+    if (trailing > 0) out.add(flow ? _Gap(this, trailing, 0) : pw.SizedBox(height: trailing));
+    if (p.borderBottom case final b?) {
+      out
+        ..add(pw.SizedBox(height: b.space))
+        ..add(border(b));
     }
-    out.add(body);
-    if (trailing > 0) out.add(pw.SizedBox(height: trailing));
     return out;
   }
 
@@ -399,6 +553,8 @@ class DocxPdfRenderer {
           ));
         case DocxImage():
           spans.add(pw.WidgetSpan(child: _imageWidget(i, width)));
+        case DocxField():
+          spans.add(pw.TextSpan(text: _fieldText(i), style: _style(i.style, _extraLine(p, i.style))));
         case DocxInlineBreak():
           break;
       }
@@ -407,13 +563,16 @@ class DocxPdfRenderer {
     return pw.RichText(
       text: pw.TextSpan(children: spans, style: _style(p.baseStyle, _extraLine(p, p.baseStyle))),
       textAlign: _align(p.align),
+      // Paragraf panjang boleh bersambung ke halaman berikutnya.
+      overflow: pw.TextOverflow.span,
     );
   }
 
   pw.Widget _tabLine(DocxParagraph p, List<DocxInline> line, double width, double firstLine) {
     // Kumpulkan segmen di antara tab.
     final segments = <List<DocxText>>[[]];
-    for (final i in line) {
+    for (final inline in line) {
+      final i = inline is DocxField ? DocxText(_fieldText(inline), inline.style) : inline;
       if (i is! DocxText) continue;
       final parts = i.text.split('\t');
       for (var k = 0; k < parts.length; k++) {
@@ -560,6 +719,92 @@ class DocxPdfRenderer {
   }
 }
 
+/// Menggambar [child] dengan geseran [dy] dari bawah kotak induk.
+void _paintAt(pw.Context context, PdfRect box, pw.Widget child, double dx, double dy) {
+  final mat = Matrix4.identity()..translateByDouble(box.left + dx, box.bottom + dy, 0, 1);
+  context.canvas
+    ..saveContext()
+    ..setTransform(mat);
+  child.paint(context);
+  context.canvas.restoreContext();
+}
+
+/// Jarak antarparagraf di isi utama. Di awal halaman baru tingginya
+/// menjadi [atTop] (0), seperti di Word.
+class _Gap extends pw.Widget {
+  final DocxPdfRenderer r;
+  final double height, atTop;
+  _Gap(this.r, this.height, this.atTop);
+
+  @override
+  void layout(pw.Context context, pw.BoxConstraints constraints, {bool parentUsesSize = false}) {
+    final first = r._claimFirst(context, this) && context.pageNumber > 1;
+    box = PdfRect(0, 0, 0, first ? atTop : height);
+  }
+}
+
+/// Membungkus widget lain di isi utama supaya ikut ditandai "awal halaman".
+class _Track extends pw.Widget {
+  final DocxPdfRenderer r;
+  final pw.Widget child;
+  _Track(this.r, this.child);
+
+  @override
+  void layout(pw.Context context, pw.BoxConstraints constraints, {bool parentUsesSize = false}) {
+    r._claimFirst(context, this);
+    child.layout(context, constraints, parentUsesSize: parentUsesSize);
+    final b = child.box!;
+    child.box = PdfRect(0, 0, b.width, b.height);
+    box = PdfRect(0, 0, b.width, b.height);
+  }
+
+  @override
+  void paint(pw.Context context) {
+    super.paint(context);
+    _paintAt(context, box!, child, 0, 0);
+  }
+}
+
+/// Paragraf yang harus satu halaman dengan paragraf berikutnya (judul) atau
+/// yang semua barisnya harus bersama. Tingginya dilaporkan termasuk [need]
+/// (ruang untuk awal paragraf berikutnya), jadi bila tidak cukup, seluruhnya
+/// pindah ke halaman baru. [_Reclaim] sesudahnya mengembalikan ruang itu.
+class _Keep extends pw.Widget {
+  final DocxPdfRenderer r;
+  final pw.Widget child;
+  final double gap, atTop, need;
+  double _lead = 0;
+  _Keep(this.r, List<pw.Widget> children, this.gap, this.atTop, this.need)
+      : child = pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: children);
+
+  @override
+  void layout(pw.Context context, pw.BoxConstraints constraints, {bool parentUsesSize = false}) {
+    final first = r._claimFirst(context, this) && context.pageNumber > 1;
+    _lead = first ? atTop : gap;
+    child.layout(context, pw.BoxConstraints(maxWidth: constraints.maxWidth), parentUsesSize: true);
+    final b = child.box!;
+    child.box = PdfRect(0, 0, b.width, b.height);
+    box = PdfRect(0, 0, constraints.maxWidth, _lead + b.height + need);
+  }
+
+  @override
+  void paint(pw.Context context) {
+    super.paint(context);
+    _paintAt(context, box!, child, 0, need);
+  }
+}
+
+/// Tinggi negatif: mengembalikan ruang cadangan [_Keep].
+class _Reclaim extends pw.Widget {
+  final double need;
+  _Reclaim(this.need);
+
+  @override
+  void layout(pw.Context context, pw.BoxConstraints constraints, {bool parentUsesSize = false}) {
+    box = PdfRect(0, 0, 0, -need);
+  }
+}
+
 /// Membungkus widget biasa supaya bisa dipakai sebagai anak [_Indent].
 class _Wrap extends pw.StatelessWidget with pw.SpanningWidget {
   final pw.Widget child;
@@ -595,7 +840,14 @@ class _Indent extends pw.Widget with pw.SpanningWidget {
   final double left, right, labelOffset, firstLine;
   final pw.Widget? label;
   final pw.SpanningWidget child;
+  /// Renderer bila paragraf ini bagian isi utama.
+  final DocxPdfRenderer? flow;
+  /// Kontrol baris yatim, dengan tinggi tiap baris [step] dan jarak antar
+  /// baris [extra] (tidak ada setelah baris terakhir).
+  final bool widow;
+  final double step, extra;
   bool _labelPainted = false;
+  bool _empty = false;
 
   _Indent({
     required this.left,
@@ -604,14 +856,45 @@ class _Indent extends pw.Widget with pw.SpanningWidget {
     this.label,
     this.labelOffset = 0,
     this.firstLine = 0,
+    this.flow,
+    this.widow = false,
+    this.step = 0,
+    this.extra = 0,
   });
 
   @override
   void layout(pw.Context context, pw.BoxConstraints constraints, {bool parentUsesSize = false}) {
+    flow?._claimFirst(context, this);
     final maxW = constraints.maxWidth.isFinite ? constraints.maxWidth : 500.0;
     final innerW = (maxW - left - right).clamp(10.0, maxW).toDouble();
-    child.layout(context, pw.BoxConstraints(minWidth: innerW, maxWidth: innerW, maxHeight: constraints.maxHeight),
-        parentUsesSize: parentUsesSize);
+    pw.BoxConstraints inner(double h) => pw.BoxConstraints(minWidth: innerW, maxWidth: innerW, maxHeight: h);
+    child.layout(context, inner(constraints.maxHeight), parentUsesSize: parentUsesSize);
+    _empty = false;
+    final rt = child;
+    if (widow && step > 0 && constraints.hasBoundedHeight && rt is pw.RichText) {
+      // Bagian paragraf yang terpotong di bawah halaman. Semua ukuran
+      // dihitung dari awal paragraf.
+      final fit = (rt.saveContext() as pw.RichTextContext).endOffset;
+      final consumed = -(rt.saveContext() as pw.RichTextContext).startOffset;
+      rt.layout(context, inner(double.infinity), parentUsesSize: parentUsesSize);
+      final all = (rt.saveContext() as pw.RichTextContext).endOffset;
+      final total = ((all + extra) / step).round();
+      final done = (consumed / step).round();
+      final upTo = (fit / step).round();
+      final firstPart = done == 0;
+      var keep = upTo;
+      if (upTo < total) {
+        if (firstPart && upTo - done == 1) {
+          keep = done; // satu baris pertama sendirian: pindah semua
+        } else if (total - upTo == 1) {
+          keep = upTo - 1; // satu baris terakhir sendirian: bawa satu baris
+          if (firstPart && keep - done < 2) keep = done;
+        }
+      }
+      final limit = keep <= done ? 0.01 : keep * step - extra - consumed + 0.5;
+      rt.layout(context, inner(keep == upTo ? constraints.maxHeight : limit), parentUsesSize: parentUsesSize);
+      _empty = keep <= done;
+    }
     final cb = child.box!;
     child.box = PdfRect(left, 0, cb.width, cb.height);
     label?.layout(context, pw.BoxConstraints(maxWidth: labelOffset > 0 ? labelOffset + left : maxW));
@@ -621,6 +904,7 @@ class _Indent extends pw.Widget with pw.SpanningWidget {
   @override
   void paint(pw.Context context) {
     super.paint(context);
+    if (_empty) return;
     final mat = Matrix4.identity()..translateByDouble(box!.left, box!.bottom, 0, 1);
     context.canvas
       ..saveContext()

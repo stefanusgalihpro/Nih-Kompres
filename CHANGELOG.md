@@ -3,6 +3,13 @@
 Semua perubahan Nih Kompress per versi. Detail lengkap tiap rilis ada di `docs/releases/`.
 Di aplikasi: Pengaturan → Riwayat Versi.
 
+## v1.4.1
+Kop surat dan header.
+- Word ke PDF kini membawa header dan footer: kop surat dengan logo dan garis, teks di atas atau bawah halaman, serta "Halaman 1 dari 3".
+- Halaman pertama yang berbeda (misalnya sampul tanpa nomor halaman) dan logo yang diletakkan bebas di header ikut terbawa.
+- Pemenggalan halaman mengikuti Word: judul tidak tertinggal sendirian di bawah halaman, dan tidak ada satu baris paragraf yang tertinggal sendirian.
+- Paragraf panjang kini bersambung ke halaman berikutnya seperti di Word, tidak lagi pindah utuh dan menyisakan ruang kosong.
+
 ## v1.4.0
 Word ke PDF.
 - Alat baru: Word ke PDF. Dokumen .docx diubah menjadi PDF langsung di HP, tanpa internet.

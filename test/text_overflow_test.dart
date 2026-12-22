@@ -17,6 +17,7 @@ import 'package:nih_kompress/presentation/screens/pdf_organize/pdf_organize_scre
 import 'package:nih_kompress/presentation/screens/portal/portal_presets_screen.dart';
 import 'package:nih_kompress/presentation/screens/ktp_combine/ktp_combine_screen.dart';
 import 'package:nih_kompress/presentation/screens/image_to_pdf/image_to_pdf_screen.dart';
+import 'package:nih_kompress/presentation/screens/word_to_pdf/word_to_pdf_screen.dart';
 import 'package:nih_kompress/presentation/screens/crop_rotate/crop_rotate_screen.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
@@ -74,6 +75,7 @@ void main() {
     'Gabung KTP': const KtpCombineScreen(),
     'Foto ke PDF': const ImageToPdfScreen(),
     'Potong & putar': const CropRotateScreen(),
+    'Word ke PDF': const WordToPdfScreen(),
     for (final g in ToolGroup.values) 'Kategori ${g.name}': ToolCategoryScreen(group: g, onOpen: (_) {}),
   };
   for (final lang in AppLang.values)

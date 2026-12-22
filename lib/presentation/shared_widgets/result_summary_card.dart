@@ -23,6 +23,9 @@ class ResultSummaryCard extends StatelessWidget {
   final String? outputPath;
   final NextStep? exceptNext;
 
+  /// Tampilkan lencana penghematan; dimatikan untuk konversi format.
+  final bool showSaving;
+
   const ResultSummaryCard({
     super.key,
     required this.fileName,
@@ -30,6 +33,7 @@ class ResultSummaryCard extends StatelessWidget {
     required this.resultBytes,
     this.outputPath,
     this.exceptNext,
+    this.showSaving = true,
     this.qualityNotice,
     this.onOpen,
     this.onShare,
@@ -64,7 +68,7 @@ class ResultSummaryCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              if (reduction > 0)
+              if (showSaving && reduction > 0)
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppDimensions.spaceS + 2,

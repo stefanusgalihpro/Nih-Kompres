@@ -142,6 +142,7 @@ class FileSaverService {
       ProcessedFileType.organizedPdf => '_diatur',
       ProcessedFileType.ocrPdf => '_teks',
       ProcessedFileType.passPhoto => '_pasfoto',
+      ProcessedFileType.wordToPdf => '_word',
     };
 
     var candidateName = '${baseName}_nihkompress$tag$ext';

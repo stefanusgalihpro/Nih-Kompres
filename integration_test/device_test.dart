@@ -2,7 +2,9 @@
 // downscaler, encoder WebP) dan membuka semua layar alat.
 import 'dart:io';
 import 'dart:math';
+import 'dart:convert';
 import 'dart:typed_data';
+import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,6 +31,7 @@ import 'package:nih_kompress/presentation/screens/home/home_shortcuts.dart';
 import 'package:nih_kompress/services/pdf/pdf_organize_service.dart';
 import 'package:nih_kompress/services/ocr/ocr_service.dart';
 import 'package:nih_kompress/services/image/background_replace_service.dart';
+import 'package:nih_kompress/services/word/docx_to_pdf_service.dart';
 import 'package:path_provider/path_provider.dart';
 
 late Directory dir;
@@ -214,6 +217,29 @@ void main() {
     expect(await ScanOrientation.guessTurns(sideways, DocumentCorners.full, dir.path), 3);
     final ccw = Uint8List.fromList(img.encodeJpg(img.copyRotate(page, angle: 270)));
     expect(await ScanOrientation.guessTurns(ccw, DocumentCorners.full, dir.path), 1);
+  });
+
+  testWidgets('Word ke PDF memakai huruf aplikasi dan menghasilkan PDF yang terbaca', (t) async {
+    final fonts = await DocxToPdfService.loadFonts();
+    expect(fonts.keys, containsAll(['carlito-r', 'carlito-b', 'caladea-r', 'libsans-r', 'libserif-r', 'libmono-r']));
+    const ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+    final body = StringBuffer()
+      ..write('<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:b/><w:sz w:val="32"/></w:rPr><w:t>Surat Keterangan</w:t></w:r></w:p>')
+      ..write('<w:p><w:pPr><w:tabs><w:tab w:val="left" w:pos="2880"/></w:tabs></w:pPr><w:r><w:t>Nama</w:t></w:r><w:r><w:tab/></w:r><w:r><w:t>: Budi</w:t></w:r></w:p>')
+      ..write('<w:tbl><w:tblPr><w:tblBorders><w:top w:val="single"/></w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w="3000"/><w:gridCol w:w="3000"/></w:tblGrid>')
+      ..write('<w:tr><w:tc><w:p><w:r><w:t>Kolom A</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Kolom B</w:t></w:r></w:p></w:tc></w:tr></w:tbl>');
+    for (var i = 0; i < 60; i++) {
+      body.write('<w:p><w:r><w:rPr><w:rFonts w:ascii="Times New Roman"/></w:rPr><w:t>Paragraf $i berisi teks panjang agar dokumen lebih dari satu halaman.</w:t></w:r></w:p>');
+    }
+    final xml = utf8.encode('<?xml version="1.0"?><w:document $ns><w:body>$body</w:body></w:document>');
+    final zip = Archive()..addFile(ArchiveFile('word/document.xml', xml.length, xml));
+    final docx = '${dir.path}/surat.docx';
+    File(docx).writeAsBytesSync(ZipEncoder().encode(zip));
+    final r = await DocxToPdfService().convert(docx, '${dir.path}/surat.pdf');
+    expect(r.pages, greaterThan(1));
+    expect(await PdfToImageService().pageCount(r.outputPath), r.pages);
+    final png = await PdfToImageService().render(r.outputPath, '${dir.path}/surat_png', dpi: 60, from: 0, to: 1);
+    expect(png, hasLength(1));
   });
 
   testWidgets('Crop in background', (t) async {

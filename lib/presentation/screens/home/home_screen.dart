@@ -14,6 +14,7 @@ import '../pdf_sign/pdf_sign_screen.dart';
 import '../stamp/stamp_screen.dart';
 import '../watermark_clean/watermark_clean_screen.dart';
 import '../pdf_to_image/pdf_to_image_screen.dart';
+import '../word_to_pdf/word_to_pdf_screen.dart';
 import '../pdf_viewer/pdf_viewer_screen.dart';
 import '../portal/portal_presets_screen.dart';
 import 'home_shortcuts.dart';
@@ -98,6 +99,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       HomeTool.merge => widget.onMergePdfTap,
       HomeTool.split => widget.onSplitPdfTap,
       HomeTool.pdfToImage => () => _push(context, const PdfToImageScreen()),
+      HomeTool.wordToPdf => () => _push(context, const WordToPdfScreen()),
       HomeTool.stamp => () => _push(context, const StampScreen()),
       HomeTool.cleanMark => () => _push(context, const WatermarkCleanScreen()),
       HomeTool.sign => () => _push(context, const PdfSignScreen()),

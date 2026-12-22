@@ -135,7 +135,7 @@ class _PdfPasswordScreenState extends State<PdfPasswordScreen> {
         padding: const EdgeInsets.all(AppDimensions.spaceL),
         children: [
           Text(
-            context.tr('Kunci PDF sebelum dikirim, atau hapus password PDF yang kamu tahu password-nya (rekening koran, slip gaji) biar bisa diunggah ke portal.', 'Lock a PDF before sending it, or remove a password you know (bank statements, payslips) so it can be uploaded to a portal.'),
+            context.tr('Kunci PDF sebelum dikirim, atau hapus password PDF yang Anda ketahui (misalnya rekening koran atau slip gaji) agar dapat diunggah ke portal.', 'Lock a PDF before sending it, or remove a password you know (bank statements, payslips) so it can be uploaded to a portal.'),
             style: AppTextStyles.body.copyWith(color: sub),
           ),
           const SizedBox(height: AppDimensions.spaceL),

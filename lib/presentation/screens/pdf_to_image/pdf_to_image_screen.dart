@@ -124,7 +124,7 @@ class _PdfToImageScreenState extends State<PdfToImageScreen> {
           ),
           const SizedBox(height: AppDimensions.spaceXS),
           Text(
-            _sharp ? context.tr('Teks kecil lebih jelas, ukuran file lebih besar.', 'Small text is clearer; files are larger.') : context.tr('Pas untuk unggah dan dibaca di HP.', 'Good for uploading and reading on a phone.'),
+            _sharp ? context.tr('Teks kecil lebih jelas, ukuran file lebih besar.', 'Small text is clearer; files are larger.') : context.tr('Cocok untuk diunggah dan dibaca di HP.', 'Good for uploading and reading on a phone.'),
             style: context.text.bodySmall,
           ),
           const SizedBox(height: AppDimensions.spaceL),

@@ -35,7 +35,7 @@ class PortalPresetsScreen extends StatelessWidget {
         padding: const EdgeInsets.all(AppDimensions.spaceL),
         children: [
           Text(
-            context.tr('Pilih berkas yang mau diunggah. Ukuran dan batas file langsung diatur, dan tetap bisa kamu ubah. Syarat bisa berubah tiap periode, jadi cek juga pengumuman resminya.', 'Choose the file you need to upload. Size and file limits are set for you, and you can still change them. Requirements can change each period, so check the official announcement too.'),
+            context.tr('Pilih jenis berkas yang akan diunggah. Ukuran dan batas file diatur otomatis dan tetap dapat Anda ubah. Persyaratan dapat berubah setiap periode, jadi periksa juga pengumuman resminya.', 'Choose the file you need to upload. Size and file limits are set for you, and you can still change them. Requirements can change each period, so check the official announcement too.'),
             style: context.text.bodySmall,
           ),
           const SizedBox(height: AppDimensions.spaceL),

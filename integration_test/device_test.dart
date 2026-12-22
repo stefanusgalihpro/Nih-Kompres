@@ -17,6 +17,7 @@ import 'package:nih_kompress/services/image/image_converter_service.dart';
 import 'package:nih_kompress/services/image/image_models.dart';
 import 'package:nih_kompress/services/image/native_image_downscaler.dart';
 import 'package:nih_kompress/services/image/scan_page_processor.dart';
+import 'package:nih_kompress/services/image/scan_orientation.dart';
 import 'package:nih_kompress/services/pdf/pdf_compressor_service.dart';
 import 'package:nih_kompress/services/pdf/pdf_converter_service.dart';
 import 'package:nih_kompress/services/pdf/pdf_merge_service.dart';
@@ -196,6 +197,23 @@ void main() {
     final px = img.decodeJpg(File(out).readAsBytesSync())!;
     final c = px.getPixel(px.width ~/ 2, px.height ~/ 2);
     expect((c.r - c.b).abs(), lessThan(8));
+  });
+
+  testWidgets('Scan: sideways text is rotated upright automatically', (t) async {
+    // Halaman bertulisan, lalu diputar 90° searah jarum jam (seperti form
+    // mendatar yang difoto dengan HP tegak).
+    final page = img.Image(width: 1400, height: 1000)..clear(img.ColorRgb8(255, 255, 255));
+    const lines = ['Nama siswa Materi Program', 'Waktu mulai dan selesai', 'Laporan kegiatan harian',
+      'Animation level satu', 'Modelling dan rendering', 'Daftar hadir peserta kelas'];
+    for (var i = 0; i < lines.length; i++) {
+      img.drawString(page, lines[i], font: img.arial48, x: 60, y: 60 + i * 140, color: img.ColorRgb8(0, 0, 0));
+    }
+    final upright = Uint8List.fromList(img.encodeJpg(page));
+    final sideways = Uint8List.fromList(img.encodeJpg(img.copyRotate(page, angle: 90)));
+    expect(await ScanOrientation.guessTurns(upright, DocumentCorners.full, dir.path), 0);
+    expect(await ScanOrientation.guessTurns(sideways, DocumentCorners.full, dir.path), 3);
+    final ccw = Uint8List.fromList(img.encodeJpg(img.copyRotate(page, angle: 270)));
+    expect(await ScanOrientation.guessTurns(ccw, DocumentCorners.full, dir.path), 1);
   });
 
   testWidgets('Crop in background', (t) async {

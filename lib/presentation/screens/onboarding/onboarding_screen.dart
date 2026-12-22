@@ -35,12 +35,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   List<_OnboardingPage> get _pages => [
     _OnboardingPage(
       Icons.lock_outline_rounded,
-      context.tr('Berkasmu tetap di HP', 'Your files stay on your phone'),
+      context.tr('Berkas Anda tetap di HP', 'Your files stay on your phone'),
       context.tr('Semua foto dan PDF diproses langsung di perangkat. Tidak ada yang diunggah, tanpa akun, tanpa iklan.', 'Every photo and PDF is processed on your device. Nothing is uploaded. No account, no ads.'),
     ),
     _OnboardingPage(
       Icons.compress_rounded,
-      context.tr('Pas untuk berkas pendaftaran', 'Ready for application files'),
+      context.tr('Siap untuk berkas pendaftaran', 'Ready for application files'),
       context.tr('Pas foto 3×4, scan KTP, atau PDF di bawah 1 MB untuk CPNS, beasiswa, dan lamaran kerja: cukup pilih, lalu proses.', '3×4 ID photos, ID card scans, or PDFs under 1 MB for civil service, scholarship, and job applications: just choose and process.'),
     ),
     _OnboardingPage(

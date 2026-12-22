@@ -16,6 +16,8 @@ import 'package:nih_kompress/presentation/screens/watermark_clean/watermark_clea
 import 'package:nih_kompress/presentation/screens/pdf_organize/pdf_organize_screen.dart';
 import 'package:nih_kompress/presentation/screens/portal/portal_presets_screen.dart';
 import 'package:nih_kompress/presentation/screens/ktp_combine/ktp_combine_screen.dart';
+import 'package:nih_kompress/presentation/screens/image_to_pdf/image_to_pdf_screen.dart';
+import 'package:nih_kompress/presentation/screens/crop_rotate/crop_rotate_screen.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -70,6 +72,8 @@ void main() {
     'Atur halaman': const PdfOrganizeScreen(),
     'Berkas pendaftaran': const PortalPresetsScreen(),
     'Gabung KTP': const KtpCombineScreen(),
+    'Foto ke PDF': const ImageToPdfScreen(),
+    'Potong & putar': const CropRotateScreen(),
     for (final g in ToolGroup.values) 'Kategori ${g.name}': ToolCategoryScreen(group: g, onOpen: (_) {}),
   };
   for (final lang in AppLang.values)
@@ -115,5 +119,24 @@ void main() {
         }
       });
     }
+  }
+
+  for (final lang in AppLang.values) {
+    testWidgets('Foto ke PDF (${lang.name}): label ukuran & orientasi tidak turun baris', (t) async {
+      await LangController.instance.set(lang);
+      addTearDown(() => LangController.instance.set(AppLang.id));
+      t.view.physicalSize = const Size(360, 1600);
+      t.view.devicePixelRatio = 1.0;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(const ProviderScope(child: MaterialApp(home: ImageToPdfScreen())));
+      await t.pumpAndSettle();
+      final labels = lang == AppLang.id
+          ? ['A4', 'Ikuti Foto', 'Otomatis', 'Tegak', 'Mendatar']
+          : ['A4', 'Photo Size', 'Auto', 'Portrait', 'Landscape'];
+      for (final l in labels) {
+        expect(t.getSize(find.text(l)).height, lessThan(24), reason: '"$l" turun ke baris kedua');
+      }
+      expect(find.text(lang == AppLang.id ? 'Ketuk untuk unggah' : 'Tap to upload'), findsOneWidget);
+    });
   }
 }

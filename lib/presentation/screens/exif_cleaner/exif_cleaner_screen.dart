@@ -13,6 +13,7 @@ import '../../../services/image/exif_cleaner_service.dart';
 import '../../../services/image/image_models.dart';
 import '../../../services/storage/file_saver_service.dart';
 import '../../../services/storage/file_sharing_service.dart';
+import '../../shared_widgets/upload_hint.dart';
 import '../../shared_widgets/custom_app_bar.dart';
 import '../../shared_widgets/result_summary_card.dart';
 import '../../shared_widgets/rounded_card.dart';
@@ -179,6 +180,8 @@ class _ExifCleanerScreenState extends State<ExifCleanerScreen> {
                   style: context.text.bodySmall.copyWith(color: subColor),
                   textAlign: TextAlign.center,
                 ),
+                const SizedBox(height: AppDimensions.spaceM),
+                const UploadHint(),
               ],
             ),
           ),

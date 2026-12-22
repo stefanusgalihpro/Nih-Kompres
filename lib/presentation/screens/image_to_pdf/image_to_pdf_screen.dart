@@ -13,6 +13,7 @@ import '../../../services/pdf/pdf_converter_service.dart';
 import '../../../services/pdf/pdf_models.dart';
 import '../../../services/storage/file_saver_service.dart';
 import '../../../services/storage/file_sharing_service.dart';
+import '../../shared_widgets/upload_hint.dart';
 import '../../shared_widgets/custom_app_bar.dart';
 import '../../shared_widgets/preset_selector_chip.dart';
 import '../../shared_widgets/result_summary_card.dart';
@@ -103,7 +104,7 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(context.tr('PDF berhasil dibuat dari kumpulan foto!', 'PDF created from your photos.')),
+            content: Text(context.tr('PDF berhasil dibuat.', 'PDF created from your photos.')),
             backgroundColor: AppColors.deepMauve,
           ),
         );
@@ -178,6 +179,8 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
                       style: context.text.bodySmall,
                       textAlign: TextAlign.center,
                     ),
+                    const SizedBox(height: AppDimensions.spaceM),
+                    const UploadHint(),
                   ],
                 ),
               ),
@@ -199,7 +202,8 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
                         child: PresetSelectorChip(
                           value: PdfPageSizeOption.a4,
                           groupValue: _pageSize,
-                          title: context.tr('A4 Standar', 'Standard A4'),
+                          title: context.tr('A4', 'A4'),
+                          icon: Icons.description_outlined,
                           onSelected: (val) => setState(() => _pageSize = val),
                         ),
                       ),
@@ -208,7 +212,8 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
                         child: PresetSelectorChip(
                           value: PdfPageSizeOption.fitImage,
                           groupValue: _pageSize,
-                          title: context.tr('Sesuai Foto', 'Fit to Photo'),
+                          title: context.tr('Ikuti Foto', 'Photo Size'),
+                          icon: Icons.photo_size_select_large_rounded,
                           onSelected: (val) => setState(() => _pageSize = val),
                         ),
                       ),
@@ -224,6 +229,7 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
                           value: PdfOrientationOption.auto,
                           groupValue: _orientation,
                           title: context.tr('Otomatis', 'Auto'),
+                          icon: Icons.screen_rotation_rounded,
                           onSelected: (val) => setState(() => _orientation = val),
                         ),
                       ),
@@ -233,6 +239,7 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
                           value: PdfOrientationOption.portrait,
                           groupValue: _orientation,
                           title: context.tr('Tegak', 'Portrait'),
+                          icon: Icons.crop_portrait_rounded,
                           onSelected: (val) => setState(() => _orientation = val),
                         ),
                       ),
@@ -242,6 +249,7 @@ class _ImageToPdfScreenState extends State<ImageToPdfScreen> {
                           value: PdfOrientationOption.landscape,
                           groupValue: _orientation,
                           title: context.tr('Mendatar', 'Landscape'),
+                          icon: Icons.crop_landscape_rounded,
                           onSelected: (val) => setState(() => _orientation = val),
                         ),
                       ),

@@ -19,7 +19,7 @@ void main() {
     await tester.tap(find.text('buka'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Berkasmu tetap di HP'), findsOneWidget);
+    expect(find.text('Berkas Anda tetap di HP'), findsOneWidget);
     await tester.tap(find.text('Lanjut'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Lanjut'));

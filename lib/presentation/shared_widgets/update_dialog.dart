@@ -145,7 +145,7 @@ class _UpdateDownloadDialogState extends State<_UpdateDownloadDialog> {
             Text(_error!)
           else if (ready)
             Text(_hint ??
-                context.tr('Android akan menampilkan layar pasang. Tekan "Perbarui" atau "Pasang" di sana. Data dan riwayat kamu tetap aman.', 'Android will show the install screen. Tap "Update" or "Install" there. Your data and history stay safe.'))
+                context.tr('Android akan menampilkan layar pasang. Tekan "Perbarui" atau "Pasang" di sana. Data dan riwayat Anda tetap aman.', 'Android will show the install screen. Tap "Update" or "Install" there. Your data and history stay safe.'))
           else ...[
             LinearProgressIndicator(value: _progress),
             const SizedBox(height: 8),

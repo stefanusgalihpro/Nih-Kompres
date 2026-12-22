@@ -8,6 +8,7 @@ import '../../../core/constants/app_dimensions.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../../core/theme/text_styles.dart';
 import '../../../data/models/processed_file_item.dart';
+import '../../../services/image/scan_orientation.dart';
 import '../../../services/image/document_edge_detector.dart';
 import '../../../services/image/native_image_downscaler.dart';
 import 'corner_adjust_screen.dart';
@@ -88,6 +89,15 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
         final corners = await DocumentEdgeDetector.detectInBackground(bytes);
         if (mounted && _scannedPaths.contains(path) && !_corners.containsKey(path)) {
           setState(() => _corners[path] = corners);
+        }
+        // Dokumen mendatar yang difoto tegak: putar otomatis bila tulisannya miring.
+        final tmp = await getTemporaryDirectory();
+        final turns = await ScanOrientation.guessTurns(bytes, _corners[path] ?? corners, tmp.path);
+        if (turns != 0 && mounted && _scannedPaths.contains(path) && !_turns.containsKey(path)) {
+          setState(() {
+            _turns[path] = turns;
+            _generatedPdf = null;
+          });
         }
       } catch (_) {
         // Deteksi gagal: halaman dipakai utuh.
@@ -260,7 +270,7 @@ class _DocumentScanScreenState extends State<DocumentScanScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(failedPages == 0
-                ? context.tr('Dokumen scan berhasil disimpan sebagai PDF!', 'Scanned document saved as PDF.')
+                ? context.tr('Hasil scan berhasil disimpan sebagai PDF.', 'Scanned document saved as PDF.')
                 : context.tr('PDF tersimpan, tapi filter gagal di $failedPages halaman (dipakai foto asli).', 'PDF saved, but the filter failed on $failedPages page(s), so the original photos were used.')),
             backgroundColor: AppColors.deepMauve,
           ),

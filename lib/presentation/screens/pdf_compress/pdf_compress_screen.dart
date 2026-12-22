@@ -13,6 +13,7 @@ import '../../../services/pdf/pdf_compressor_service.dart';
 import '../../../services/pdf/pdf_models.dart';
 import '../../../services/storage/file_saver_service.dart';
 import '../../../services/storage/file_sharing_service.dart';
+import '../../shared_widgets/upload_hint.dart';
 import '../../shared_widgets/custom_app_bar.dart';
 import '../../shared_widgets/result_summary_card.dart';
 import '../../shared_widgets/next_steps.dart';
@@ -165,7 +166,7 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
                   ? context.tr('Batas ukuran belum tercapai, lihat keterangan.', 'The size limit was not reached. See the details.')
                   : result.alreadyOptimal
                       ? context.tr('Dokumen sudah optimal.', 'The document is already optimized.')
-                      : context.tr('Berhasil mengompres dokumen PDF!', 'PDF compressed.'),
+                      : context.tr('PDF berhasil dikompres.', 'PDF compressed.'),
             ),
             backgroundColor: AppColors.deepMauve,
           ),
@@ -226,10 +227,12 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
                 Text(
                   _selectedFileName != null
                       ? FileSizeFormatter.formatBytes(_selectedFileSize)
-                      : context.tr('Pilih berkas dokumen PDF yang ingin diringankan ukurannya', 'Choose the PDF you want to make smaller'),
+                      : context.tr('Pilih PDF yang ingin diperkecil ukurannya.', 'Choose the PDF you want to make smaller'),
                   style: context.text.bodySmall,
                   textAlign: TextAlign.center,
                 ),
+                const SizedBox(height: AppDimensions.spaceM),
+                const UploadHint(),
               ],
             ),
           ),
@@ -252,14 +255,14 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          context.tr('${_inspectionResult!.pageCount} Halaman • ${_inspectionResult!.embeddedImageCount} Stream Gambar', '${_inspectionResult!.pageCount} Pages • ${_inspectionResult!.embeddedImageCount} Image Streams'),
+                          context.tr('${_inspectionResult!.pageCount} halaman • ${_inspectionResult!.embeddedImageCount} gambar', '${_inspectionResult!.pageCount} pages • ${_inspectionResult!.embeddedImageCount} images'),
                           style: context.text.title.copyWith(fontSize: 13.5),
                         ),
                         const SizedBox(height: 2.0),
                         Text(
                           _inspectionResult!.hasSearchableText
-                              ? context.tr('Teks dokumen searchable (dijamin tetap utuh 100%)', 'Searchable text (kept fully intact)')
-                              : context.tr('Dokumen pindaian gambar raster', 'Scanned image document'),
+                              ? context.tr('Dokumen berisi teks, teks tetap utuh', 'Text document, text stays intact')
+                              : context.tr('Dokumen hasil scan (gambar)', 'Scanned document (images)'),
                           style: context.text.bodySmall.copyWith(fontSize: 11.5),
                         ),
                       ],
@@ -272,7 +275,7 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
           ],
 
           // 3. Satu pilihan: kualitas umum, atau batas ukuran untuk unggah.
-          Text(context.tr('Untuk apa?', 'What is it for?'), style: context.text.title.copyWith(fontSize: 15.0)),
+          Text(context.tr('Keperluan', 'Purpose'), style: context.text.title.copyWith(fontSize: 15.0)),
           SizedBox(height: AppDimensions.spaceS),
           SizedBox(
             width: double.infinity,
@@ -287,7 +290,7 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
             ),
           ),
           const SizedBox(height: AppDimensions.spaceL),
-          Text(_isLimit ? context.tr('Batas ukuran file', 'File size limit') : context.tr('Seberapa kecil?', 'How small?'),
+          Text(_isLimit ? context.tr('Batas ukuran file', 'File size limit') : context.tr('Tingkat kompresi', 'Compression level'),
               style: context.text.title.copyWith(fontSize: 15.0)),
           SizedBox(height: AppDimensions.spaceS),
           SizedBox(
@@ -320,9 +323,9 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
             _isLimit
                 ? context.tr('Kualitas terbaik yang masih muat di bawah batas dipilih otomatis.', 'The best quality that fits under the limit is picked automatically.')
                 : switch (_selectedPreset) {
-                    'small' => context.tr('Paling kecil. Gambar di dalam PDF jadi lebih kasar.', 'Smallest. Images in the PDF become rougher.'),
-                    'large' => context.tr('Ukuran turun sedikit, gambar tetap tajam.', 'Slightly smaller, images stay sharp.'),
-                    _ => context.tr('Pilihan aman: ukuran turun banyak, tetap enak dibaca.', 'Safe choice: much smaller, still easy to read.'),
+                    'small' => context.tr('Ukuran terkecil; kualitas gambar di dalam PDF menurun.', 'Smallest. Images in the PDF become rougher.'),
+                    'large' => context.tr('Kualitas gambar terjaga; ukuran berkurang lebih sedikit.', 'Slightly smaller, images stay sharp.'),
+                    _ => context.tr('Direkomendasikan: ukuran jauh lebih kecil, tetap mudah dibaca.', 'Safe choice: much smaller, still easy to read.'),
                   },
             style: context.text.bodySmall,
           ),
@@ -338,7 +341,7 @@ class _PdfCompressScreenState extends State<PdfCompressScreen> {
                     CircularProgressIndicator(color: AppColors.textPrimary(context)),
                     SizedBox(height: AppDimensions.spaceM),
                     Text(
-                      context.tr('Mengompresi stream dokumen PDF tanpa rasterisasi...', 'Compressing the PDF without rasterizing...'),
+                      context.tr('Mengompres PDF…', 'Compressing PDF…'),
                       style: context.text.bodySmall,
                     ),
                   ],

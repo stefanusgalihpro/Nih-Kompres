@@ -9,6 +9,26 @@ class _MathText extends DocxText {
   const _MathText(this.math, DocxRunStyle style) : super('\uFFFC', style);
 }
 
+/// Menggeser [child] ke bawah (dan ke samping) tanpa mengubah ukurannya.
+class _Drop extends pw.Widget {
+  final pw.Widget child;
+  final double down, right;
+  _Drop(this.child, this.down, [this.right = 0]);
+
+  @override
+  void layout(pw.Context context, pw.BoxConstraints constraints, {bool parentUsesSize = false}) {
+    child.layout(context, const pw.BoxConstraints(), parentUsesSize: true);
+    box = PdfRect(0, 0, child.box!.width, child.box!.height);
+  }
+
+  @override
+  void paint(pw.Context context) {
+    super.paint(context);
+    child.box = PdfRect(box!.left + right, box!.bottom - down, child.box!.width, child.box!.height);
+    child.paint(context);
+  }
+}
+
 class _NoteText extends DocxText {
   final int note;
   const _NoteText(this.note, super.text, super.style);
@@ -22,11 +42,13 @@ class _Obstacle {
   final List<(double, double)> outline;
   final double padLeft, padRight;
   final String side;
+  /// Celah tersempit di sampingnya yang masih diisi teks.
+  final double gap;
   const _Obstacle(this.left, this.right, this.top, this.bottom,
-      {this.outline = const [], this.padLeft = 0, this.padRight = 0, this.side = 'bothSides'});
+      {this.outline = const [], this.padLeft = 0, this.padRight = 0, this.side = 'bothSides', this.gap = 72});
 
   _Obstacle up(double dy) => _Obstacle(left, right, top - dy, bottom - dy,
-      outline: [for (final (x, y) in outline) (x, y - dy)], padLeft: padLeft, padRight: padRight, side: side);
+      outline: [for (final (x, y) in outline) (x, y - dy)], padLeft: padLeft, padRight: padRight, side: side, gap: gap);
 
   /// Batas kiri dan kanan yang tertutup di antara [y0] dan [y1].
   (double, double)? at(double y0, double y1) {
@@ -58,6 +80,45 @@ void _paintAt(pw.Context context, PdfRect box, pw.Widget child, double dx, doubl
     ..setTransform(mat);
   child.paint(context);
   context.canvas.restoreContext();
+}
+
+/// Kelanjutan paragraf di kolom berikutnya.
+class _Rest {
+  final pw.RichText text;
+  final pw.RichTextContext at;
+  final double width;
+  pw.RichText? reflow;
+  _Rest(this.text, this.at, this.width);
+}
+
+/// [text] tanpa [count] potongan (kata atau gambar) pertamanya.
+pw.RichText _restOf(pw.RichText text, int count) {
+  final out = <pw.InlineSpan>[];
+  var skip = count;
+  final root = text.text as pw.TextSpan;
+  for (final span in root.children ?? const <pw.InlineSpan>[]) {
+    if (skip <= 0) {
+      out.add(span);
+    } else if (span is! pw.TextSpan) {
+      skip--;
+    } else {
+      final words = RegExp(r'\S+').allMatches(span.text ?? '').toList();
+      if (words.length > skip) {
+        out.add(pw.TextSpan(
+          text: span.text!.substring(words[skip].start),
+          style: span.style,
+          baseline: span.baseline,
+          annotation: span.annotation,
+        ));
+      }
+      skip -= words.length;
+    }
+  }
+  return pw.RichText(
+    text: pw.TextSpan(children: out, style: root.style),
+    textAlign: text.textAlign,
+    overflow: text.overflow,
+  );
 }
 
 /// Jarak antarparagraf. Di awal kolom baru hilang, seperti di Word.
@@ -116,13 +177,19 @@ class _Reclaim extends pw.Widget {
 /// Teksnya bisa bersambung ke kolom berikutnya.
 class _Indent extends FlowSpan implements FlowAfter {
   final DocxPdfRenderer r;
-  final double left, right, labelOffset;
+  final double left, right;
+  /// Label daftar dan letaknya terhadap [left].
+  final double labelX;
   final pw.Widget? label;
+  /// Isi yang ditumpuk di awal baris pertama (sebelum tab, huruf besar awal).
+  final pw.Widget? prefix;
   final pw.Widget child;
   /// Kontrol baris yatim, dengan tinggi tiap baris [step] dan jarak antar
   /// baris [extra] (tidak ada setelah baris terakhir).
   final bool widow;
   final double step, extra;
+  /// Barisnya ikut dinomori bila bagian dokumennya bernomor baris.
+  final bool countLines;
   /// Geseran baris pertama tiap halaman lanjutan; di awal paragraf geseran ini
   /// sudah ditaruh di atasnya.
   final double lead;
@@ -138,7 +205,10 @@ class _Indent extends FlowSpan implements FlowAfter {
   @override
   final double after;
   Object? _start;
-  double _all = 0;
+  /// Teks yang sedang disusun: [child], atau sisanya bila kolom lanjutannya
+  /// berbeda lebar.
+  late pw.Widget _body = child;
+  double _all = 0, _width = 0;
   bool _empty = false, _done = true;
 
   _Indent(
@@ -152,9 +222,11 @@ class _Indent extends FlowSpan implements FlowAfter {
     required this.right,
     required this.child,
     this.label,
-    this.labelOffset = 0,
+    this.labelX = 0,
+    this.prefix,
     this.widow = false,
     this.step = 0,
+    this.countLines = false,
     this.extra = 0,
     this.lead = 0,
     this.shading,
@@ -169,7 +241,7 @@ class _Indent extends FlowSpan implements FlowAfter {
   void begin(Object? position) => _start = position;
 
   @override
-  Object? get end => _done ? null : (child as pw.RichText).saveContext().clone();
+  Object? get end => _done ? null : _Rest(_body as pw.RichText, (_body as pw.RichText).saveContext().clone() as pw.RichTextContext, _width);
 
   @override
   bool get empty => _empty;
@@ -199,18 +271,26 @@ class _Indent extends FlowSpan implements FlowAfter {
     double? shown;
     final maxW = constraints.maxWidth.isFinite ? constraints.maxWidth : 500.0;
     final innerW = (maxW - left - right).clamp(10.0, math.max(10.0, maxW)).toDouble();
-    final rt = child;
+    final from = _start as _Rest?;
+    var at = from?.at;
+    _body = from?.text ?? child;
+    if (from != null && (from.width - innerW).abs() > 0.5) {
+      // Kolom ini lebarnya lain: sisa teksnya dipatahkan dari awal lagi.
+      _body = from.reflow ??= _restOf(from.text, from.at.spanEnd);
+      at = null;
+    }
+    _width = innerW;
+    final rt = _body;
     _empty = false;
     _done = true;
     if (rt is pw.RichText) {
       pw.RichTextContext lay(double h) {
         // Selalu mulai dari posisi awal potongan ini.
-        final at = _start;
         final ctx = rt.saveContext() as pw.RichTextContext;
         if (at == null) {
           ctx.apply(pw.RichTextContext());
         } else {
-          rt.restoreContext(at as pw.RichTextContext);
+          rt.restoreContext(at);
         }
         rt.layout(context, pw.BoxConstraints(minWidth: innerW, maxWidth: innerW, maxHeight: h));
         return ctx;
@@ -246,12 +326,13 @@ class _Indent extends FlowSpan implements FlowAfter {
         if (!_done && !_empty) shown ??= fit - consumed;
       }
     } else {
-      child.layout(context, pw.BoxConstraints(minWidth: innerW, maxWidth: innerW));
+      _body.layout(context, pw.BoxConstraints(minWidth: innerW, maxWidth: innerW));
     }
-    final cb = child.box!;
+    final cb = _body.box!;
     final textH = shown ?? cb.height;
-    child.box = PdfRect(left, 0, cb.width, textH);
-    label?.layout(context, pw.BoxConstraints(maxWidth: labelOffset > 0 ? labelOffset + left : maxW));
+    _body.box = PdfRect(left, 0, cb.width, textH);
+    label?.layout(context, const pw.BoxConstraints());
+    prefix?.layout(context, pw.BoxConstraints(maxWidth: innerW));
     for (final (a, img) in anchors) {
       img.layout(context, pw.BoxConstraints.tightFor(width: a.width, height: a.height));
     }
@@ -286,14 +367,27 @@ class _Indent extends FlowSpan implements FlowAfter {
     }
     final drawAnchors = anchors.isNotEmpty && first && !r._state.probing;
     if (drawAnchors && anchorLayer != false) _paintAnchors(context, behind: true);
-    child.paint(context);
+    _body.paint(context);
+    if (r._state.onLine case final number? when countLines && !r._state.probing) {
+      final at = first ? 0.0 : lead;
+      final lines = step <= 0 ? 1 : math.max(1, ((h - at + extra) / step).round());
+      // Kanvas sudah digeser ke pojok kiri bawah paragraf ini.
+      final origin = context.canvas.getTransform().storage[12];
+      for (var k = 0; k < lines; k++) {
+        number(context, origin, h - at - k * step);
+      }
+    }
     if (drawAnchors && anchorLayer != true) _paintAnchors(context, behind: false);
     final l = label;
     if (l != null && first) {
-      final lx = (left - labelOffset).clamp(0, left).toDouble();
       final lb = l.box!;
-      l.box = PdfRect(lx, h - lb.height, lb.width, lb.height);
+      l.box = PdfRect(left + labelX, h - lb.height, lb.width, lb.height);
       l.paint(context);
+    }
+    if (prefix case final f? when first) {
+      final fb = f.box!;
+      f.box = PdfRect(left, h - fb.height, fb.width, fb.height);
+      f.paint(context);
     }
     context.canvas.restoreContext();
   }
@@ -303,7 +397,7 @@ class _Indent extends FlowSpan implements FlowAfter {
   void _paintAnchors(pw.Context context, {required bool behind}) {
     final m = context.canvas.getTransform();
     final ox = m.storage[12], oy = m.storage[13];
-    final w = box!.width, h = box!.height;
+    final w = box!.width, h = box!.height, mirror = r._state.shift;
     // Tepi atas paragraf diukur dari atas kertas.
     final paraTop = page.height - (oy + h) - anchorShift;
     for (final (a, img) in anchors) {
@@ -312,9 +406,9 @@ class _Indent extends FlowSpan implements FlowAfter {
       final iw = a.width, ih = a.height;
       final (hs, hz) = switch (a.hFrom) {
         'page' => (0.0, page.width),
-        'margin' => (page.marginLeft, page.contentWidth),
-        'leftMargin' || 'insideMargin' => (0.0, page.marginLeft),
-        'rightMargin' || 'outsideMargin' => (page.width - page.marginRight, page.marginRight),
+        'margin' => (page.marginLeft + mirror, page.contentWidth),
+        'leftMargin' || 'insideMargin' => (0.0, page.marginLeft + mirror),
+        'rightMargin' || 'outsideMargin' => (page.width - page.marginRight + mirror, page.marginRight - mirror),
         _ => (ox, w), // kolom/karakter: area paragraf ini
       };
       final x = hs +
@@ -375,10 +469,38 @@ class _RowCell {
   final double x, width;
   final List<pw.Widget> children;
   _Merge? merge;
+  /// Isi sel berteks tegak, disusun setelah tinggi barisnya diketahui.
+  List<pw.Widget> Function(double length)? upright;
+  double _length = -1;
+  List<pw.Widget> _turned = const [];
   FlowFill fill = const FlowFill([], 0, null);
   _RowCell(this.cell, this.x, this.width, this.children);
 
   double get inner => math.max(10.0, width - cell.padLeft - cell.padRight);
+
+  /// Menyusun teks tegak untuk sel setinggi [height].
+  void turn(pw.Context context, FlowFiller filler, double height) {
+    final length = math.max(10.0, height - cell.padTop - cell.padBottom);
+    if ((length - _length).abs() > 0.01) {
+      _length = length;
+      _turned = upright!(length);
+    }
+    fill = filler.fill(context, _turned, const FlowPosition(0), length, double.infinity);
+  }
+}
+
+extension on _RowCell {
+  /// Tinggi sel yang memuat teks tegaknya dalam satu baris.
+  double _natural(DocxPdfRenderer r) => cell.blocks.whereType<DocxParagraph>().fold(
+      0.0,
+      (m, p) => math.max(
+          m,
+          cell.padTop +
+              cell.padBottom +
+              p.indentLeft +
+              p.indentRight +
+              1 +
+              p.inlines.whereType<DocxText>().fold(0.0, (w, t) => w + r._width(t.text, t.style))));
 }
 
 /// Satu baris tabel. Baris yang tidak muat boleh dipotong: tiap selnya
@@ -391,14 +513,24 @@ class _TableRow extends FlowSpan implements FlowTableRow {
   final bool last;
   @override
   final List<pw.Widget> repeated;
-  _TableRow(this.r, this.index, this.row, this.cells, this.repeated, {required this.last});
+  final DocxTable table;
+  /// Tepi kiri dan lebar tabel, serta kolom halaman tempat tiap barisnya.
+  final double x0, total;
+  final Map<int, int> columns;
+  _TableRow(this.r, this.index, this.row, this.cells, this.repeated,
+      {required this.last, required this.table, required this.x0, required this.total, required this.columns});
+
+  bool get _apart => table.spacing > 0;
+  /// Jarak antar-sel di atas baris ini, termasuk bingkai tabel di awalnya.
+  double _above = 0;
+  bool _opens = false;
 
   List<FlowPosition?>? _start;
   bool _empty = false, _done = true;
   double _content = 0;
 
   @override
-  bool get canSplit => !row.cantSplit && !row.exact && !row.header;
+  bool get canSplit => !row.cantSplit && !row.exact && !row.header && cells.every((c) => c.upright == null);
 
   @override
   void begin(Object? position) => _start = position as List<FlowPosition?>?;
@@ -414,6 +546,7 @@ class _TableRow extends FlowSpan implements FlowTableRow {
 
   @override
   void placed(int column) {
+    columns[index] = column;
     for (final c in cells) {
       c.merge?.columns[index] = column;
     }
@@ -426,10 +559,13 @@ class _TableRow extends FlowSpan implements FlowTableRow {
   @override
   void layout(pw.Context context, pw.BoxConstraints constraints, {bool parentUsesSize = false}) {
     final continued = _start != null;
+    _opens = index == 0 || r._state.atTop;
     r._state.atTop = false;
+    _above = _apart ? 2 * table.spacing + (_opens ? _w(table.frameTop) : 0) : 0;
+    final ends = last || _apart;
     // Garis atas menambah tinggi baris; garis bawah hanya di akhir tabel.
     final top = _borderTop;
-    final limit = constraints.maxHeight;
+    final limit = constraints.maxHeight - _above;
     _done = true;
     _empty = false;
     var h = 0.0;
@@ -439,9 +575,22 @@ class _TableRow extends FlowSpan implements FlowTableRow {
         c.fill = const FlowFill([], 0, null);
         continue;
       }
+      if (c.upright != null) {
+        c.fill = const FlowFill([], 0, null);
+        if (row.height == null && c.merge == null) h = math.max(h, math.min(200, c._natural(r)));
+        continue;
+      }
       final pads = c.cell.padTop + c.cell.padBottom;
-      c.fill = r._filler.fill(context, c.children, start, c.inner, limit - pads - top - (limit.isFinite ? _borderBottom : 0),
-          top: continued);
+      final room = limit - pads - top - (limit.isFinite ? _borderBottom : 0);
+      c.fill = r._filler.fill(context, c.children, start, c.inner, room, top: continued);
+      if (limit.isFinite && c.fill.next == null && c.fill.placed.isNotEmpty && c.children.last is _Gap) {
+        // Spasi sesudah paragraf terakhir harus muat juga; kalau tidak,
+        // baris teks terakhirnya ikut pindah.
+        final end = c.fill.placed.where((p) => p.widget is! _Gap).lastOrNull;
+        if (end != null && !identical(c.fill.placed.last.widget, c.children.last)) {
+          c.fill = r._filler.fill(context, c.children, start, c.inner, end.y + end.height - 1, top: continued);
+        }
+      }
       if (c.fill.next != null) {
         _done = false;
         // Setiap sel harus menampung setidaknya satu baris isinya.
@@ -468,10 +617,16 @@ class _TableRow extends FlowSpan implements FlowTableRow {
     }
     _content = h;
     for (final c in cells) {
-      c.merge?.heights[index] = top + h;
+      final m = c.merge;
+      m?.heights[index] = top + h + (_apart ? _above + _borderBottom : 0);
+      if (m == null && c.upright != null) {
+        c.turn(context, r._filler, h);
+      } else if (m != null && m.last == index && m.cell.upright != null) {
+        m.cell.turn(context, r._filler, m.heightTo(index) + h);
+      }
     }
     box = PdfRect(0, 0, constraints.hasBoundedWidth ? constraints.maxWidth : 0,
-        _empty ? 0 : top + h + (last || !_done ? _borderBottom : 0));
+        _empty ? 0 : _above + top + h + (ends || !_done ? _borderBottom : 0) + (last && _apart ? 2 * table.spacing + _w(table.frameBottom) : 0));
   }
 
   @override
@@ -479,8 +634,12 @@ class _TableRow extends FlowSpan implements FlowTableRow {
     super.paint(context);
     if (_empty) return;
     final g = context.canvas;
-    final x0 = box!.left, y1 = box!.top, top = _borderTop;
+    final x0 = box!.left, y1 = box!.top - _above, top = _borderTop;
     final full = top + _content;
+    // Tabel yang bersambung di antara dua baris tetap ditutup di ujung halaman.
+    final cut = !row.header && columns[index + 1] != columns[index];
+    final ends = last || _apart || cut;
+    if (_apart) _paintFrame(g, x0);
     // Latar semua sel dulu, supaya tidak menutupi isi sel gabungan.
     for (final c in cells) {
       final fill = c.merge?.cell.cell.fill ?? c.cell.fill;
@@ -508,17 +667,43 @@ class _TableRow extends FlowSpan implements FlowTableRow {
       final m = c.merge;
       // Garis tegak menembus garis mendatar supaya sudutnya menyatu.
       if (b.borderTop != null && !b.mergedContinue) _lineH(g, b.borderTop!, l, r, y1 - top + b.borderTop!.width / 2);
-      if (b.borderBottom != null && (last || !_done)) {
+      if (b.borderBottom != null && (ends || !_done) && !(_apart && m != null && m.last != index)) {
         _lineH(g, b.borderBottom!, l, r, y1 - full - _borderBottom + b.borderBottom!.width / 2);
       }
-      final bottom = y1 - full - (last || !_done ? _borderBottom : 0);
+      final bottom = y1 - full - (ends || !_done ? _borderBottom : 0);
+      // Sel berjarak: garis tegaknya di luar isi, menerus di sel gabungan.
+      final up = _apart && b.mergedContinue ? y1 + _above : y1;
       final source = m?.cell.cell ?? b;
-      if (source.borderLeft case final e?) _lineV(g, e, l, bottom, y1);
-      if (source.borderRight case final e?) _lineV(g, e, r, bottom, y1);
+      if (source.borderLeft case final e?) _lineV(g, e, _apart ? l - e.width / 2 : l, bottom, up);
+      if (source.borderRight case final e?) _lineV(g, e, _apart ? r + e.width / 2 : r, bottom, up);
+      if (m == null || m.last == index) {
+        final high = m == null || m.first == index ? y1 - top : y1 - top + m.heightTo(index);
+        for (final (e, from, to) in [(source.slashDown, high, y1 - full), (source.slashUp, y1 - full, high)]) {
+          if (e == null) continue;
+          g
+            ..setStrokeColor(DocxPdfRenderer._color(e.color))
+            ..setLineWidth(e.width)
+            ..drawLine(l, from, r, to)
+            ..strokePath();
+        }
+      }
     }
   }
 
+  /// Bingkai tabel yang selnya berjarak, sepanjang baris ini.
+  void _paintFrame(PdfGraphics g, double left) {
+    final s = table.spacing, l = left + x0, r = l + total, y1 = box!.top;
+    final cut = !last && columns[index + 1] != columns[index];
+    // Di ujung halaman bingkainya ditutup sedikit di bawah baris.
+    final y0 = cut ? box!.bottom - s - _w(table.frameBottom) : box!.bottom;
+    if (table.frameLeft case final e?) _lineV(g, e, l, y0, y1);
+    if (table.frameRight case final e?) _lineV(g, e, r, y0, y1);
+    if (table.frameTop case final e? when _opens) _lineH(g, e, l, r, y1 - e.width / 2);
+    if (table.frameBottom case final e? when last || cut) _lineH(g, e, l, r, y0 + e.width / 2);
+  }
+
   void _paintContent(pw.Context context, _RowCell c, double x0, double y1, double height) {
+    if (c.upright != null) return _paintTurned(context, c, x0, y1, height);
     final pads = c.cell.padTop + c.cell.padBottom;
     final spare = math.max(0.0, height - pads - c.fill.height);
     final shift = switch (c.cell.vAlign) {
@@ -533,10 +718,40 @@ class _TableRow extends FlowSpan implements FlowTableRow {
         ..drawRect(x0 + c.x, y1 - height, c.width, height)
         ..clipPath();
     }
+    // Isi tabel tidak ikut nomor baris.
+    final numbering = r._state.onLine;
+    r._state.onLine = null;
     for (final p in c.fill.placed) {
       p.paint(r._state, context, x0 + c.x + c.cell.padLeft, y1 - c.cell.padTop - shift, replay: false);
     }
+    r._state.onLine = numbering;
     if (clip) context.canvas.restoreContext();
+  }
+
+  /// Teks tegak: barisnya berjajar dari kiri (ke atas) atau kanan (ke bawah).
+  void _paintTurned(pw.Context context, _RowCell c, double x0, double y1, double height) {
+    final up = c.cell.turn > 0;
+    final spare = math.max(0.0, c.inner - c.fill.height);
+    final shift = switch (c.cell.vAlign) {
+      DocxVAlign.top => 0.0,
+      DocxVAlign.center => spare / 2,
+      DocxVAlign.bottom => spare,
+    };
+    final x = up ? x0 + c.x + c.cell.padLeft + shift : x0 + c.x + c.width - c.cell.padRight - shift;
+    final y = up ? y1 - height + c.cell.padBottom : y1 - c.cell.padTop;
+    final turned = Matrix4.identity()
+      ..translateByDouble(x, y, 0, 1)
+      ..rotateZ(up ? math.pi / 2 : -math.pi / 2);
+    final numbering = r._state.onLine;
+    r._state.onLine = null;
+    context.canvas
+      ..saveContext()
+      ..setTransform(turned);
+    for (final p in c.fill.placed) {
+      p.paint(r._state, context, 0, 0, replay: false);
+    }
+    context.canvas.restoreContext();
+    r._state.onLine = numbering;
   }
 
   static void _lineH(PdfGraphics g, DocxBorder b, double x0, double x1, double y) {

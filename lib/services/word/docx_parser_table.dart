@@ -81,6 +81,10 @@ extension _TableParser on DocxParser {
     }
 
     final trs = _rowsOf(t);
+    var spacing = 0.0;
+    for (final pr in [for (final s in chain) s.tblPr, tblPr, if (trs.isNotEmpty) _child(trs.first, 'trPr')]) {
+      spacing = switch (_num(_child(pr, 'tblCellSpacing'), 'w')) { final w? => w / 20, _ => spacing };
+    }
     final cols = trs.fold<int>(grid.length, (m, tr) {
       var c = _num(_child(_child(tr, 'trPr'), 'gridBefore'), 'val')?.toInt() ?? 0;
       for (final tc in _cellsOf(tr)) {
@@ -120,23 +124,28 @@ extension _TableParser on DocxParser {
         ].where((a) => parts.containsKey(a.$1)).toList();
 
         final box = <String, DocxBorder?>{
-          'top': edges[top ? 'top' : 'insideH'],
-          'bottom': edges[bottom ? 'bottom' : 'insideH'],
-          'left': edges[left ? 'left' : 'insideV'],
-          'right': edges[right ? 'right' : 'insideV'],
+          // Sel yang berjarak tidak menyentuh bingkai tabel.
+          'top': edges[top && spacing <= 0 ? 'top' : 'insideH'],
+          'bottom': edges[bottom && spacing <= 0 ? 'bottom' : 'insideH'],
+          'left': edges[left && spacing <= 0 ? 'left' : 'insideV'],
+          'right': edges[right && spacing <= 0 ? 'right' : 'insideV'],
         };
         final own = <String>{};
         var fill = null as int?;
         final pad = Map.of(pads);
-        var vAlign = null as String?;
+        var vAlign = null as String?, turn = null as String?;
+        DocxBorder? slashDown, slashUp;
         void apply(XmlElement? pr, {bool? row}) {
           if (pr == null) return;
           final shd = _child(pr, 'shd');
           if (shd != null) fill = _shade(shd);
           readPads(_child(pr, 'tcMar'), pad);
           vAlign = _attr(_child(pr, 'vAlign'), 'val') ?? vAlign;
+          turn = _attr(_child(pr, 'textDirection'), 'val') ?? turn;
           final b = _child(pr, 'tcBorders');
           if (b == null) return;
+          slashDown = _edge(b, 'tl2br') ?? slashDown;
+          slashUp = _edge(b, 'tr2bl') ?? slashUp;
           // Untuk bagian selebar tabel, garis kiri/kanannya hanya di tepi.
           final names = {
             'top': row == false && !top ? 'insideH' : 'top',
@@ -184,6 +193,9 @@ extension _TableParser on DocxParser {
             'bottom' => DocxVAlign.bottom,
             _ => DocxVAlign.top,
           },
+          turn: switch (turn) { 'btLr' => 1, 'tbRl' || 'tbRlV' || 'tbLrV' || 'rl' || 'lr' => -1, _ => 0 },
+          slashDown: _visible(slashDown),
+          slashUp: _visible(slashUp),
           padLeft: pad['left']!,
           padTop: pad['top']!,
           padRight: pad['right']!,
@@ -204,7 +216,7 @@ extension _TableParser on DocxParser {
       ));
     }
 
-    _settle(edgesOf);
+    if (spacing <= 0) _settle(edgesOf);
     for (final (r, row) in rows.indexed) {
       for (final (c, cell) in row.cells.indexed) {
         final box = edgesOf[r][c].$3;
@@ -220,7 +232,13 @@ extension _TableParser on DocxParser {
     var g = grid;
     if (g.length < cols || g.every((w) => w <= 0)) g = List.filled(cols == 0 ? 1 : cols, 0);
     final indent = (_num(_child(tblPr, 'tblInd'), 'w') ?? 0) / 20;
-    return DocxTable(
+    DocxTable make(DocxAnchor? float) => DocxTable(
+      spacing: spacing,
+      frameTop: spacing > 0 ? _visible(edges['top']) : null,
+      frameLeft: spacing > 0 ? _visible(edges['left']) : null,
+      frameBottom: spacing > 0 ? _visible(edges['bottom']) : null,
+      frameRight: spacing > 0 ? _visible(edges['right']) : null,
+      float: float,
       grid: g,
       rows: rows,
       borders: rows.any((r) => r.cells.any((c) =>
@@ -233,6 +251,28 @@ extension _TableParser on DocxParser {
         _ => DocxAlign.left,
       },
     );
+    final table = make(null);
+    final pos = _child(tblPr, 'tblpPr');
+    if (pos == null) return table;
+    double at(String name) => (_num(pos, name) ?? 0) / 20;
+    String area(String name, String def) =>
+        switch (_attr(pos, name)) { 'text' => def, final v? => v, _ => def };
+    final hAlign = _attr(pos, 'tblpXSpec'), vAlign = _attr(pos, 'tblpYSpec');
+    return make(DocxAnchor(
+      null,
+      table: table,
+      wrap: true,
+      hFrom: area('horzAnchor', 'column'),
+      vFrom: _attr(pos, 'vertAnchor') == null ? 'margin' : area('vertAnchor', 'paragraph'),
+      hAlign: hAlign == 'inside' ? 'left' : hAlign,
+      vAlign: vAlign == 'inline' || vAlign == 'inside' ? 'top' : vAlign,
+      x: hAlign == null ? at('tblpX') : null,
+      y: vAlign == null ? at('tblpY') : null,
+      distLeft: at('leftFromText'),
+      distRight: at('rightFromText'),
+      distTop: at('topFromText'),
+      distBottom: at('bottomFromText'),
+    ));
   }
 
   /// Dua sel bertetangga berbagi satu garis. Garis yang ditulis di selnya

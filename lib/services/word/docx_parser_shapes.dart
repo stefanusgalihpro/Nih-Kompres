@@ -161,7 +161,13 @@ extension _ShapeParser on DocxParser {
     final ln = _child(spPr, 'ln');
     final line = _tone(_child(ln, 'solidFill'));
     final flipH = _attr(xfrm, 'flipH') == '1', flipV = _attr(xfrm, 'flipV') == '1';
-    if (rot == 0 && line == null && !flipH && !flipV) return (image, null);
+    final geom = _child(spPr, 'prstGeom');
+    final mask = _attr(geom, 'prst') ?? 'rect';
+    final path = _customPath(_child(spPr, 'custGeom'), w * 12700, h * 12700);
+    final shadow = _shadow(spPr);
+    if (rot == 0 && line == null && !flipH && !flipV && mask == 'rect' && path.isEmpty && shadow == null) {
+      return (image, null);
+    }
     return (
       null,
       DocxTextBox(
@@ -172,8 +178,57 @@ extension _ShapeParser on DocxParser {
         flipV: flipV,
         line: line == null ? 0 : _emu(ln, 'w', 9525),
         lineColor: line?.$1 ?? 0xFF000000,
-        children: [DocxFloat(image, 0, 0)],
+        lineOutside: true,
+        shape: mask,
+        adjust: _adjustOf(geom),
+        path: path,
+        shadow: shadow,
+        picture: image,
       )
+    );
+  }
+
+  Map<String, double> _adjustOf(XmlElement? geom) => {
+        for (final gd in _kids(_child(geom, 'avLst'), 'gd'))
+          if (double.tryParse((_attr(gd, 'fmla') ?? '').replaceFirst('val ', '')) case final v?) _attr(gd, 'name') ?? 'adj': v,
+      };
+
+  DocxShadow? _shadow(XmlElement? spPr) {
+    final e = _child(_child(spPr, 'effectLst'), 'outerShdw');
+    final tone = _tone(e);
+    if (tone == null) return null;
+    final dir = (_num(e, 'dir') ?? 0) / 60000 * math.pi / 180, dist = _emu(e, 'dist');
+    return DocxShadow(dist * math.cos(dir), dist * math.sin(dir), _emu(e, 'blurRad'), tone.$1, tone.$2);
+  }
+
+  /// Gradien atau pola isi bentuk. Warna tembus dicampur dengan putih.
+  DocxFill? _paintOf(XmlElement? spPr, [int? placeholder]) {
+    int solid((int, double) t) {
+      int ch(int s) => (((t.$1 >> s) & 0xFF) * t.$2 + 255 * (1 - t.$2)).round() << s;
+      return 0xFF000000 | ch(16) | ch(8) | ch(0);
+    }
+
+    if (_child(spPr, 'pattFill') case final p?) {
+      return DocxFill(
+        pattern: _attr(p, 'prst') ?? 'pct50',
+        front: _tone(_child(p, 'fgClr'), placeholder)?.$1 ?? 0xFF000000,
+        back: _tone(_child(p, 'bgClr'), placeholder)?.$1 ?? 0xFFFFFFFF,
+      );
+    }
+    final grad = _child(spPr, 'gradFill');
+    final stops = [
+      for (final g in _kids(_child(grad, 'gsLst'), 'gs'))
+        if (_tone(g, placeholder) case final t?) ((_num(g, 'pos') ?? 0) / 100000, solid(t)),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+    if (stops.length < 2) return null;
+    final lin = _child(grad, 'lin'), path = _child(grad, 'path'), to = _child(path, 'fillToRect');
+    double side(String k) => (_num(to, k) ?? 0) / 100000;
+    return DocxFill(
+      stops: stops,
+      angle: (_num(lin, 'ang') ?? 0) / 60000,
+      scaled: _attr(lin, 'scaled') == '1',
+      radial: path != null,
+      focus: path == null || _attr(path, 'path') == 'circle' ? null : (side('l'), side('t'), side('r'), side('b')),
     );
   }
 
@@ -366,7 +421,7 @@ extension _ShapeParser on DocxParser {
     } else if (grad != null) {
       final stops = [for (final g in _kids(_child(grad, 'gsLst'), 'gs')) _tone(g)].nonNulls.toList();
       if (stops.isNotEmpty) fill = stops[stops.length ~/ 2];
-    } else if (_child(spPr, 'noFill') == null && _child(spPr, 'blipFill') == null) {
+    } else if (_child(spPr, 'noFill') == null && _child(spPr, 'blipFill') == null && _child(spPr, 'pattFill') == null) {
       fill = _tone(ref('fillRef'));
     }
     final ln = _child(spPr, 'ln');
@@ -377,11 +432,7 @@ extension _ShapeParser on DocxParser {
     if (line == null && ln != null && _child(ln, 'noFill') == null && _num(ln, 'w') != null) line = (0xFF000000, 1);
 
     final body = _child(wsp, 'bodyPr');
-    final adjust = <String, double>{};
-    for (final gd in _kids(_child(geom, 'avLst'), 'gd')) {
-      final v = double.tryParse((_attr(gd, 'fmla') ?? '').replaceFirst('val ', ''));
-      if (v != null) adjust[_attr(gd, 'name') ?? 'adj'] = v;
-    }
+    final adjust = _adjustOf(geom);
     final dash = _attr(_child(ln, 'prstDash'), 'val');
     bool arrow(String end) => (_attr(_child(ln, end), 'type') ?? 'none') != 'none';
     final picture = _child(spPr, 'blipFill') == null ? null : _image(_child(spPr, 'blipFill')!, w, h);
@@ -411,7 +462,9 @@ extension _ShapeParser on DocxParser {
         _ => DocxVAlign.top,
       },
       path: _customPath(_child(spPr, 'custGeom'), w * 12700, h * 12700),
-      children: [if (picture != null) DocxFloat(picture, 0, 0)],
+      paint: _paintOf(spPr),
+      picture: picture,
+      shadow: _shadow(spPr),
     );
   }
 
@@ -673,6 +726,42 @@ extension _ShapeParser on DocxParser {
         '4' => 'diamond',
         '13' => 'rightArrow',
         '32' || '20' => 'line',
+        '6' => 'rtTriangle',
+        '7' => 'parallelogram',
+        '8' => 'trapezoid',
+        '9' => 'hexagon',
+        '10' => 'octagon',
+        '11' => 'plus',
+        '12' => 'star5',
+        '15' => 'homePlate',
+        '16' => 'cube',
+        '22' => 'can',
+        '55' => 'chevron',
+        '56' => 'pentagon',
+        '61' => 'wedgeRectCallout',
+        '62' => 'wedgeRoundRectCallout',
+        '63' => 'wedgeEllipseCallout',
+        '66' => 'leftArrow',
+        '67' => 'downArrow',
+        '68' => 'upArrow',
+        '69' => 'leftRightArrow',
+        '70' => 'upDownArrow',
+        '74' => 'heart',
+        '85' => 'leftBracket',
+        '86' => 'rightBracket',
+        '87' => 'leftBrace',
+        '88' => 'rightBrace',
+        '110' => 'flowChartDecision',
+        '111' => 'flowChartInputOutput',
+        '112' => 'flowChartPredefinedProcess',
+        '113' => 'flowChartInternalStorage',
+        '114' => 'flowChartDocument',
+        '116' => 'flowChartTerminator',
+        '117' => 'flowChartPreparation',
+        '118' => 'flowChartManualInput',
+        '119' => 'flowChartManualOperation',
+        '120' => 'flowChartConnector',
+        '132' => 'flowChartMagneticDisk',
         _ => 'rect',
       };
     }

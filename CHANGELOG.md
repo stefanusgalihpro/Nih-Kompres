@@ -26,6 +26,13 @@ Word ke PDF lebih lengkap.
 - Rumus matematika kini digambar seperti di Word: pecahan bertingkat, akar, pangkat, jumlah, integral, dan matriks.
 - SmartArt (bagan organisasi, alur, siklus, dan lainnya) kini ikut tampil dengan warna dan tulisannya.
 - Bentuk, tinggi, dan tebal huruf pengganti kini didekatkan ke font asli dokumen, misalnya Georgia, Verdana, dan Garamond.
+- Butir dan nomor daftar kini mengikuti Word: nomor bertingkat, butir bergambar, simbol centang dan panah, serta jorokan tiap tingkat.
+- Bentuk Word (panah, bintang, balon teks, pita, bagan alur, dan lainnya) kini digambar sesuai bentuknya, lengkap dengan gradien, pola, dan bayangan.
+- Gambar yang dipotong mengikuti bentuk, dibalik, diberi bingkai, atau diubah warnanya di Word kini tampil sama. Gambar vektor EMF dan WMF juga ikut tampil.
+- Tabel dengan teks tegak, garis diagonal, jarak antarsel, dan tabel yang dikelilingi teks kini tersusun seperti di Word.
+- Tabel yang bersambung ke halaman berikutnya kini ditutup garis di ujung halaman.
+- Bingkai halaman, nomor baris, huruf besar di awal paragraf, dan warna latar halaman kini ikut tampil.
+- Logo ORCA STUDIO di layar pembuka dan Pengaturan diperbarui.
 
 ## v1.4.0
 Word ke PDF.

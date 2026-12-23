@@ -10,6 +10,8 @@ import 'package:nih_kompress/services/word/docx_parser.dart';
 import 'package:nih_kompress/services/word/docx_font_fit.dart';
 import 'package:nih_kompress/services/word/docx_font_shape.dart';
 import 'package:nih_kompress/services/word/docx_math.dart';
+import 'package:nih_kompress/services/word/docx_metafile.dart';
+import 'package:nih_kompress/services/word/docx_presets.dart';
 import 'package:nih_kompress/services/word/docx_to_pdf_service.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -224,6 +226,23 @@ void main() {
       ('rumus_lain', 1),
       ('smartart', 2),
       ('gaya_teks', 1),
+      ('gambar', 1),
+      ('isian', 1),
+      ('bentuk', 1),
+      ('bentuk2', 1),
+      ('gradien', 1),
+      ('metafile', 1),
+      ('simbol', 2),
+      ('daftar', 1),
+      ('naskah', 1),
+      ('paragraf', 1),
+      ('halaman', 5),
+      ('hal_biasa', 2),
+      ('hal_beda', 3),
+      ('hal_ganjil', 3),
+      ('tabel_khusus', 3),
+      ('tabel_apung', 1),
+      ('tabel_batas', 10),
     ]) {
       final (pdf, pages) = await DocxToPdfService.convertBytes(File('test/fixtures/$n.docx').readAsBytesSync(), fonts);
       expect(pdf.length, greaterThan(1000));
@@ -394,6 +413,88 @@ void main() {
       final (_, pages) = await DocxToPdfService.convertBytes(bytes, DocxToPdfService.loadBundledFrom('assets/fonts/docx'));
       expect(pages, 1);
     });
+  });
+
+  test('gambar: metafile, potongan bentuk, bayangan, dan efek warna', () {
+    final d = fixture('gambar');
+    final images = [
+      for (final p in _paras(d)) ...p.inlines.whereType<DocxImage>(),
+      for (final a in anchorsOf(d)) ...[if (a.image != null) a.image!, if (a.box?.picture != null) a.box!.picture!],
+    ];
+    expect(images.any((i) => DocxMetafileWidget.supports(i.bytes)), isTrue);
+    final boxes = [for (final a in anchorsOf(d)) if (a.box != null) a.box!];
+    expect(boxes.any((b) => b.picture != null && b.shape == 'ellipse'), isTrue);
+    expect(boxes.any((b) => b.picture != null && b.flipH), isTrue);
+    expect(boxes.any((b) => b.shadow != null && b.paint?.pattern != null), isTrue);
+    expect(boxes.any((b) => (b.paint?.stops.length ?? 0) == 2), isTrue);
+  });
+
+  test('metafile rusak tidak menggagalkan konversi', () async {
+    final media = ZipDecoder().decodeBytes(File('test/fixtures/metafile.docx').readAsBytesSync());
+    final files = media.files.where((f) => f.name.startsWith('word/media/')).toList();
+    expect(files, hasLength(2));
+    for (final f in files) {
+      final bytes = f.content;
+      expect(DocxMetafileWidget.supports(bytes), isTrue, reason: f.name);
+      for (final cut in [bytes.length, bytes.length ~/ 2, 120]) {
+        final doc = pw.Document();
+        doc.addPage(pw.Page(
+          build: (_) => DocxMetafileWidget(Uint8List.sublistView(bytes, 0, cut), 200, 120, (
+            font: (_) => pw.Font.helvetica(),
+            width: (t, s) => t.length * s.size / 2,
+            ascent: (_) => 0.9,
+            height: (_) => 1.15,
+            has: (_, rune) => rune < 0x7F,
+          )),
+        ));
+        expect((await doc.save()).length, greaterThan(500));
+      }
+    }
+  });
+
+  test('semua bentuk bawaan dikenal dan ukurannya wajar', () {
+    for (final name in ['bentuk', 'bentuk2']) {
+      final shapes = {for (final a in anchorsOf(fixture(name))) if (a.box != null) a.box!.shape};
+      expect(shapes.length, greaterThan(40));
+      for (final s in shapes) {
+        final path = docxPresetPath(s, 100, 80, const {});
+        if (path == null) continue;
+        final v = [for (final (_, p) in path) ...p];
+        expect(v.every((n) => n.isFinite && n > -120 && n < 260), isTrue, reason: s);
+      }
+    }
+  });
+
+  test('daftar: butir bergambar dan nomor bertingkat', () {
+    final ps = _paras(fixture('daftar'));
+    expect(ps.where((p) => p.labelImage != null), isNotEmpty);
+    expect(ps.where((p) => p.labelImage != null && p.labelSymbol), isEmpty);
+  });
+
+  test('tabel yang bersambung ditutup garis bawah di ujung halaman', () async {
+    final fonts = DocxToPdfService.loadBundledFrom('assets/fonts/docx');
+    final (pdf, _) = await DocxToPdfService.convertBytes(File('test/fixtures/tabel_batas.docx').readAsBytesSync(), fonts);
+    final raw = latin1.decode(pdf);
+    var checked = 0;
+    for (final m in RegExp(r'stream\r?\n').allMatches(raw)) {
+      final end = raw.indexOf('endstream', m.end);
+      String text;
+      try {
+        text = latin1.decode(zlib.decode(pdf.sublist(m.end, end)));
+      } catch (_) {
+        continue;
+      }
+      final rects = [
+        for (final r in RegExp(r'(-?[\d.]+) (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) re').allMatches(text))
+          [for (var i = 1; i <= 4; i++) double.parse(r[i]!)],
+      ];
+      final upright = rects.where((r) => r[2] < 1 && r[3] > 5), flat = rects.where((r) => r[3] < 1 && r[2] > 50);
+      if (upright.isEmpty || flat.isEmpty) continue;
+      final foot = upright.map((r) => r[1]).reduce(math.min), line = flat.map((r) => r[1]).reduce(math.min);
+      expect(line, closeTo(foot, 1));
+      checked++;
+    }
+    expect(checked, 10);
   });
 
   test('SmartArt tampil dengan bentuk dan tulisannya', () {

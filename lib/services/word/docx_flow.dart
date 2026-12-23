@@ -19,6 +19,11 @@ class FlowState {
   /// Penampung nomor catatan kaki saat mencari letaknya, atau null.
   List<(int, double)>? marks;
   bool get probing => marks != null;
+  /// Geseran mendatar halaman yang sedang digambar (margin cermin).
+  double shift = 0;
+  /// Penomoran baris halaman yang sedang digambar: dipanggil dengan tepi kiri
+  /// kanvas dan garis atas tiap baris, atau null.
+  void Function(pw.Context context, double origin, double top)? onLine;
   /// Widget yang memuat nomor catatan kaki.
   final Set<pw.Widget> withNotes = Set.identity();
 }
@@ -439,6 +444,20 @@ class FlowRegion {
   /// Mulai di halaman baru.
   final bool newPage;
   final int? pageStart;
+  /// Mulai di halaman ganjil/genap; [paired]: penomoran selalu bergantian
+  /// kiri-kanan, jadi halaman kosong disisipkan bila perlu.
+  final bool? startOdd;
+  final bool paired;
+  /// Geseran isi halaman genap (margin cermin).
+  final double mirror;
+  /// Bagian sisa ruang yang ditaruh di atas isi (0 atas, 0,5 tengah, 1 bawah).
+  final double vAlign;
+  /// Digambar sebelum isi (latar) dan sesudahnya (bingkai halaman).
+  final void Function(pw.Context context, int local, double shift, {required bool under})? frame;
+  /// Nomor baris: menggambar angka [n] di kiri kolom pada garis atas [top].
+  final void Function(pw.Context context, int n, double left, double top)? lineNumber;
+  final int lineStart;
+  final String lineRestart;
   final List<pw.Widget> children;
   final pw.Widget Function(pw.Context context, int local, int number) header, footer;
   /// Lapisan gambar tetap di belakang/depan isi, seukuran kertas.
@@ -459,6 +478,14 @@ class FlowRegion {
     this.balance = false,
     this.newPage = true,
     this.pageStart,
+    this.startOdd,
+    this.paired = false,
+    this.mirror = 0,
+    this.vAlign = 0,
+    this.frame,
+    this.lineNumber,
+    this.lineStart = 1,
+    this.lineRestart = 'newPage',
   });
 }
 
@@ -470,6 +497,8 @@ class _FlowPage {
   final List<(double, double, FlowPlaced)> items = [];
   final List<FlowNotes> notes = [];
   final List<(double, double, double)> rules = [];
+  /// Halaman kosong penyeimbang ganjil/genap.
+  bool blank = false;
   _FlowPage(this.context, this.region, this.local, this.number);
 }
 
@@ -489,6 +518,8 @@ class FlowDocument extends pw.Page {
   late pw.Context _base;
   int _column = 0;
   int _regionFirst = 0;
+  /// Nomor halaman yang dimulai ulang oleh bagian bersambung.
+  int? _restart;
 
   _FlowPage _newPage(pw.Document document, FlowRegion r, {required bool first}) {
     if (_pages.length >= _maxPages) throw Exception('Dokumen melebihi $_maxPages halaman.');
@@ -497,8 +528,16 @@ class FlowDocument extends pw.Page {
     final ctx = _base.copyWith(page: page, canvas: canvas);
     if (first) _regionFirst = _pages.length;
     final local = _pages.length - _regionFirst + 1;
-    final before = _pages.isEmpty ? 0 : _pages.last.number;
-    final p = _FlowPage(ctx, r, local, first && r.pageStart != null ? r.pageStart! : before + 1);
+    final before = _restart ?? (_pages.isEmpty ? 0 : _pages.last.number);
+    _restart = null;
+    var number = first && r.pageStart != null ? r.pageStart! : before + 1;
+    if (first && r.startOdd != null && number.isOdd != r.startOdd) number++;
+    if (first && _pages.isNotEmpty && number.isOdd == before.isOdd && (r.paired || r.startOdd != null)) {
+      // Nomor ganjil selalu di lembar kanan: sisipkan halaman kosong.
+      _pages.add(_FlowPage(ctx, r, 0, before + 1)..blank = true);
+      return _newPage(document, r, first: true);
+    }
+    final p = _FlowPage(ctx, r, local, number);
     state.atTop = false;
     final c = pw.BoxConstraints(maxWidth: r.contentWidth);
     final header = r.header(ctx, p.local, p.number)..layout(ctx, c);
@@ -539,6 +578,7 @@ class FlowDocument extends pw.Page {
         y = page.top;
       } else {
         _regionFirst = _pages.length - 1;
+        _restart = r.pageStart;
       }
       var pos = const FlowPosition(0);
       while (true) {
@@ -632,9 +672,14 @@ class FlowDocument extends pw.Page {
 
   @override
   void postProcess(pw.Document document) {
+    var line = 0;
+    FlowRegion? numbered;
     for (final p in _pages) {
+      if (p.blank) continue;
       final ctx = p.context, r = p.region, h = r.height;
       state.atTop = false;
+      final shift = state.shift = p.number.isEven ? r.mirror : 0.0;
+      r.frame?.call(ctx, p.local, shift, under: true);
       void layer(bool behind) {
         final w = r.layer(p.local, p.number, behind);
         if (w == null) return;
@@ -645,36 +690,51 @@ class FlowDocument extends pw.Page {
 
       void area(pw.Widget w, double Function(double height) bottom) {
         w.layout(ctx, pw.BoxConstraints(maxWidth: r.contentWidth));
-        w.box = PdfRect(r.left, bottom(w.box!.height), w.box!.width, w.box!.height);
+        w.box = PdfRect(r.left + shift, bottom(w.box!.height), w.box!.width, w.box!.height);
         w.paint(ctx);
       }
 
       layer(true);
       area(r.header(ctx, p.local, p.number), (k) => h - r.headerTop - k);
       area(r.footer(ctx, p.local, p.number), (_) => r.footerBottom);
-      for (final (x, y, item) in p.items) {
-        item.paint(state, ctx, x, h - y);
+      var spare = 0.0;
+      if (r.vAlign > 0 && p.items.isNotEmpty) {
+        final end = p.items.fold(0.0, (m, i) => math.max(m, i.$2 + i.$3.y + i.$3.height));
+        spare = math.max(0, p.bottom - end) * r.vAlign;
       }
+      if (r.lineNumber != null) {
+        if (r.lineRestart == 'newPage' || (r.lineRestart == 'newSection' && !identical(numbered, r)) || numbered == null) {
+          line = r.lineStart - 1;
+        }
+        numbered = r;
+      }
+      for (final (x, y, item) in p.items) {
+        if (r.lineNumber case final draw?) state.onLine = (c, origin, top) => draw(c, ++line, x + shift - origin, top);
+        item.paint(state, ctx, x + shift, h - y - spare);
+      }
+      state.onLine = null;
       for (final (x, y0, y1) in p.rules) {
         ctx.canvas
           ..setStrokeColor(PdfColors.black)
           ..setLineWidth(0.75)
-          ..drawLine(x, h - y0, x, h - y1)
+          ..drawLine(x + shift, h - y0, x + shift, h - y1)
           ..strokePath();
       }
       for (final n in p.notes) {
         if (n.height == 0) continue;
         final top = h - n.bottom + n.height;
         final sep = filler.separatorFor(ctx, n.width);
-        sep.box = PdfRect(n.x, top - sep.box!.height, sep.box!.width, sep.box!.height);
+        sep.box = PdfRect(n.x + shift, top - sep.box!.height, sep.box!.width, sep.box!.height);
         sep.paint(ctx);
         for (final (dy, fill) in n.parts) {
           for (final item in fill.placed) {
-            item.paint(state, ctx, n.x, top - dy);
+            item.paint(state, ctx, n.x + shift, top - dy);
           }
         }
       }
       layer(false);
+      r.frame?.call(ctx, p.local, shift, under: false);
+      state.shift = 0;
     }
   }
 }

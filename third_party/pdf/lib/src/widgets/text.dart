@@ -191,12 +191,29 @@ class _TextDecoration {
       final l = box!.left;
       final r = box.right;
       final x = globalBox!.left;
-      context.canvas.drawLine(
-        x + l,
-        globalBox.top + box.bottom + base,
-        x + r,
-        globalBox.top + box.bottom + base,
-      );
+      final y = globalBox.top + box.bottom + base;
+      final pen = style.fontSize! * textScaleFactor * 0.05;
+      if (style.decorationStyle == TextDecorationStyle.wavy) {
+        // Nih Kompress: garis bergelombang.
+        context.canvas
+          ..setLineWidth(pen * 0.8)
+          ..moveTo(x + l, y);
+        final step = pen * 2.2;
+        for (var k = 1; x + l + k * step <= x + r; k++) {
+          context.canvas.lineTo(x + l + k * step, y + (k.isOdd ? -pen : pen));
+        }
+      } else {
+        switch (style.decorationStyle) {
+          case TextDecorationStyle.dotted:
+            context.canvas.setLineDashPattern([pen, pen]);
+          case TextDecorationStyle.dashed:
+            context.canvas.setLineDashPattern([pen * 5, pen * 3]);
+          case TextDecorationStyle.thick:
+            context.canvas.setLineWidth(pen * 2);
+          default:
+        }
+        context.canvas.drawLine(x + l, y, x + r, y);
+      }
       if (style.decorationStyle == TextDecorationStyle.double) {
         context.canvas.drawLine(
           globalBox.left + box.left,
@@ -205,7 +222,12 @@ class _TextDecoration {
           globalBox.top + box.bottom + base + space,
         );
       }
-      context.canvas.strokePath();
+      context.canvas
+        ..strokePath()
+        ..setLineDashPattern()
+        ..setLineWidth(
+          style.decorationThickness! * style.fontSize! * textScaleFactor * 0.05,
+        );
     }
 
     if (style.decoration!.contains(TextDecoration.overline)) {

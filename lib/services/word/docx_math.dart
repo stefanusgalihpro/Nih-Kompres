@@ -342,7 +342,7 @@ class MathTypesetter {
     final atoms = _atoms(n, level, cramped);
     if (atoms.isNotEmpty) return atoms;
     final em = _em(level);
-    return [(kind: _Kind.ord, box: MathLayout._(0.919 * em, 0.7 * em, 0, const []), breakable: false, wide: false)];
+    return [(kind: _Kind.ord, box: MathLayout._(0.919 * em, 0.778 * em, 0.000 * em, const []), breakable: false, wide: false)];
   }
 
   MathLayout _filled(MathNode n, int level, bool cramped) {
@@ -932,7 +932,7 @@ class MathTypesetter {
     }
     if (n.stretch) {
       // Kurung kurawal mendatar di atas atau di bawah isinya.
-      final h = 0.3 * em, y = n.below ? -b.descent - 0.2 * em - h : b.ascent + 0.2 * em;
+      final h = 0.26 * em, y = n.below ? -b.descent - 0.2 * em - h : b.ascent + 0.2 * em;
       return MathLayout._(b.width, n.below ? b.ascent : y + h, n.below ? -y : b.descent, [
         (0, 0, b.paint),
         (0, 0, (c, px, py) {

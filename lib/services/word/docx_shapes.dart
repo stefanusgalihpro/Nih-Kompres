@@ -3,7 +3,9 @@ import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:vector_math/vector_math_64.dart' show Matrix4;
+import 'docx_fill.dart';
 import 'docx_model.dart';
+import 'docx_presets.dart';
 
 /// Garis lengkung satu huruf (perintah M, L, Q, Z) dalam satuan huruf.
 typedef GlyphPath = List<(String, List<double>)>;
@@ -171,13 +173,16 @@ class DocxShapeWidget extends pw.Widget {
   final List<(double, double, double, double, pw.Widget)> children;
   /// Garis WordArt per baris, dalam satuan huruf.
   final List<GlyphPath> art;
-  DocxShapeWidget(this.shape, {this.content, this.children = const [], this.art = const []});
+  /// Gambar pengisi, dipotong mengikuti bentuknya.
+  final pw.Widget? picture;
+  DocxShapeWidget(this.shape, {this.content, this.children = const [], this.art = const [], this.picture});
 
   @override
   void layout(pw.Context context, pw.BoxConstraints constraints, {bool parentUsesSize = false}) {
     final s = shape;
     box = PdfRect(0, 0, s.width, s.height);
     final w = math.max(10.0, s.width - s.insetLeft - s.insetRight);
+    picture?.layout(context, pw.BoxConstraints.tightFor(width: s.width, height: s.height));
     content?.layout(context, pw.BoxConstraints(maxWidth: w), parentUsesSize: true);
     for (final (_, _, cw, ch, child) in children) {
       child.layout(context, pw.BoxConstraints.tightFor(width: cw, height: ch));
@@ -195,6 +200,16 @@ class DocxShapeWidget extends pw.Widget {
     m.translateByDouble(-w / 2, -h / 2, 0, 1);
     g.setTransform(m);
 
+    final solid = s.fill != null || s.paint != null || picture != null;
+    if (s.shadow case final shadow? when solid && s.art == null) {
+      // Arah bayangan tidak ikut berputar bersama bentuknya.
+      final a = s.rotation * math.pi / 180;
+      final dx = shadow.dx * math.cos(a) + shadow.dy * math.sin(a), dy = shadow.dy * math.cos(a) - shadow.dx * math.sin(a);
+      final edge = s.line > 0 && s.lineOutside ? s.line : s.line / 2;
+      DocxFillPainter.shadow(g, shadow, (grow) {
+        _drawn(g, math.max(grow + edge, -math.min(w, h) / 2), dx, -dy, filled: true, paint: g.fillPath);
+      });
+    }
     g.saveContext();
     if (s.flipH || s.flipV) {
       g.setTransform(Matrix4.identity()
@@ -213,13 +228,30 @@ class DocxShapeWidget extends pw.Widget {
       _paintArt(g);
     } else {
       final open = _isLine(s.shape);
-      if (s.fill != null && !open) {
+      if (s.paint case final paint? when !open) {
+        DocxFillPainter.paint(context, paint, PdfRect(0, 0, w, h), () => _outline(g));
+      } else if (s.fill != null && !open) {
         _outline(g);
         g.fillPath();
       }
-      if (s.line > 0) {
+      if (s.fill != null || s.paint != null) _shade(g);
+      if (picture case final p?) {
+        g.saveContext();
         _outline(g);
-        g.strokePath();
+        g.clipPath();
+        p.box = PdfRect(0, 0, w, h);
+        p.paint(context);
+        g.restoreContext();
+      }
+      if (s.line > 0) {
+        final grow = s.lineOutside ? s.line / 2 : 0.0;
+        if (grow > 0) {
+          g.setLineJoin(PdfLineJoin.round);
+          _drawn(g, grow, 0, 0, paint: g.strokePath);
+        } else {
+          _outline(g, filled: false);
+          g.strokePath();
+        }
         if (open) _arrows(g);
       }
     }
@@ -247,7 +279,7 @@ class DocxShapeWidget extends pw.Widget {
   static (double, double, double, double) boundsOf(GlyphPath path) => _bounds(path);
   static void trace(PdfGraphics g, GlyphPath path, (double, double) Function(double, double) at) => _trace(g, path, at);
 
-  static bool _isLine(String shape) => shape == 'line' || shape.contains('Connector');
+  static bool _isLine(String shape) => shape == 'line' || shape == 'arc' || shape.contains('Connector') && !shape.startsWith('flowChart');
 
   /// Kotak tinta satu baris huruf (x0, y0, x1, y1).
   static (double, double, double, double) _bounds(GlyphPath path) {
@@ -385,10 +417,42 @@ class DocxShapeWidget extends pw.Widget {
   }
 
   /// Garis tepi bentuk; koordinat dari pojok kiri atas, y ke bawah.
-  void _outline(PdfGraphics g) {
-    final s = shape, w = s.width, h = s.height;
+  /// Sisi bentuk yang di Word lebih terang atau lebih gelap (tabung, kubus).
+  void _shade(PdfGraphics g) {
+    final w = shape.width, h = shape.height;
+    for (final (path, tint) in docxPresetShades(shape.shape, w, h, shape.adjust)) {
+      g
+        ..saveContext()
+        ..setGraphicState(PdfGraphicState(opacity: tint.abs()))
+        ..setFillColor(tint > 0 ? PdfColors.white : PdfColors.black);
+      _trace(g, path, (x, y) => (x, h - y));
+      g
+        ..fillPath()
+        ..restoreContext();
+    }
+  }
+
+  /// Menggambar bentuk yang dilebarkan [grow] ke semua sisi dan digeser.
+  void _drawn(PdfGraphics g, double grow, double dx, double dy, {bool filled = false, required void Function() paint}) {
+    g
+      ..saveContext()
+      ..setTransform(Matrix4.identity()..translateByDouble(dx - grow, dy - grow, 0, 1));
+    _contour(g, shape.width + 2 * grow, shape.height + 2 * grow, filled: filled);
+    paint();
+    g.restoreContext();
+  }
+
+  void _outline(PdfGraphics g, {bool filled = true}) => _contour(g, shape.width, shape.height, filled: filled);
+
+  /// [filled]: garis untuk isi; garis bantu yang terbuka tidak ikut.
+  void _contour(PdfGraphics g, double w, double h, {bool filled = false}) {
+    final s = shape;
     if (s.path.isNotEmpty) {
       _trace(g, s.path, (x, y) => (x * w, h - y * h));
+      return;
+    }
+    if (docxPresetPath(s.shape, w, h, s.adjust, filled: filled) case final path?) {
+      _trace(g, path, (x, y) => (x, h - y));
       return;
     }
     final short = math.min(w, h);
@@ -425,8 +489,8 @@ class DocxShapeWidget extends pw.Widget {
           ..lineTo(w, 0);
       case 'ellipse' || 'flowChartConnector':
         g.drawEllipse(w / 2, h / 2, w / 2, h / 2);
-      case 'roundRect' || 'flowChartAlternateProcess' || 'wedgeRoundRectCallout':
-        final r = short * adj(s.shape == 'roundRect' ? 'adj' : 'adj3', 16667).clamp(0.0, 0.5);
+      case 'roundRect' || 'flowChartAlternateProcess':
+        final r = short * adj('adj', 16667).clamp(0.0, 0.5);
         g.drawRRect(0, 0, w, h, r, r);
       case 'flowChartTerminator':
         g.drawRRect(0, 0, w, h, short / 2, short / 2);
@@ -459,7 +523,7 @@ class DocxShapeWidget extends pw.Widget {
         poly([for (final (x, y) in arrow(h, w, w * adj('adj1', 50000), short * adj('adj2', 50000))) (y, x)]);
       case 'upArrow':
         poly([for (final (x, y) in arrow(h, w, w * adj('adj1', 50000), short * adj('adj2', 50000))) (y, h - x)]);
-      case 'mathPlus' || 'plus':
+      case 'plus':
         final d = short * adj('adj', 25000);
         poly([
           (d, 0), (w - d, 0), (w - d, d), (w, d), (w, h - d), (w - d, h - d), //

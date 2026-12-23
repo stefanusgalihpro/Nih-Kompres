@@ -19,6 +19,8 @@ perubahan di `lib/src/`, semuanya ditandai komentar "Nih Kompress":
 - `widgets/font.dart`, `pdf/obj/font.dart`, `pdf/obj/ttffont.dart`, dan
   `pdf/graphics.dart`: `Font.ttf` menerima rapatan pasangan huruf (kerning),
   lebar huruf pengganti, dan skala mendatar.
+- `widgets/text.dart` dan `widgets/text_style.dart`: garis bawah titik-titik,
+  putus-putus, bergelombang, dan tebal.
 
 Dipakai oleh konversi Word ke PDF agar baris patah di tempat yang sama
 dengan Word.

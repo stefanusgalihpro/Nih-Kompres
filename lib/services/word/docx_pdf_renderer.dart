@@ -11,6 +11,8 @@ import 'docx_kerning.dart';
 import 'docx_math.dart';
 import 'docx_model.dart';
 import 'docx_shapes.dart';
+import 'docx_metafile.dart';
+import 'docx_symbols.dart';
 
 part 'docx_pdf_widgets.dart';
 
@@ -184,6 +186,16 @@ class DocxPdfRenderer {
       balance: balance,
       newPage: !section.continuous,
       pageStart: section.pageStart,
+      startOdd: section.startOdd,
+      paired: doc.mirrorMargins || doc.evenAndOdd,
+      mirror: doc.mirrorMargins ? page.marginRight - page.marginLeft : 0,
+      vAlign: switch (section.vAlign) { DocxVAlign.center => 0.5, DocxVAlign.bottom => 1, _ => 0 },
+      frame: doc.background == null && section.borders == null
+          ? null
+          : (ctx, local, shift, {required under}) => _pageFrame(ctx.canvas, section, local, shift, under: under),
+      lineNumber: section.lineNumbers == null ? null : (ctx, n, left, top) => _lineNumber(ctx, section.lineNumbers!, n, left, top),
+      lineStart: section.lineNumbers?.start ?? 1,
+      lineRestart: section.lineNumbers?.restart ?? 'newPage',
       children: section.blocks.isEmpty ? [pw.SizedBox()] : _blocks(section.blocks, columns.first.$2, flow: true),
       header: (ctx, local, number) =>
           _headerFooterArea(page, head(local, number), ctx, number, page.marginTop - headerTop, top: true),
@@ -192,6 +204,46 @@ class DocxPdfRenderer {
       layer: (local, number, behind) =>
           _floatLayer(page, [head(local, number), foot(local, number)], behind: behind),
     );
+  }
+
+  /// Warna latar ([under]) atau bingkai halaman.
+  void _pageFrame(PdfGraphics g, DocxSection section, int local, double shift, {required bool under}) {
+    final page = section.page;
+    if (under) {
+      if (doc.background case final color?) {
+        g
+          ..setFillColor(_color(color))
+          ..drawRect(0, 0, page.width, page.height)
+          ..fillPath();
+      }
+      return;
+    }
+    final b = section.borders;
+    if (b == null || (b.display == 'firstPage' && local != 1) || (b.display == 'notFirstPage' && local == 1)) return;
+    // Sisi luar tiap garis, dari tepi kertas.
+    double edge(DocxBorder? e, double margin) => e == null
+        ? 0
+        : b.fromPage
+            ? e.space
+            : math.max(0, margin - e.space - e.width);
+    final l = edge(b.left, page.marginLeft + shift), r = page.width - edge(b.right, page.marginRight - shift);
+    final t = page.height - edge(b.top, page.marginTop), d = edge(b.bottom, page.marginBottom);
+    void bar(DocxBorder e, double x, double y, double w, double h) => g
+      ..setFillColor(_color(e.color))
+      ..drawRect(x, y, w, h)
+      ..fillPath();
+    if (b.top case final e?) bar(e, l, t - e.width, r - l, e.width);
+    if (b.bottom case final e?) bar(e, l, d, r - l, e.width);
+    if (b.left case final e?) bar(e, l, d, e.width, t - d);
+    if (b.right case final e?) bar(e, r - e.width, d, e.width, t - d);
+  }
+
+  /// Nomor baris rata kanan di margin; [top] tepi atas barisnya.
+  void _lineNumber(pw.Context context, DocxLineNumbers setup, int n, double left, double top) {
+    if (n % setup.every != 0) return;
+    final w = pw.Text('$n', softWrap: false, style: _style(setup.style, 0))..layout(context, const pw.BoxConstraints());
+    w.box = PdfRect(left - setup.distance - w.box!.width, top - w.box!.height, w.box!.width, w.box!.height);
+    w.paint(context);
   }
 
   List<pw.Widget> _note(int number, double width) => _blocks(doc.footnotes[number] ?? const [], width);
@@ -382,13 +434,39 @@ class DocxPdfRenderer {
     final fit = _fit(s), wide = s.stretch, scale = (fit?.scale ?? 1.0) * wide;
     int? before;
     for (final r in text.runes) {
+      if (_symbol(s, r) case final symbol?) {
+        w += symbol.advance * size + _tracking(s);
+        before = null;
+        continue;
+      }
       final g = m.charToGlyphIndexMap[r] ?? 0;
+      if (g == 0 && r > 0x20) {
+        // Tidak ada di font ini: diambil dari font cadangan.
+        for (final k in _spare) {
+          final f = _metrics[k]?.charToGlyphIndexMap[r] ?? 0;
+          if (f == 0) continue;
+          w += (_metrics[k]!.glyphInfoMap[f]?.advanceWidth ?? 0.5) * size + _tracking(s);
+          break;
+        }
+        before = null;
+        continue;
+      }
       if (kern != null && before != null) w += kern.pair(before, r) * scale * size;
       before = r;
       final own = fit?.advance(r);
       w += (own != null ? own * wide : (m.glyphInfoMap[g]?.advanceWidth ?? 0.5) * scale) * size + _tracking(s);
     }
     return w;
+  }
+
+  /// Font cadangan untuk huruf yang tidak dimiliki font pilihan.
+  static const _spare = ['libsans-r', 'libserif-r', 'sans-r', 'serif-r', 'mono-r'];
+
+  /// Simbol yang harus digambar sendiri untuk huruf ini, atau null.
+  DocxSymbol? _symbol(DocxRunStyle s, int rune) {
+    if (rune < 0x80 && !s.family.toLowerCase().startsWith('wingdings')) return null;
+    if (rune < 0xF000 && rune < 0x2000) return DocxSymbol.find(s.family, rune, known: true);
+    return DocxSymbol.find(s.family, rune, known: _hasGlyph(s, rune));
   }
 
   double _tracking(DocxRunStyle s) => s.spacing;
@@ -403,7 +481,7 @@ class DocxPdfRenderer {
       if (s.strike) pw.TextDecoration.lineThrough,
     ];
     final fallback = [
-      for (final k in ['sans-r', 'serif-r', 'mono-r'])
+      for (final k in _spare)
         if (_fonts[k] != null) _fonts[k]!,
     ];
     return pw.TextStyle(
@@ -412,8 +490,21 @@ class DocxPdfRenderer {
       fontSize: _size(s),
       color: _color(s.color ?? 0xFF000000),
       decoration: decorations.isEmpty ? null : pw.TextDecoration.combine(decorations),
-      decorationStyle: s.doubleUnderline && !s.strike ? pw.TextDecorationStyle.double : null,
-      background: s.highlight == null ? null : pw.BoxDecoration(color: _color(s.highlight!)),
+      decorationStyle: s.doubleStrike || (s.doubleUnderline && !s.strike)
+          ? pw.TextDecorationStyle.double
+          : switch (s.strike ? null : s.underlineKind) {
+              'wave' => pw.TextDecorationStyle.wavy,
+              'dotted' => pw.TextDecorationStyle.dotted,
+              'dash' => pw.TextDecorationStyle.dashed,
+              'thick' => pw.TextDecorationStyle.thick,
+              _ => null,
+            },
+      background: s.highlight == null && s.border == null
+          ? null
+          : pw.BoxDecoration(
+              color: s.highlight == null ? null : _color(s.highlight!),
+              border: s.border == null ? null : pw.Border.all(color: _color(s.border!.color), width: s.border!.width),
+            ),
       lineSpacing: lineSpacing,
       letterSpacing: _tracking(s) == 0 ? null : _tracking(s),
     );
@@ -452,6 +543,9 @@ class DocxPdfRenderer {
 
   /// Jarak tambahan per baris di atas tinggi baris paket pdf.
   double _extraLine(DocxParagraph p, DocxRunStyle s) {
+    if (p.lineExact == null) {
+      if (DocxSymbolWidget.lineOf(s.family) case (final up, final down)) return (p.lineFactor - 1) * (up + down) * _size(s);
+    }
     final (_, pdfH) = _lineMetrics(s);
     return (_lineTarget(p, s) - pdfH).clamp(-pdfH * 0.5, 400).toDouble();
   }
@@ -469,6 +563,11 @@ class DocxPdfRenderer {
     var pendingAfter = 0.0;
     var afterBreak = false;
     List<pw.Widget>? frame;
+    // Huruf besar awal paragraf, digambar bersama paragraf berikutnya.
+    DocxParagraph? capital;
+    // Susunan ini bisa berada di dalam tabel mengambang milik luar.
+    final outer = _floats;
+    _floats = [];
     // Gambar/kotak yang masih menjorok ke paragraf berikutnya.
     var obstacles = <_Obstacle>[];
     List<_Obstacle> moved(List<_Obstacle> list, double dy) => [
@@ -494,6 +593,10 @@ class DocxPdfRenderer {
           pendingAfter = 0;
           afterBreak = true;
           obstacles = [];
+        case DocxParagraph() when b.dropLines > 0 && index + 1 < blocks.length && blocks[index + 1] is DocxParagraph:
+          capital = b;
+          gap(math.max(b.spaceBefore, pendingAfter));
+          pendingAfter = 0;
         case DocxParagraph() when !flow && b.frame && index + 1 < blocks.length && blocks[index + 1] is DocxParagraph:
           // Bingkai digambar menumpuk pada paragraf berikutnya.
           frame = _paragraph(b, width);
@@ -508,8 +611,14 @@ class DocxPdfRenderer {
           afterBreak = false;
         case DocxParagraph():
           final g = afterBreak ? 0.0 : math.max(b.spaceBefore, pendingAfter);
-          final here = [...moved(obstacles, g), ..._ownObstacles(b, width)];
-          final widgets = _paragraph(b, width, obstacles: here);
+          final drop = capital == null ? null : _dropCap(capital, b);
+          final here = [
+            ...moved(obstacles, g),
+            ..._ownObstacles(b, width),
+            if (drop != null && !capital!.dropMargin) _Obstacle(-10000, drop.$2, 0, drop.$3 - 0.5),
+          ];
+          capital = null;
+          final widgets = _paragraph(b, width, obstacles: here, cap: drop?.$1);
           obstacles = moved(here, _lastHeight);
           final keep = flow && (b.keepNext || b.keepLines) && _estimate(b, width) < _bodyHeight * 0.6;
           if (keep) {
@@ -522,8 +631,15 @@ class DocxPdfRenderer {
           }
           pendingAfter = b.spaceAfter;
           afterBreak = false;
+        case DocxTable()
+            when b.float != null &&
+                index + 1 < blocks.length &&
+                blocks.skip(index + 1).firstWhere((n) => n is! DocxTable || n.float == null, orElse: () => b)
+                    is DocxParagraph &&
+                _floating(b, width):
+          _floats = [..._floats, b.float!];
         case DocxTable():
-          gap(pendingAfter);
+          gap(pendingAfter + (b.float?.vFrom == 'paragraph' ? math.max(0, b.float!.y ?? 0) : 0));
           obstacles = [];
           out.addAll(_table(b, width));
           pendingAfter = 0;
@@ -533,8 +649,12 @@ class DocxPdfRenderer {
       if (_marks > marks) _state.withNotes.addAll(out.skip(from));
     }
     gap(pendingAfter);
+    _floats = outer;
     return out;
   }
+
+  /// Isi di depan tab terakhir baris pertama, digambar menumpuk di atas teks.
+  pw.Widget? _prefix;
 
   /// Tinggi (perkiraan) paragraf terakhir yang disusun [_paragraph].
   double _lastHeight = 0;
@@ -543,7 +663,7 @@ class DocxPdfRenderer {
   /// teks (x dari tepi kiri area, y dari atas paragraf).
   List<_Obstacle> _ownObstacles(DocxParagraph p, double width) {
     final out = <_Obstacle>[];
-    for (final a in p.inlines.whereType<DocxAnchor>()) {
+    for (final a in [..._floats, ...p.inlines.whereType<DocxAnchor>()]) {
       if (!a.wrap || a.vFrom == 'line') continue;
       var y = a.y ?? 0;
       if (_page.verticalArea(a.vFrom) case (final start, final size)) {
@@ -581,9 +701,59 @@ class DocxPdfRenderer {
           outline: [for (final (px, py) in a.outline) (x + px * a.width, y + py * a.height)],
           padLeft: a.distLeft,
           padRight: a.distRight,
-          side: a.wrapSide));
+          side: a.wrapSide,
+          gap: a.table == null ? _minWrap : 24));
     }
     return out;
+  }
+
+  /// Tabel mengambang yang menempel pada paragraf yang sedang disusun.
+  List<DocxAnchor> _floats = [];
+
+  /// Tabel [t] ditaruh di samping teks? Yang selebar halaman, atau terlalu
+  /// tinggi untuk satu halaman, mengalir seperti tabel biasa.
+  bool _floating(DocxTable t, double width) {
+    final a = t.float;
+    if (a == null) return false;
+    a.tableHeight = _tableHeight(a.table!, t.width);
+    if (a.height > _bodyHeight * 0.9) return false;
+    return a.vFrom != 'paragraph' || t.width < width - 36;
+  }
+
+  /// Tinggi tabel tanpa dipotong halaman.
+  double _tableHeight(DocxTable t, double width) {
+    double content(DocxCell c, double w) {
+      var h = 0.0, after = 0.0;
+      for (final b in c.blocks) {
+        if (b is DocxParagraph) {
+          _paragraph(b, w);
+          h += math.max(after, b.spaceBefore) + _lastHeight;
+          after = b.spaceAfter;
+        } else if (b is DocxTable) {
+          h += after + _tableHeight(b, w);
+          after = 0;
+        }
+      }
+      return h + after + c.padTop + c.padBottom;
+    }
+
+    final marks = _marks;
+    var total = 0.0;
+    for (final row in t.rows) {
+      var col = row.skip, h = 0.0, line = 0.0;
+      for (final c in row.cells) {
+        final w = t.grid.skip(col).take(c.span).fold(0.0, (a, b) => a + b);
+        if (!c.mergedContinue && !c.mergedStart && c.turn == 0) {
+          h = math.max(h, content(c, math.max(10, w - c.padLeft - c.padRight)));
+        }
+        line = math.max(line, c.borderTop?.width ?? 0);
+        col += c.span;
+      }
+      final min = row.height ?? 0;
+      total += line + (row.exact ? min : math.max(h, min)) + (t.spacing > 0 ? 2 * t.spacing + line : 0);
+    }
+    _marks = marks;
+    return total + (t.rows.lastOrNull?.cells.fold<double>(0, (m, c) => math.max(m, c.borderBottom?.width ?? 0)) ?? 0);
   }
 
   /// Word tidak mengisi celah di samping gambar yang lebih sempit dari 1 inci.
@@ -676,7 +846,7 @@ class DocxPdfRenderer {
     final style = texts.isEmpty ? p.baseStyle : texts.first.style;
     final step = _lineTarget(p, style);
     final words = _words(p);
-    final firstIndent = p.listLabel == null && p.firstLine > 0 ? p.firstLine : 0.0;
+    final firstIndent = _firstOffset(p);
 
     final lines = <pw.Widget>[];
     var top = 0.0;
@@ -689,11 +859,13 @@ class DocxPdfRenderer {
       // Ruang kosong di baris ini.
       var free = [(lineNo == 0 ? firstIndent : 0.0, inner)];
       double? nextTop;
+      var least = _minWrap;
       for (final o in obstacles) {
         // Word: setiap baris yang bersinggungan sedikit pun ikut menyamping.
         final span = o.at(top, top + step);
         if (span == null) continue;
         touched = true;
+        least = math.min(least, o.gap);
         nextTop = nextTop == null ? o.bottom : math.min(nextTop, o.bottom);
         final l = span.$1 - p.indentLeft, r = span.$2 - p.indentLeft;
         final wideLeft = l > inner - r;
@@ -709,7 +881,7 @@ class DocxPdfRenderer {
       final full = nextTop == null;
       free = [
         for (final (a, b) in free)
-          if (b - a >= (full ? 1 : math.min(_minWrap, inner))) (a, b),
+          if (b - a >= (full ? 1 : math.min(least, inner))) (a, b),
       ];
       if (free.isEmpty) {
         // Tidak ada tempat di samping: lanjut tepat di bawah penghalang.
@@ -782,7 +954,7 @@ class DocxPdfRenderer {
         spans.add(pw.TextSpan(text: ' ', style: _style(st, 0).copyWith(wordSpacing: factor)));
       }
       for (final t in w) {
-        spans.add(t is _MathText ? _mathSpan(t.math, _size(t.style)) : _textSpan(t, t.text, 0, wordSpacing: factor));
+        t is _MathText ? spans.add(_mathSpan(t.math, _size(t.style))) : spans.addAll(_textSpans(t, t.text, 0, wordSpacing: factor));
       }
     }
     final width = justify ? avail : natural;
@@ -807,7 +979,7 @@ class DocxPdfRenderer {
     final words = _words(p);
     var lines = 0;
     for (var i = 0; i < words.length; lines++) {
-      final first = lines == 0 && p.listLabel == null && p.firstLine > 0 ? p.firstLine : 0.0;
+      final first = lines == 0 ? _firstOffset(p) : 0.0;
       i = _fillLine(p, words, i, math.max(20.0, inner - first)).$1;
     }
     return math.max(1, lines);
@@ -841,7 +1013,10 @@ class DocxPdfRenderer {
     }
   }
 
-  List<pw.Widget> _paragraph(DocxParagraph p, double width, {List<_Obstacle> obstacles = const []}) {
+  List<pw.Widget> _paragraph(DocxParagraph p, double width, {List<_Obstacle> obstacles = const [], pw.Widget? cap}) {
+    _prefix = null;
+    final floats = _floats;
+    _floats = [];
     // Spasi sebelum/sesudah diatur oleh [_blocks].
     final out = <pw.Widget>[];
     final inner = (width - p.indentLeft - p.indentRight).clamp(20.0, width).toDouble();
@@ -873,10 +1048,13 @@ class DocxPdfRenderer {
           DocxAlign.right => pw.WrapAlignment.end,
           _ => pw.WrapAlignment.start,
         },
-        spacing: 4,
+        crossAxisAlignment: pw.WrapCrossAlignment.end,
         children: [
           for (final i in p.inlines)
-            if (i is DocxImage)
+            if (i is DocxText && i.text.isNotEmpty)
+              // Spasi di antara gambar.
+              pw.SizedBox(width: _width(i.text.replaceAll(RegExp(r'[^ ]'), ''), i.style))
+            else if (i is DocxImage)
               _imageWidget(i, inner)
             else if (i is DocxAnchor && i.vFrom == 'line')
               _inlineShape(i),
@@ -892,17 +1070,17 @@ class DocxPdfRenderer {
       (body, trailing) = _text(p, inner);
     }
 
-    String? label = p.listLabel;
-    if (label != null && label.isNotEmpty) {
-      label = String.fromCharCodes(label.runes.map((r) {
-        if (_hasGlyph(p.baseStyle, r)) return r;
-        if (_metric(p.baseStyle) == null) return 0x2D;
-        return r == 0x25E6 && _hasGlyph(p.baseStyle, 0x2013) ? 0x2013 : 0x2022;
-      }));
-    }
-    final labelWidget = label == null || label.isEmpty
-        ? null
-        : pw.Text(label, style: _style(p.baseStyle, 0), softWrap: false);
+    final prefix = cap ?? _prefix;
+    _prefix = null;
+    final label = p.listLabel;
+    final labelStyle = p.labelStyle ?? p.baseStyle;
+    final labelWidget = label == null || label.isEmpty ? null : _labelWidget(p, label, labelStyle);
+    final labelX = -p.hanging -
+        switch (p.labelAlign) {
+          DocxAlign.right => _width(label ?? '', labelStyle),
+          DocxAlign.center => _width(label ?? '', labelStyle) / 2,
+          _ => 0.0,
+        };
     // Butir Symbol lebih tinggi dari huruf teks: Word menurunkan baris pertama.
     if (p.labelSymbol) {
       const symbolAscent = 2059 / 2048;
@@ -942,8 +1120,18 @@ class DocxPdfRenderer {
         texts.every((t) => t.style.size == texts.first.style.size);
     final style = uniform ? texts.first.style : p.baseStyle;
     final anchors = [
-      for (final a in p.inlines.whereType<DocxAnchor>())
-        if (a.vFrom != 'line') (a, _shape(a.image, a.box)),
+      for (final a in [...floats, ...p.inlines.whereType<DocxAnchor>()])
+        if (a.table case final t?)
+          (
+            a,
+            pw.Column(
+              mainAxisSize: pw.MainAxisSize.min,
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: _table(t, t.width, left: 0),
+            )
+          )
+        else if (a.vFrom != 'line')
+          (a, _shape(a.image, a.box)),
     ];
     if (wrapped != null) {
       // Baris di samping gambar/kotak disusun satu per satu; sisa paragraf
@@ -962,9 +1150,11 @@ class DocxPdfRenderer {
           left: left,
           right: right,
           label: k == 0 ? labelWidget : null,
-          labelOffset: p.hanging,
+          labelX: labelX,
+          prefix: k == 0 ? prefix : null,
           widow: text && p.widowControl,
           step: text ? _lineTarget(p, style) : 0,
+          countLines: !p.skipLineNumbers,
           extra: text ? _extraLine(p, style) : 0,
           shading: p.shadingColor,
           borderLeft: p.borderLeft,
@@ -981,9 +1171,11 @@ class DocxPdfRenderer {
         left: left,
         right: right,
         label: labelWidget,
-        labelOffset: p.hanging,
+        labelX: labelX,
+        prefix: prefix,
         widow: uniform,
         step: body is pw.RichText ? _lineTarget(p, style) : 0,
+        countLines: !p.skipLineNumbers,
         extra: body is pw.RichText ? _extraLine(p, style) : 0,
         lead: leading,
         after: trailing + p.spaceAfter,
@@ -1003,10 +1195,54 @@ class DocxPdfRenderer {
     return out;
   }
 
+  /// Label daftar sebagai satu baris teks. Garis dasarnya disamakan dengan
+  /// baris pertama paragraf walau hurufnya berbeda.
+  pw.Widget _labelWidget(DocxParagraph p, String label, DocxRunStyle style) {
+    if (p.labelImage case final image?) {
+      // Butir gambar berdiri di garis dasar, 9 point untuk huruf 11 point.
+      final size = _size(style) * 9 / 11, first = p.inlines.whereType<DocxText>().firstOrNull?.style ?? p.baseStyle;
+      final m = _metric(first);
+      return _Drop(_drawn(image, size, size), (m == null ? 0.9 : m.ascent / m.unitsPerEm) * _size(first) - size);
+    }
+    final text = pw.RichText(
+      softWrap: false,
+      text: pw.TextSpan(children: _textSpans(DocxText(label, style), label, 0)),
+    );
+    if (style.family == p.baseStyle.family && style.size == p.baseStyle.size && style.bold == p.baseStyle.bold) return text;
+    double top(DocxRunStyle s) {
+      final m = _metric(s);
+      return (m == null ? 0.9 : m.ascent / m.unitsPerEm) * _size(s);
+    }
+
+    final first = p.inlines.whereType<DocxText>().firstOrNull?.style ?? p.baseStyle;
+    final drop = top(first) - (label.runes.every((r) => _symbol(style, r) != null) ? _inkTop(label, style) : top(style));
+    return drop.abs() < 0.01 ? text : _Drop(text, drop);
+  }
+
+  /// Tinggi simbol tertinggi di atas garis dasar.
+  double _inkTop(String text, DocxRunStyle s) =>
+      text.runes.fold(0.0, (h, r) => math.max(h, (_symbol(s, r)?.top ?? 0) * _size(s)));
+
+  /// Huruf besar di awal paragraf: garis dasarnya di baris ke-[dropLines]
+  /// paragraf [next], teksnya mengalir di sampingnya.
+  (pw.Widget, double, double)? _dropCap(DocxParagraph cap, DocxParagraph next) {
+    final t = cap.inlines.whereType<DocxText>().firstOrNull;
+    if (t == null || t.text.isEmpty) return null;
+    final body = next.inlines.whereType<DocxText>().firstOrNull?.style ?? next.baseStyle;
+    final step = _lineTarget(next, body), m = _metric(t.style), n = _metric(body);
+    final height = cap.dropLines * step;
+    final base = (cap.dropLines - 1) * step + (n == null ? 0.9 : n.ascent / n.unitsPerEm) * _size(body);
+    final top = base - (m == null ? 0.9 : m.ascent / m.unitsPerEm) * _size(t.style);
+    final width = _width(t.text, t.style);
+    final x = cap.dropMargin ? -width - cap.dropGap - next.indentLeft : -next.indentLeft;
+    final text = pw.RichText(softWrap: false, text: pw.TextSpan(children: _textSpans(t, t.text, 0)));
+    return (_Drop(text, top, x), width + cap.dropGap, height);
+  }
+
   /// Gambar atau bentuk berukuran tetap.
   pw.Widget _shape(DocxImage? image, DocxTextBox? box) {
     if (box == null) {
-      return pw.Image(pw.MemoryImage(image!.bytes), width: image.width, height: image.height, fit: pw.BoxFit.fill);
+      return _drawn(image!, image.width, image.height);
     }
     if (box.chart case final chart?) {
       return DocxChartWidget(chart, box.width, box.height, (font: _font, width: _width));
@@ -1015,6 +1251,7 @@ class DocxPdfRenderer {
     return DocxShapeWidget(
       box,
       art: box.art == null ? const [] : _artLines(box.art!),
+      picture: box.picture == null ? null : _shape(box.picture, null),
       children: [
         for (final c in box.children)
           // Gambar isi bentuk mengikuti ukuran bentuknya.
@@ -1028,6 +1265,16 @@ class DocxPdfRenderer {
               children: _blocks(box.blocks, innerW),
             ),
     );
+  }
+
+  /// Gambar titik, atau gambar vektor Windows yang digambar ulang.
+  pw.Widget _drawn(DocxImage i, double w, double h, {pw.BoxFit fit = pw.BoxFit.fill}) {
+    final body = DocxMetafileWidget.supports(i.bytes)
+        ? DocxMetafileWidget(
+            i.bytes, w, h, (font: _font, width: _width, ascent: _ascent, height: (s) => _lineMetrics(s).$1 / s.size, has: _hasGlyph),
+            crop: i.crop)
+        : pw.Image(pw.MemoryImage(i.bytes), width: w, height: h, fit: fit);
+    return i.opacity < 1 ? pw.Opacity(opacity: i.opacity, child: body) : body;
   }
 
   /// Word meratakan WordArt menurut tinta huruf yang sudah diputar, bukan
@@ -1090,18 +1337,18 @@ class DocxPdfRenderer {
     }
     pw.Widget body;
     try {
-      body = pw.Image(pw.MemoryImage(i.bytes), width: w, height: h, fit: pw.BoxFit.contain);
+      body = _drawn(i, w, h, fit: pw.BoxFit.contain);
     } catch (_) {
       body = pw.SizedBox(width: w, height: h);
     }
-    return _spaced(body, i.spaceTop, i.spaceBottom);
+    return _spaced(body, i.spaceTop, i.spaceBottom, i.spaceLeft, i.spaceRight);
   }
 
-  pw.Widget _inlineShape(DocxAnchor a) => _spaced(_shape(a.image, a.box), a.distTop, a.distBottom);
+  pw.Widget _inlineShape(DocxAnchor a) => _spaced(_shape(a.image, a.box), a.distTop, a.distBottom, a.distLeft, a.distRight);
 
-  pw.Widget _spaced(pw.Widget child, double above, double below) => above <= 0 && below <= 0
+  pw.Widget _spaced(pw.Widget child, double above, double below, double left, double right) => above <= 0 && below <= 0 && left <= 0 && right <= 0
       ? child
-      : pw.Padding(padding: pw.EdgeInsets.only(top: math.max(0, above), bottom: math.max(0, below)), child: child);
+      : pw.Padding(padding: pw.EdgeInsets.fromLTRB(math.max(0, left), math.max(0, above), math.max(0, right), math.max(0, below)), child: child);
 
   pw.TextAlign _align(DocxAlign a) => switch (a) {
         DocxAlign.center => pw.TextAlign.center,
@@ -1119,8 +1366,9 @@ class DocxPdfRenderer {
       p.baseStyle;
 
   (pw.Widget, double) _text(DocxParagraph p, double width) {
+    _prefix = null;
     final hasTab = p.inlines.any((i) => i is DocxText && i.text.contains('\t'));
-    final first = p.listLabel == null && p.firstLine > 0 ? p.firstLine : 0.0;
+    final first = _firstOffset(p);
     final extra = _extraLine(p, _endStyle(p));
     if (!hasTab) return (_rich(p, p.inlines, width, first), extra);
     // Pecah per baris ('\n'), tiap baris disusun dengan tab.
@@ -1140,7 +1388,20 @@ class DocxPdfRenderer {
     for (final (n, line) in lines.indexed) {
       final tabbed = line.any((i) => i is DocxText && i.text.contains('\t'));
       if (tabbed) {
-        rows.add(_tabLine(p, line, width, n == 0 ? first : 0));
+        final (fixed, rest, start) = _tabLine(p, line, width, n == 0 ? first : 0);
+        if (rest == null) {
+          rows.add(fixed);
+          continue;
+        }
+        // Teks setelah tab terakhir mengalir seperti paragraf biasa: baris
+        // lanjutannya kembali ke tepi kiri paragraf.
+        final text = _rich(p, rest, width, start);
+        if (lines.length == 1) {
+          _prefix = fixed;
+          return (text, extra);
+        }
+        rows.add(pw.Stack(overflow: pw.Overflow.visible, children: [text, pw.Positioned(left: 0, top: 0, child: fixed)]));
+        if (extra > 0) rows.add(pw.SizedBox(height: extra));
       } else {
         rows.add(_rich(p, line, width, n == 0 ? first : 0));
         if (extra > 0) rows.add(pw.SizedBox(height: extra));
@@ -1164,14 +1425,61 @@ class DocxPdfRenderer {
     );
   }
 
+  /// Seperti [_textSpan], dengan simbol yang digambar sendiri.
+  /// [lead]: jarak yang sudah diberikan di atas baris, em.
+  List<pw.InlineSpan> _textSpans(DocxText t, String text, double extra, {double? wordSpacing, double lead = 0}) {
+    final st = t.style;
+    if (t is _NoteText || !text.runes.any((r) => _symbol(st, r) != null)) {
+      return [_textSpan(t, text, extra, wordSpacing: wordSpacing)];
+    }
+    final line = DocxSymbolWidget.lineOf(st.family);
+    final out = <pw.InlineSpan>[];
+    final buf = StringBuffer();
+    void flush() {
+      if (buf.isEmpty) return;
+      out.add(_textSpan(DocxText('', st), buf.toString(), extra, wordSpacing: wordSpacing));
+      buf.clear();
+    }
+
+    for (final r in text.runes) {
+      final symbol = _symbol(st, r);
+      if (symbol == null) {
+        buf.writeCharCode(r);
+        continue;
+      }
+      flush();
+      final w = DocxSymbolWidget(symbol, _size(st), _color(st.color ?? 0xFF000000), line == null ? null : (line.$1 - lead, line.$2));
+      out.add(pw.WidgetSpan(child: w, baseline: w.baseline + st.raise, style: pw.TextStyle(lineSpacing: extra)));
+    }
+    flush();
+    return out;
+  }
+
+  /// Awal teks baris pertama terhadap tepi kiri paragraf: jorokan atau
+  /// gantungan, atau tempat teks mulai setelah label daftar.
+  double _firstOffset(DocxParagraph p) {
+    final label = p.listLabel;
+    if (label == null) return p.firstLine;
+    final style = p.labelStyle ?? p.baseStyle;
+    final w = _width(label, style), x = -p.hanging;
+    final end = switch (p.labelAlign) { DocxAlign.right => x, DocxAlign.center => x + w / 2, _ => x + w };
+    if (p.labelSuffix == 'nothing') return end;
+    if (p.labelSuffix == 'space') return end + _width(' ', style);
+    final next = p.tabs.where((t) => t.pos - p.indentLeft > end + 0.05).firstOrNull;
+    if (end <= 0.05) return next == null ? 0 : math.min(0, next.pos - p.indentLeft);
+    if (next != null) return next.pos - p.indentLeft;
+    final abs = end + p.indentLeft;
+    return ((abs / doc.defaultTab).floor() + 1) * doc.defaultTab - p.indentLeft;
+  }
+
   List<pw.InlineSpan> _spans(DocxParagraph p, List<DocxInline> inlines, double width) => [
         for (final i in inlines)
           ...switch (i) {
             _MathText() => [_mathSpan(i.math, _size(i.style))],
             DocxMath() => [for (final m in _formula(i)) _mathSpan(m, _size(i.style))],
-            DocxText() => [
-                _textSpan(i, (i.style.caps ? i.text.toUpperCase() : i.text).replaceAll('\t', '    '), _extraLine(p, i.style)),
-              ],
+            DocxText() =>
+              _textSpans(i, (i.style.caps ? i.text.toUpperCase() : i.text).replaceAll('\t', '    '), _extraLine(p, i.style),
+                  lead: _lead(p.inlines.whereType<DocxText>().firstOrNull?.style ?? p.baseStyle)),
             DocxImage() => [pw.WidgetSpan(child: _imageWidget(i, width))],
             DocxField() => [_textSpan(DocxText('', i.style), _fieldText(i), _extraLine(p, i.style))],
             DocxFootnoteRef() => [_textSpan(_NoteText(i.number, i.label, i.style), i.label, _extraLine(p, i.style))],
@@ -1183,10 +1491,21 @@ class DocxPdfRenderer {
 
   pw.RichText _rich(DocxParagraph p, List<DocxInline> inlines, double width, [double firstLine = 0]) {
     final spans = <pw.InlineSpan>[
-      if (firstLine > 0) pw.WidgetSpan(child: pw.SizedBox(width: firstLine, height: 1)),
+      if (firstLine != 0) pw.WidgetSpan(child: DocxShift(firstLine)),
     ];
     spans.addAll(_spans(p, inlines, width));
-    if (spans.every((s) => s is pw.WidgetSpan && firstLine > 0) || spans.isEmpty) spans.add(pw.TextSpan(text: ' ', style: _style(p.baseStyle, 0)));
+    // Bingkai teks menambah setengah point di atas dan di bawah barisnya.
+    final framed = p.lineExact == null && p.align != DocxAlign.justify
+        ? inlines.whereType<DocxText>().where((t) => t.style.border != null).firstOrNull?.style
+        : null;
+    if (framed != null) {
+      final m = _metric(framed), s = _size(framed);
+      final up = (m == null ? 0.9 : m.ascent / m.unitsPerEm) * s + 0.5;
+      final down = (m == null ? 0.25 : m.descent.abs() / m.unitsPerEm) * s + 0.5;
+      spans.add(pw.WidgetSpan(
+          child: DocxShift(0, up + down), baseline: -down, style: pw.TextStyle(lineSpacing: _extraLine(p, framed))));
+    }
+    if (spans.every((s) => s is pw.WidgetSpan && s.child is DocxShift) || spans.isEmpty) spans.add(pw.TextSpan(text: ' ', style: _style(p.baseStyle, 0)));
     return pw.RichText(
       text: pw.TextSpan(children: spans, style: _style(p.baseStyle, _extraLine(p, p.baseStyle))),
       textAlign: _align(p.align),
@@ -1195,7 +1514,9 @@ class DocxPdfRenderer {
     );
   }
 
-  pw.Widget _tabLine(DocxParagraph p, List<DocxInline> line, double width, double firstLine) {
+  /// Mengembalikan isi yang letaknya tetap dan, bila segmen terakhir boleh
+  /// turun baris, segmen itu beserta awalnya di baris pertama.
+  (pw.Widget, List<DocxInline>?, double) _tabLine(DocxParagraph p, List<DocxInline> line, double width, double firstLine) {
     // Kumpulkan segmen di antara tab; gambar dan nomor catatan ikut.
     final segments = <List<DocxInline>>[[]];
     for (final inline in line) {
@@ -1247,8 +1568,8 @@ class DocxPdfRenderer {
           break;
         }
       }
-      // Indentasi gantung daftar juga berlaku sebagai titik tab.
-      if (stop == null && p.listLabel != null && x < 0) stop = DocxTabStop(p.indentLeft, DocxTabAlign.left);
+      // Indentasi gantung juga berlaku sebagai titik tab.
+      if (x < -0.05 && (stop == null || stop.pos > p.indentLeft)) stop = DocxTabStop(p.indentLeft, DocxTabAlign.left);
       stop ??= DocxTabStop(((abs / doc.defaultTab).floor() + 1) * doc.defaultTab, DocxTabAlign.left);
       final w = segWidth(segments[k]);
       final stopX = stop.pos - p.indentLeft;
@@ -1256,6 +1577,8 @@ class DocxPdfRenderer {
         DocxTabAlign.left => stopX,
         DocxTabAlign.right => stopX - w,
         DocxTabAlign.center => stopX - w / 2,
+        // Tanda desimal pertama tepat di titik tab.
+        DocxTabAlign.decimal => stopX - segWidth(_untilMark(segments[k])),
       };
       if (start < x) start = x;
       if (start > width) start = x + 4;
@@ -1271,9 +1594,9 @@ class DocxPdfRenderer {
       lastAlign = stop.align;
     }
 
-    pw.Widget seg(List<DocxInline> s, {bool wrap = false}) => pw.RichText(
-          softWrap: wrap,
-          textAlign: wrap ? _align(p.align == DocxAlign.justify ? DocxAlign.left : p.align) : pw.TextAlign.left,
+    pw.Widget seg(List<DocxInline> s) => pw.RichText(
+          softWrap: false,
+          textAlign: pw.TextAlign.left,
           text: pw.TextSpan(children: [
             ..._spans(p, s, width),
             if (s.isEmpty) pw.TextSpan(text: ' ', style: _style(p.baseStyle, 0)),
@@ -1291,40 +1614,35 @@ class DocxPdfRenderer {
     final last = placed.last;
     final lastWraps = lastAlign == DocxTabAlign.left && last.$1 < width - 20;
     final fixed = lastWraps ? placed.sublist(0, placed.length - 1) : placed;
-    final stackWidth = lastWraps ? last.$1 : width;
     final children = <pw.Widget>[];
-    for (var k = 0; k < fixed.length; k++) {
-      final (start, s, leader) = fixed[k];
-      if (leader != null && k > 0) {
-        final prevEnd = fixed[k - 1].$1 + segWidth(fixed[k - 1].$2);
-        children.add(pw.Positioned(
-          left: prevEnd + 1,
+    void lead(String text, (double, List<DocxInline>, String?) after) => children.add(pw.Positioned(
+          left: after.$1 + segWidth(after.$2) + 1,
           top: 0,
-          child: pw.Text(leader, softWrap: false, style: _style(lastStyle(fixed[k - 1].$2), 0)),
+          child: pw.Text(text, softWrap: false, style: _style(lastStyle(after.$2), 0)),
         ));
-      }
-      if (start >= stackWidth) continue;
-      children.add(pw.Positioned(left: start, top: 0, child: seg(s)));
+    for (final (k, (start, s, leader)) in fixed.indexed) {
+      if (leader != null && k > 0) lead(leader, fixed[k - 1]);
+      if (start < width && s.isNotEmpty) children.add(pw.Positioned(left: start, top: 0, child: seg(s)));
     }
     // Pengisi (titik-titik) menuju segmen terakhir yang bisa turun baris.
-    if (lastWraps && last.$3 != null && fixed.isNotEmpty) {
-      final prev = fixed.last;
-      children.add(pw.Positioned(
-        left: prev.$1 + segWidth(prev.$2) + 1,
-        top: 0,
-        child: pw.Text(last.$3!, softWrap: false, style: _style(lastStyle(prev.$2), 0)),
-      ));
-    }
+    if (lastWraps && last.$3 != null && fixed.isNotEmpty) lead(last.$3!, fixed.last);
     final stack = pw.SizedBox(
-      width: stackWidth.clamp(1, width).toDouble(),
+      width: width,
       height: lineH,
-      child: pw.Stack(overflow: pw.Overflow.clip, children: children),
+      child: pw.Stack(overflow: pw.Overflow.visible, children: children),
     );
-    if (!lastWraps) return stack;
-    return pw.Row(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [stack, pw.Expanded(child: seg(last.$2, wrap: true))],
-    );
+    return lastWraps ? (stack, last.$2, last.$1) : (stack, null, 0);
+  }
+
+  /// Bagian segmen sebelum tanda desimal pertamanya.
+  List<DocxInline> _untilMark(List<DocxInline> segment) {
+    final out = <DocxInline>[];
+    for (final i in segment) {
+      final at = i is DocxText ? i.text.indexOf(doc.decimalMark) : -1;
+      if (at >= 0) return [...out, DocxText((i as DocxText).text.substring(0, at), i.style)];
+      out.add(i);
+    }
+    return out;
   }
 
   // ---------- Rumus ----------
@@ -1384,8 +1702,10 @@ class DocxPdfRenderer {
       final start = switch (m.align) { DocxAlign.left => 0.0, DocxAlign.right => room, _ => room / 2 };
       final (above, below) = _formulaLeading(m);
       for (final (dx, line) in lines) {
-        final asc = line.fold(0.0, (h, x) => math.max(h, x.ascent)) + above;
-        final desc = line.fold(0.0, (h, x) => math.max(h, x.descent)) + below;
+        // Paling rendah setinggi satu baris Cambria Math.
+        final em = _size(m.style);
+        final asc = math.max(0.95 * em, line.fold(0.0, (h, x) => math.max(h, x.ascent)) + above);
+        final desc = math.max(0.222 * em, line.fold(0.0, (h, x) => math.max(h, x.descent)) + below);
         rows.add(pw.SizedBox(
           width: width,
           height: asc + desc,
@@ -1403,13 +1723,13 @@ class DocxPdfRenderer {
   }
 
   /// Ruang di atas dan di bawah rumus yang berdiri sendiri.
-  (double, double) _formulaLeading(DocxMath m) => (0.132 * _size(m.style), 0.132 * _size(m.style));
+  (double, double) _formulaLeading(DocxMath m) => (0.12 * _size(m.style), 0.12 * _size(m.style));
 
   // ---------- Tabel ----------
 
   /// Baris tabel sebagai widget terpisah supaya bisa pindah atau terpotong
   /// halaman satu per satu.
-  List<pw.Widget> _table(DocxTable t, double width) {
+  List<pw.Widget> _table(DocxTable t, double width, {double? left}) {
     var grid = t.grid;
     var total = grid.fold(0.0, (a, b) => a + b);
     if (total <= 0) {
@@ -1423,11 +1743,18 @@ class DocxPdfRenderer {
       grid = [for (final g in grid) g * scale];
       total *= scale;
     }
-    final x0 = switch (t.align) {
-      DocxAlign.center => (width - total) / 2,
-      DocxAlign.right => width - total,
-      _ => t.indent,
-    };
+    final x0 = left ??
+        switch ((t.float?.hAlign, t.align)) {
+          ('center', _) || (null, DocxAlign.center) when t.float?.x == null => (width - total) / 2,
+          ('right' || 'outside', _) || (null, DocxAlign.right) when t.float?.x == null => width - total,
+          _ when t.float != null => (t.float!.x ?? 0) - (t.float!.hFrom == 'page' ? _page.marginLeft : 0),
+          _ => t.indent,
+        };
+    // Sel berjarak: ruang di antara bingkai dibagi menurut lebar kolomnya.
+    final s = t.spacing, line = t.frameLeft?.width ?? 0;
+    final from = x0 + 2 * s + 1.66 * line, seam = 2 * s + 2 * line;
+    double place(double at) => s <= 0 ? at : from + (at - x0) * (total - 4 * s - 2 * line + seam) / total;
+    final columns = <int, int>{};
     final out = <_TableRow>[];
     final heads = <pw.Widget>[];
     var leading = true;
@@ -1439,8 +1766,10 @@ class DocxPdfRenderer {
       final marks = _marks;
       for (final c in row.cells) {
         final w = grid.skip(col).take(c.span).fold(0.0, (a, b) => a + b);
-        final cell = _RowCell(c, x, w, const []);
-        final filled = _RowCell(c, x, w, c.mergedContinue ? const [] : _blocks(c.blocks, cell.inner));
+        final cx = place(x), cw = s <= 0 ? w : place(x + w) - place(x) - seam;
+        final cell = _RowCell(c, cx, cw, const []);
+        final filled = _RowCell(c, cx, cw, c.mergedContinue || c.turn != 0 ? const [] : _blocks(c.blocks, cell.inner));
+        if (c.turn != 0 && !c.mergedContinue) filled.upright = (length) => _blocks(c.blocks, length);
         if (c.mergedStart) {
           filled.merge = merges[col] = _Merge(n, filled);
         } else if (c.mergedContinue && merges[col] != null) {
@@ -1453,7 +1782,8 @@ class DocxPdfRenderer {
         col += c.span;
       }
       if (cells.isEmpty) continue;
-      final widget = _TableRow(this, n, row, cells, heads, last: n == t.rows.length - 1);
+      final widget = _TableRow(this, n, row, cells, heads,
+          last: n == t.rows.length - 1, table: t, x0: x0, total: total, columns: columns);
       leading = leading && row.header;
       if (leading) heads.add(widget);
       if (_marks > marks) _state.withNotes.add(widget);

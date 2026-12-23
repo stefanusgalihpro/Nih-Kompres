@@ -26,7 +26,15 @@ enum FontWeight { normal, bold }
 
 enum FontStyle { normal, italic }
 
-enum TextDecorationStyle { solid, double }
+enum TextDecorationStyle {
+  solid,
+  double,
+  // Nih Kompress: jenis garis bawah Word lainnya.
+  dotted,
+  dashed,
+  wavy,
+  thick,
+}
 
 /// A linear decoration to draw near the text.
 class TextDecoration {

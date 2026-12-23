@@ -11,6 +11,12 @@ class DocxDocument {
   final bool evenAndOdd;
   /// Jarak tab bawaan.
   final double defaultTab;
+  /// Tanda desimal untuk tab desimal.
+  final String decimalMark;
+  /// Margin kiri dan kanan bertukar di halaman genap.
+  final bool mirrorMargins;
+  /// Warna latar semua halaman.
+  final int? background;
   /// Huruf yang tertanam di dokumen, kunci 'nama keluarga huruf kecil-r|b|i|bi'.
   final Map<String, Uint8List> embeddedFonts;
   /// Isi catatan kaki menurut urutannya di dokumen (1, 2, ...).
@@ -22,6 +28,9 @@ class DocxDocument {
     required this.sections,
     this.evenAndOdd = false,
     this.defaultTab = 36,
+    this.decimalMark = '.',
+    this.mirrorMargins = false,
+    this.background,
     this.embeddedFonts = const {},
     this.footnotes = const {},
   });
@@ -55,6 +64,13 @@ class DocxSection {
   final List<(double, double)> columns;
   /// Garis tegak di antara kolom.
   final bool columnRule;
+  /// Mulai di halaman bernomor ganjil (true) atau genap (false).
+  final bool? startOdd;
+  /// Letak tegak isi halaman di antara margin.
+  final DocxVAlign vAlign;
+  /// Bingkai halaman dan penomoran baris.
+  final DocxPageBorders? borders;
+  final DocxLineNumbers? lineNumbers;
   const DocxSection({
     required this.page,
     required this.blocks,
@@ -65,6 +81,10 @@ class DocxSection {
     this.continuous = false,
     this.columns = const [],
     this.columnRule = false,
+    this.startOdd,
+    this.vAlign = DocxVAlign.top,
+    this.borders,
+    this.lineNumbers,
   });
 
   /// [local] halaman ke berapa di bagian ini, [number] nomor halamannya.
@@ -77,6 +97,26 @@ class DocxSection {
     if (evenAndOdd && number.isEven) return m['even'];
     return m['default'];
   }
+}
+
+/// Bingkai di sekeliling halaman.
+class DocxPageBorders {
+  final DocxBorder? top, left, bottom, right;
+  /// Jarak garis diukur dari tepi kertas, bukan dari teks.
+  final bool fromPage;
+  /// 'allPages', 'firstPage', atau 'notFirstPage'.
+  final String display;
+  const DocxPageBorders({this.top, this.left, this.bottom, this.right, this.fromPage = false, this.display = 'allPages'});
+}
+
+/// Nomor baris di margin kiri.
+class DocxLineNumbers {
+  final int every, start;
+  final double distance;
+  /// 'newPage', 'newSection', atau 'continuous'.
+  final String restart;
+  final DocxRunStyle style;
+  const DocxLineNumbers({this.every = 1, this.start = 1, this.distance = 18, this.restart = 'newPage', required this.style});
 }
 
 /// Isi header atau footer: blok biasa dan gambar yang posisinya tetap
@@ -140,6 +180,13 @@ class DocxTextBox {
   final DocxChart? chart;
   /// Anggota grup beserta letaknya di dalam bentuk ini.
   final List<DocxFloat> children;
+  /// Gradien atau pola isi, gambar yang dipotong mengikuti bentuknya, dan
+  /// bayangannya.
+  final DocxFill? paint;
+  final DocxImage? picture;
+  final DocxShadow? shadow;
+  /// Garis tepi berada di luar bentuk (bingkai gambar).
+  final bool lineOutside;
   const DocxTextBox({
     this.blocks = const [],
     required this.width,
@@ -165,10 +212,44 @@ class DocxTextBox {
     this.art,
     this.chart,
     this.children = const [],
+    this.paint,
+    this.picture,
+    this.shadow,
+    this.lineOutside = false,
   });
 }
 
 enum DocxVAlign { top, center, bottom }
+
+/// Isi bentuk selain satu warna: gradien ([stops]) atau pola ([pattern]).
+class DocxFill {
+  /// Letak (0 sampai 1) dan warna tiap titik gradien.
+  final List<(double, int)> stops;
+  /// Arah gradien searah jarum jam dari kiri ke kanan, derajat.
+  final double angle;
+  /// Arahnya mengikuti perbandingan sisi bentuk.
+  final bool scaled;
+  final bool radial;
+  /// Titik fokus gradien kotak: jarak dari kiri, atas, kanan, bawah (0 sampai 1).
+  final (double, double, double, double)? focus;
+  final String? pattern;
+  final int front, back;
+  const DocxFill(
+      {this.stops = const [], this.angle = 0, this.scaled = false, this.radial = false, this.focus, this.pattern, this.front = 0, this.back = 0xFFFFFFFF});
+}
+
+class DocxShadow {
+  /// Geseran ke kanan dan ke bawah.
+  final double dx, dy, blur, opacity;
+  final int color;
+  const DocxShadow(this.dx, this.dy, this.blur, this.color, this.opacity);
+}
+
+/// Bagian gambar yang dipotong, 0 sampai 1 dari tiap sisi.
+class DocxCrop {
+  final double left, top, right, bottom;
+  const DocxCrop([this.left = 0, this.top = 0, this.right = 0, this.bottom = 0]);
+}
 
 /// Teks WordArt/tanda air yang ditarik memenuhi bentuknya.
 class DocxWordArt {
@@ -305,7 +386,7 @@ class DocxSectionBreak extends DocxBlock {
 
 enum DocxAlign { left, center, right, justify }
 
-enum DocxTabAlign { left, center, right }
+enum DocxTabAlign { left, center, right, decimal }
 
 class DocxTabStop {
   final double pos;
@@ -331,7 +412,22 @@ class DocxParagraph extends DocxBlock {
   final String? listLabel;
   /// Label daftar memakai huruf Symbol (butir bawaan Word).
   final bool labelSymbol;
+  /// Gaya label bila berbeda dari teksnya, perataannya terhadap titik mulai,
+  /// dan pemisah sesudahnya ('tab', 'space', 'nothing').
+  final DocxRunStyle? labelStyle;
+  /// Butir berupa gambar.
+  final DocxImage? labelImage;
+  final DocxAlign labelAlign;
+  final String labelSuffix;
+  /// Huruf besar di awal paragraf setinggi [dropLines] baris berikutnya;
+  /// [dropMargin]: di luar margin kiri. [dropGap]: jaraknya dari teks.
+  final int dropLines;
+  final bool dropMargin;
+  final double dropGap;
+  /// Jarak label ke kiri dari tepi teks; negatif bila menjorok ke dalam.
   final double hanging;
+  /// Baris paragraf ini tidak ikut dinomori.
+  final bool skipLineNumbers;
   /// Ukuran huruf bawaan paragraf (untuk paragraf kosong dan label daftar).
   final DocxRunStyle baseStyle;
   final double? shading;
@@ -360,7 +456,15 @@ class DocxParagraph extends DocxBlock {
     this.tabs = const [],
     this.listLabel,
     this.labelSymbol = false,
+    this.labelStyle,
+    this.labelImage,
+    this.labelAlign = DocxAlign.left,
+    this.labelSuffix = 'tab',
+    this.dropLines = 0,
+    this.dropMargin = false,
+    this.dropGap = 0,
     this.hanging = 0,
+    this.skipLineNumbers = false,
     this.baseStyle = const DocxRunStyle(),
     this.shading,
     this.shadingColor,
@@ -396,6 +500,11 @@ class DocxRunStyle {
   final bool kerning;
   /// Garis bawah ganda.
   final bool doubleUnderline;
+  /// Garis bawah selain garis biasa: 'thick', 'dotted', 'dash', 'wave'.
+  final String? underlineKind;
+  /// Coret ganda, dan bingkai di sekeliling teks.
+  final bool doubleStrike;
+  final DocxBorder? border;
   /// Teks dinaikkan (positif) atau diturunkan dari garis dasar, pt.
   final double raise;
   /// Skala lebar huruf.
@@ -415,9 +524,25 @@ class DocxRunStyle {
     this.spacing = 0,
     this.kerning = false,
     this.doubleUnderline = false,
+    this.underlineKind,
+    this.doubleStrike = false,
+    this.border,
     this.raise = 0,
     this.stretch = 1,
   });
+}
+
+extension DocxRunStyleChange on DocxRunStyle {
+  /// Gaya yang sama tanpa dinaikkan atau diturunkan.
+  DocxRunStyle lowered() => DocxRunStyle(
+        bold: bold,
+        italic: italic,
+        size: size,
+        color: color,
+        font: font,
+        family: family,
+        stretch: stretch,
+      );
 }
 
 sealed class DocxInline {
@@ -445,8 +570,18 @@ class DocxImage extends DocxInline {
   final Uint8List bytes;
   final double width, height;
   /// Ruang tambahan di atas dan bawah gambar sebaris (bayangan, garis tepi).
-  final double spaceTop, spaceBottom;
-  const DocxImage(this.bytes, this.width, this.height, {this.spaceTop = 0, this.spaceBottom = 0});
+  final double spaceTop, spaceBottom, spaceLeft, spaceRight;
+  /// Bagian yang dipotong; hanya untuk gambar vektor EMF/WMF.
+  final DocxCrop crop;
+  /// Kepekatan gambar, 0 sampai 1.
+  final double opacity;
+  const DocxImage(this.bytes, this.width, this.height,
+      {this.spaceTop = 0,
+      this.spaceBottom = 0,
+      this.spaceLeft = 0,
+      this.spaceRight = 0,
+      this.crop = const DocxCrop(),
+      this.opacity = 1});
 }
 
 /// Nomor rujukan catatan kaki di teks.
@@ -466,6 +601,9 @@ class DocxAnchor extends DocxInline {
   /// Gambar, atau null bila ini kotak teks ([box]).
   final DocxImage? image;
   final DocxTextBox? box;
+  /// Tabel mengambang; tingginya diisi saat disusun.
+  final DocxTable? table;
+  static final _tableHeights = Expando<double>();
   /// Teks mengalir di sampingnya (bungkus persegi/ketat), bukan menumpuk.
   final bool wrap;
   /// Hanya sampai di atas dan di bawahnya, tidak di sampingnya.
@@ -495,6 +633,7 @@ class DocxAnchor extends DocxInline {
       this.vAlign,
       this.behind = false,
       this.box,
+      this.table,
       this.wrap = false,
       this.topBottom = false,
       this.wrapSide = 'bothSides',
@@ -503,8 +642,9 @@ class DocxAnchor extends DocxInline {
       this.distRight = 0,
       this.distTop = 0,
       this.distBottom = 0});
-  double get width => box?.width ?? image!.width;
-  double get height => box?.height ?? image!.height;
+  double get width => table?.width ?? box?.width ?? image!.width;
+  double get height => table == null ? box?.height ?? image!.height : _tableHeights[this] ?? 0;
+  set tableHeight(double h) => _tableHeights[this] = h;
 }
 
 /// Nomor halaman (PAGE) atau jumlah halaman (NUMPAGES).
@@ -531,12 +671,25 @@ class DocxTable extends DocxBlock {
   final double indent;
   /// Letak tabel di antara margin.
   final DocxAlign align;
+  /// Jarak antar-sel; tiap sel lalu punya garis sendiri dan tabelnya
+  /// berbingkai [frameTop] dan seterusnya.
+  final double spacing;
+  final DocxBorder? frameTop, frameLeft, frameBottom, frameRight;
+  /// Letak tabel yang mengambang di samping teks, atau null.
+  final DocxAnchor? float;
+  double get width => grid.fold(0, (a, b) => a + b);
   const DocxTable({
     required this.grid,
     required this.rows,
     this.borders = true,
     this.indent = 0,
     this.align = DocxAlign.left,
+    this.spacing = 0,
+    this.frameTop,
+    this.frameLeft,
+    this.frameBottom,
+    this.frameRight,
+    this.float,
   });
 }
 
@@ -564,6 +717,10 @@ class DocxCell {
   final List<DocxBlock> blocks;
   final int? fill;
   final DocxVAlign vAlign;
+  /// Arah teks: 0 mendatar, 1 dibaca ke atas, -1 dibaca ke bawah.
+  final int turn;
+  /// Garis miring dari kiri atas ([slashDown]) atau kiri bawah ([slashUp]).
+  final DocxBorder? slashDown, slashUp;
   final double padLeft, padTop, padRight, padBottom;
   final DocxBorder? borderTop, borderLeft, borderBottom, borderRight;
   const DocxCell({
@@ -573,6 +730,9 @@ class DocxCell {
     this.mergedStart = false,
     this.fill,
     this.vAlign = DocxVAlign.top,
+    this.turn = 0,
+    this.slashDown,
+    this.slashUp,
     this.padLeft = 5.4,
     this.padTop = 0,
     this.padRight = 5.4,
@@ -590,6 +750,9 @@ class DocxCell {
         mergedStart: mergedStart,
         fill: fill,
         vAlign: vAlign,
+        turn: turn,
+        slashDown: slashDown,
+        slashUp: slashUp,
         padLeft: padLeft,
         padTop: padTop,
         padRight: padRight,

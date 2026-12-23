@@ -321,6 +321,34 @@ class _Word extends _Span {
     double textScaleFactor,
     PdfPoint point,
   ) {
+    // Nih Kompress: huruf bergaris luar, berbayang, atau timbul.
+    if (style.layers case final layers?) {
+      context.canvas.saveContext();
+      for (final l in layers) {
+        final width = l.stroke;
+        if (width == null) {
+          context.canvas.setFillColor(l.color);
+        } else {
+          context.canvas
+            ..setStrokeColor(l.color)
+            ..setLineWidth(width)
+            ..setLineJoin(PdfLineJoin.round);
+        }
+        context.canvas.drawString(
+          style.font!.getFont(context),
+          style.fontSize! * textScaleFactor,
+          text,
+          point.x + offset.x + l.dx,
+          point.y + offset.y + l.dy,
+          mode: width == null
+              ? PdfTextRenderingMode.fill
+              : PdfTextRenderingMode.stroke,
+          charSpace: style.letterSpacing ?? 0,
+        );
+      }
+      context.canvas.restoreContext();
+      return;
+    }
     context.canvas.drawString(
       style.font!.getFont(context),
       style.fontSize! * textScaleFactor,

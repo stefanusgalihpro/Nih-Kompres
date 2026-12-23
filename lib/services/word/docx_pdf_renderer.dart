@@ -307,11 +307,17 @@ class DocxPdfRenderer {
 
   static String _suffix(DocxRunStyle s) => s.bold && s.italic ? 'bi' : s.bold ? 'b' : s.italic ? 'i' : 'r';
 
+  /// Nama font huruf kecil. Huruf Latin Segoe UI Symbol sama dengan Segoe UI.
+  static String _family(DocxRunStyle s) => switch (s.family.toLowerCase()) {
+        'segoe ui symbol' => 'segoe ui',
+        final f => f,
+      };
+
   /// Kunci huruf terbaik untuk gaya ini, atau null bila tidak ada sama sekali.
   String? _fontKey(DocxRunStyle s) {
-    final fam = s.family.toLowerCase();
+    final fam = _family(s);
     final prefixes = [
-      'emb:$fam',
+      'emb:${s.family.toLowerCase()}',
       if (_aliases[fam] case final a?) a,
       switch (s.font) {
         DocxFontKind.sans => 'libsans',
@@ -321,7 +327,7 @@ class DocxPdfRenderer {
       s.font.name,
     ];
     // Impact selalu tebal, meski gayanya biasa.
-    if (_fonts.containsKey('emb:$fam-${_suffix(s)}')) return 'emb:$fam-${_suffix(s)}';
+    if (_fonts.containsKey('${prefixes.first}-${_suffix(s)}')) return '${prefixes.first}-${_suffix(s)}';
     final own = DocxFontShape.style(fam, _suffix(s));
     final suffix = fam == 'impact' ? 'b' : own;
     for (final p in prefixes) {
@@ -341,7 +347,7 @@ class DocxPdfRenderer {
       if (!s.kerning && fit == null && s.stretch == 1) return f;
       final kern = s.kerning ? _kerning(key)!.pair : null;
       final wide = s.stretch, scale = (fit?.scale ?? 1) * wide;
-      return _adjusted['$key ${fit == null ? '' : '${s.family.toLowerCase()}${_suffix(s)}'} ${s.kerning} $wide'] ??= pw.Font.ttf(
+      return _adjusted['$key ${fit == null ? '' : '${_family(s)}${_suffix(s)}'} ${s.kerning} $wide'] ??= pw.Font.ttf(
         _fitted(s)?.bytes ?? _metrics[key]!.bytes,
         kerning: kern == null || scale == 1 ? kern : (a, b) => kern(a, b) * scale,
         advance: fit == null || wide == 1
@@ -382,7 +388,7 @@ class DocxPdfRenderer {
   DocxFontFit? _fit(DocxRunStyle s) {
     final key = _fontKey(s);
     if (key == null || key.startsWith('emb:')) return null;
-    final family = s.family.toLowerCase(), suffix = _suffix(s);
+    final family = _family(s), suffix = _suffix(s);
     return _fits.putIfAbsent('$key $family/$suffix', () => DocxFontFit.of(family, suffix, _metrics[key]!));
   }
 
@@ -399,7 +405,7 @@ class DocxPdfRenderer {
   TtfParser? _fitted(DocxRunStyle s) {
     final fit = _fit(s);
     if (fit == null) return null;
-    var family = s.family.toLowerCase();
+    var family = _family(s);
     if (family == 'cambria math') family = 'cambria';
     final suffix = _suffix(s), key = _fontKey(s)!;
     return _shapes.putIfAbsent('$key $family/$suffix', () {
@@ -464,7 +470,7 @@ class DocxPdfRenderer {
 
   /// Simbol yang harus digambar sendiri untuk huruf ini, atau null.
   DocxSymbol? _symbol(DocxRunStyle s, int rune) {
-    if (rune < 0x80 && !s.family.toLowerCase().startsWith('wingdings')) return null;
+    if (rune < 0x80 && !_family(s).startsWith('wingdings')) return null;
     if (rune < 0xF000 && rune < 0x2000) return DocxSymbol.find(s.family, rune, known: true);
     return DocxSymbol.find(s.family, rune, known: _hasGlyph(s, rune));
   }
@@ -507,7 +513,26 @@ class DocxPdfRenderer {
             ),
       lineSpacing: lineSpacing,
       letterSpacing: _tracking(s) == 0 ? null : _tracking(s),
+      layers: _layers(s),
     );
+  }
+
+  /// Lapisan huruf berefek seperti di PDF buatan Word, atau null untuk huruf
+  /// biasa.
+  static List<pw.TextLayer>? _layers(DocxRunStyle s) {
+    if (s.effect == null && s.outline == null && s.filled) return null;
+    final ink = _color(s.color ?? 0xFF000000), near = 0.04 * _size(s);
+    const pale = PdfColor(0.753, 0.753, 0.753), gray = PdfColor(0.6, 0.6, 0.6);
+    return [
+      if (s.filled)
+        ...switch (s.effect) {
+          'shadow' => [pw.TextLayer(pale, dx: near, dy: -near), pw.TextLayer(ink)],
+          'emboss' => [const pw.TextLayer(gray), pw.TextLayer(ink, dx: -1.92, dy: 1.92), pw.TextLayer(ink, dx: -0.96, dy: 0.96)],
+          'imprint' => [pw.TextLayer(ink, dx: 1.92, dy: -1.92), const pw.TextLayer(gray), pw.TextLayer(ink, dx: 0.96, dy: -0.96)],
+          _ => [pw.TextLayer(ink)],
+        },
+      if (s.outline case (final color, final width)) pw.TextLayer(_color(color), stroke: width),
+    ];
   }
 
   /// (tinggi baris tunggal Word, tinggi baris paket pdf) untuk gaya ini.
@@ -1674,7 +1699,7 @@ class DocxPdfRenderer {
 
   pw.WidgetSpan _mathSpan(MathLayout m, double size) {
     // Pecahan di dalam baris diberi sedikit ruang di atasnya.
-    final w = DocxMathWidget(m, above: m.simple ? 0 : 0.1 * size);
+    final w = DocxMathWidget(m, above: m.simple ? 0 : 0.13 * size);
     return pw.WidgetSpan(child: w, baseline: -w.descent);
   }
 
@@ -1705,7 +1730,7 @@ class DocxPdfRenderer {
         // Paling rendah setinggi satu baris Cambria Math.
         final em = _size(m.style);
         final asc = math.max(0.95 * em, line.fold(0.0, (h, x) => math.max(h, x.ascent)) + above);
-        final desc = math.max(0.222 * em, line.fold(0.0, (h, x) => math.max(h, x.descent)) + below);
+        final desc = math.max(0.335 * em, line.fold(0.0, (h, x) => math.max(h, x.descent)) + below);
         rows.add(pw.SizedBox(
           width: width,
           height: asc + desc,
@@ -1723,7 +1748,7 @@ class DocxPdfRenderer {
   }
 
   /// Ruang di atas dan di bawah rumus yang berdiri sendiri.
-  (double, double) _formulaLeading(DocxMath m) => (0.12 * _size(m.style), 0.12 * _size(m.style));
+  (double, double) _formulaLeading(DocxMath m) => (0.115 * _size(m.style), 0.115 * _size(m.style));
 
   // ---------- Tabel ----------
 

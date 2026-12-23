@@ -3,6 +3,13 @@
 Semua perubahan Nih Kompress per versi. Detail lengkap tiap rilis ada di `docs/releases/`.
 Di aplikasi: Pengaturan → Riwayat Versi.
 
+## v1.4.2
+Word ke PDF lebih rapi.
+- Rumus bertingkat, akar yang tinggi, integral, dan pecahan di dalam pangkat kini diletakkan lebih tepat seperti di Word.
+- Huruf bergaris luar, berbayang, timbul, dan berwarna isi khusus dari Word kini ikut tampil.
+- Teks di samping simbol centang, bintang, dan kotak kini selebar aslinya di Word.
+- Layar Word ke PDF kini mengingatkan Anda untuk memeriksa hasil sebelum digunakan.
+
 ## v1.4.1
 Word ke PDF lebih lengkap.
 - Word ke PDF kini membawa header dan footer: kop surat dengan logo dan garis, teks di atas atau bawah halaman, serta "Halaman 1 dari 3".

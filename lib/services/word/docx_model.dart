@@ -509,6 +509,11 @@ class DocxRunStyle {
   final double raise;
   /// Skala lebar huruf.
   final double stretch;
+  /// Efek lama Word: 'shadow', 'emboss', atau 'imprint'.
+  final String? effect;
+  /// Garis luar huruf (warna, tebal), dan apakah bagian dalamnya berwarna.
+  final (int, double)? outline;
+  final bool filled;
   const DocxRunStyle({
     this.bold = false,
     this.italic = false,
@@ -529,6 +534,9 @@ class DocxRunStyle {
     this.border,
     this.raise = 0,
     this.stretch = 1,
+    this.effect,
+    this.outline,
+    this.filled = true,
   });
 }
 
@@ -542,6 +550,9 @@ extension DocxRunStyleChange on DocxRunStyle {
         font: font,
         family: family,
         stretch: stretch,
+        effect: effect,
+        outline: outline,
+        filled: filled,
       );
 }
 

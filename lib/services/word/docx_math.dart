@@ -116,7 +116,8 @@ class MathLayout {
   }
 }
 
-enum _Kind { inner, ord, op, bin, rel, open, close, punct }
+/// [integral]: integral berbatas di samping; isinya menempel.
+enum _Kind { inner, ord, op, integral, frac, bin, rel, open, close, punct }
 
 /// [wide]: operator besar dengan batas di atas dan bawahnya.
 typedef _Atom = ({_Kind kind, MathLayout box, bool breakable, bool wide});
@@ -207,7 +208,10 @@ class MathTypesetter {
           g = 4 / 18;
         } else if (p == _Kind.punct) {
           g = 3 / 18;
-        } else if (k == _Kind.op && p != _Kind.open) {
+        } else if ((k == _Kind.op || k == _Kind.integral) && p != _Kind.open) {
+          g = 3 / 18;
+        } else if ((p == _Kind.frac && k != _Kind.close) || (k == _Kind.frac && p != _Kind.open)) {
+          // Celah tipis di kedua sisi pecahan.
           g = 3 / 18;
         } else if (p == _Kind.op && (k == _Kind.ord || k == _Kind.op || (k == _Kind.inner && !tight && atoms[i - 1].wide))) {
           g = 3 / 18;
@@ -226,7 +230,7 @@ class MathTypesetter {
     if (k != _Kind.bin) return k;
     if (i == 0) return _Kind.ord;
     final p = atoms[i - 1].kind;
-    if (p == _Kind.bin || p == _Kind.rel || p == _Kind.open || p == _Kind.punct || p == _Kind.op) return _Kind.ord;
+    if (p == _Kind.bin || p == _Kind.rel || p == _Kind.open || p == _Kind.punct || p == _Kind.op || p == _Kind.integral) return _Kind.ord;
     if (i == atoms.length - 1) return _Kind.ord;
     return k;
   }
@@ -290,7 +294,7 @@ class MathTypesetter {
             }(),
         ];
       case MathFraction():
-        return [ord(_fraction(n, level, cramped))];
+        return [ord(_fraction(n, level, cramped), n.type == 'lin' || n.type == 'skw' ? _Kind.ord : _Kind.frac)];
       case MathScript():
         return [ord(_scripts(n, level, cramped), n.base is MathDelimiter ? _Kind.inner : _Kind.ord)];
       case MathRadical():
@@ -299,7 +303,7 @@ class MathTypesetter {
         final integral = n.sign >= 0x222B && n.sign <= 0x2233;
         return [
           (
-            kind: _Kind.op,
+            kind: integral && (n.sub ?? n.sup) != null && n.stacked != true && _atoms(n.body, level, cramped).isNotEmpty ? _Kind.integral : _Kind.op,
             box: _nary(n, level, cramped),
             breakable: false,
             wide: level == 0 && (n.stacked ?? !integral) && (n.sub != null || n.sup != null),
@@ -643,8 +647,18 @@ class MathTypesetter {
         (a.width + s.width, -down, b.paint),
       ]);
     }
-    final next = level == 0 || (level == 1 && _display) ? 1 : _script(level);
-    final a = _filled(n.top, next, cramped), b = _filled(n.bottom, next, true);
+    // Di rumus yang berdiri sendiri, pecahan di dalam pecahan atau pangkat
+    // tidak mengecil lagi.
+    final next = level == 0 ? 1 : _display && level <= 2 ? level : _script(level);
+    MathLayout part(MathNode node, bool cramped) {
+      final m = _filled(node, next, cramped), bare = node is MathRow && node.items.length == 1 ? node.items.first : node;
+      // Pecahan bertumpuk: garis luarnya sedikit lebih panjang.
+      if (bare is! MathFraction) return m;
+      final side = 0.107 * em;
+      return MathLayout._(m.width + 2 * side, m.ascent, m.descent, [(side, 0, m.paint)]);
+    }
+
+    final a = part(n.top, cramped), b = part(n.bottom, true);
     final bar = n.type != 'noBar';
     final gap = (level == 0 ? 0.127 : _rule) * em, half = _rule * em / 2, axis = _axis * em;
     var up = (level == 0 ? 0.7568 : 0.5859) * em, down = (level == 0 ? 0.6689 : 0.5029) * em;
@@ -742,12 +756,15 @@ class MathTypesetter {
   MathLayout _radical(MathRadical n, int level) {
     final em = _em(level), rule = _rule * em;
     final body = _node(n.body, level, true);
-    var gap = (level == 0 ? 0.1685 : 0.0811) * em;
-    final inside = body.ascent + body.descent;
-    final s = _pick(0x221A, inside + gap + rule, em);
+    var gap = 0.0811 * em;
+    // Isi yang rendah dianggap setinggi 0,6 em.
+    final high = math.max(body.ascent, 0.6 * em), inside = high + body.descent;
+    // Word memilih ukuran tanda dengan celah besar, tetapi memusatkannya
+    // terhadap isi dengan celah kecil.
+    final s = _pick(0x221A, inside + (level == 0 ? 0.1685 * em : gap) + rule, em);
     final tall = (s.top - s.bottom) * em;
     if (tall - rule > inside + gap) gap = (gap + tall - rule - inside) / 2;
-    final top = body.ascent + gap + rule, w = s.advance * em;
+    final top = high + gap + rule, w = s.advance * em;
     // Kait akar berukuran tetap; hanya tiangnya yang memanjang.
     void mark(pw.Context c, double px, double py) {
       final x0 = px + s.left * em, x1 = px + w, y0 = py + top - tall, y1 = py + top;

@@ -96,15 +96,22 @@ void main() {
 
   testWidgets('PDF viewer renders pages lazily', (t) async {
     final pdf = await makePdf('view', 12);
+    int pageImages() => Directory(dir.parent.path).listSync(recursive: true)
+        .where((f) => f.path.contains('view_') && f.path.endsWith('.jpg')).length;
+    final before = pageImages();
     await t.pumpWidget(MaterialApp(home: PdfViewerScreen(path: pdf)));
     for (var i = 0; i < 50 && find.byType(Image).evaluate().isEmpty; i++) {
       await t.pump(const Duration(milliseconds: 200));
     }
     expect(find.byType(Image), findsWidgets);
     expect(find.text('Halaman 1 dari 12'), findsOneWidget);
-    final rendered = Directory(dir.parent.path).listSync(recursive: true)
-        .where((f) => f.path.contains('view_') && f.path.endsWith('.jpg')).length;
-    expect(rendered, lessThan(12), reason: 'viewer tidak boleh menggambar semua halaman sekaligus');
+    expect(pageImages() - before, lessThan(12), reason: 'viewer tidak boleh menggambar semua halaman sekaligus');
+
+    await t.pumpWidget(const SizedBox());
+    for (var i = 0; i < 25 && pageImages() > before; i++) {
+      await t.pump(const Duration(milliseconds: 200));
+    }
+    expect(pageImages(), before, reason: 'gambar halaman harus dibuang setelah penampil ditutup');
   });
 
   testWidgets('PDF password lock, wrong password, unlock; signature stamp', (t) async {

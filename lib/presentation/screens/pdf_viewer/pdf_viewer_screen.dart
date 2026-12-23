@@ -28,6 +28,10 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
   final Set<int> _failed = {};
   final List<int> _queue = [];
   bool _rendering = false;
+
+  /// Halaman yang sedang digambar. Tidak boleh diantrekan lagi: berkasnya
+  /// akan ditulis ulang saat sedang dibaca, dan halamannya gagal tampil.
+  int? _active;
   String? _dir;
   int _session = 0;
   bool _busy = false;
@@ -45,7 +49,18 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
   @override
   void dispose() {
     _controller.dispose();
+    _discard(_dir);
     super.dispose();
+  }
+
+  /// Hapus gambar halaman sementara supaya isi dokumen tidak tertinggal di cache.
+  static Future<void> _discard(String? dir) async {
+    if (dir == null) return;
+    try {
+      await Directory(dir).delete(recursive: true);
+    } on FileSystemException {
+      // Belum sempat dibuat atau sudah dibersihkan sistem.
+    }
   }
 
   Future<void> _pick() async {
@@ -64,10 +79,12 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
       _pages.clear();
       _failed.clear();
       _queue.clear();
+      _active = null;
       _current = 0;
     });
     try {
       final tmp = await getTemporaryDirectory();
+      _discard(_dir);
       _dir = '${tmp.path}/view_${DateTime.now().millisecondsSinceEpoch}';
       final count = await PdfToImageService().pageCount(path);
       if (!mounted || session != _session) return;
@@ -94,7 +111,9 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
   /// Minta halaman [i] beserta tetangganya digambar, satu per satu.
   void _want(int i) {
     for (final p in [i, i + 1, i - 1]) {
-      if (p < 0 || p >= _count || _pages.containsKey(p) || _failed.contains(p) || _queue.contains(p)) continue;
+      if (p < 0 || p >= _count || _pages.containsKey(p) || _failed.contains(p) || _queue.contains(p) || p == _active) {
+        continue;
+      }
       _queue.add(p);
     }
     _pump();
@@ -108,8 +127,10 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
       // Dahulukan halaman yang paling dekat dengan yang sedang dibaca.
       _queue.sort((a, b) => (a - _current).abs().compareTo((b - _current).abs()));
       final i = _queue.removeAt(0);
+      _active = i;
       try {
         final out = await PdfToImageService().render(_path!, _dir!, dpi: 130, quality: 85, from: i, to: i + 1);
+        if (!mounted) _discard(_dir);
         if (!mounted || session != _session) break;
         setState(() => out.isEmpty ? _failed.add(i) : _pages[i] = out.first);
       } catch (_) {
@@ -117,6 +138,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
         setState(() => _failed.add(i));
       }
     }
+    if (session == _session) _active = null;
     _rendering = false;
     // Sesi berganti saat menggambar: lanjutkan antrean sesi baru.
     if (mounted && session != _session && _queue.isNotEmpty) _pump();
@@ -206,26 +228,36 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
     );
   }
 
+  Widget _failedPage(BuildContext context, int i) {
+    final sub = AppColors.textSub(context);
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      Icon(Icons.broken_image_outlined, size: 40, color: sub),
+      const SizedBox(height: AppDimensions.spaceS),
+      Text(context.tr('Halaman ini gagal ditampilkan.', 'This page could not be shown.'),
+          textAlign: TextAlign.center, style: AppTextStyles.body.copyWith(color: sub)),
+      TextButton(
+        onPressed: () async {
+          final old = _pages[i];
+          if (old != null) await FileImage(File(old)).evict();
+          if (!mounted) return;
+          setState(() {
+            _pages.remove(i);
+            _failed.remove(i);
+          });
+          _want(i);
+        },
+        child: Text(context.tr('Coba lagi', 'Try again')),
+      ),
+    ]);
+  }
+
   Widget _pageView(BuildContext context, int i) {
     final file = _pages[i];
-    final sub = AppColors.textSub(context);
     if (file == null) {
       if (!_failed.contains(i)) _want(i);
       return Center(
         child: _failed.contains(i)
-            ? Column(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.broken_image_outlined, size: 40, color: sub),
-                const SizedBox(height: AppDimensions.spaceS),
-                Text(context.tr('Halaman ini gagal ditampilkan.', 'This page could not be shown.'),
-                    textAlign: TextAlign.center, style: AppTextStyles.body.copyWith(color: sub)),
-                TextButton(
-                  onPressed: () {
-                    setState(() => _failed.remove(i));
-                    _want(i);
-                  },
-                  child: Text(context.tr('Coba lagi', 'Try again')),
-                ),
-              ])
+            ? _failedPage(context, i)
             : const CircularProgressIndicator(),
       );
     }
@@ -238,7 +270,11 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
             decoration: BoxDecoration(boxShadow: [
               BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 8),
             ]),
-            child: Image.file(File(file), semanticLabel: context.tr('Halaman ${i + 1}', 'Page ${i + 1}')),
+            child: Image.file(
+              File(file),
+              semanticLabel: context.tr('Halaman ${i + 1}', 'Page ${i + 1}'),
+              errorBuilder: (context, _, __) => _failedPage(context, i),
+            ),
           ),
         ),
       ),

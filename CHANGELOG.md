@@ -3,6 +3,14 @@
 Semua perubahan Nih Kompress per versi. Detail lengkap tiap rilis ada di `docs/releases/`.
 Di aplikasi: Pengaturan → Riwayat Versi.
 
+## v1.4.3
+Scan lebih utuh.
+- Scan Dokumen: kertas yang sebagian terkena bayangan kini terambil utuh, tidak lagi terpotong di batas bayangan.
+- Scan Dokumen: kertas dan kemasan berwarna, juga yang diletakkan di atas alas yang ramai, kini lebih mudah dikenali tepinya.
+- Scan Dokumen: bila tepi kertas tidak terbaca dengan jelas, foto dipakai utuh supaya tidak ada tulisan yang hilang. Tepinya tetap bisa Anda atur sendiri.
+- Kamera scan kini menunggu sampai seluruh kertas terlihat sebelum menjepret otomatis.
+- Lihat PDF: halaman tidak lagi kadang gagal tampil saat dokumen dibuka.
+
 ## v1.4.2
 Word ke PDF lebih rapi.
 - Rumus bertingkat, akar yang tinggi, integral, dan pecahan di dalam pangkat kini diletakkan lebih tepat seperti di Word.

@@ -9,7 +9,7 @@ extension _MathParser on DocxParser {
     final run = e.descendantElements.where((d) => d.name.local == 'r').firstOrNull;
     final props = base.copy();
     final rPr = _kids(run, 'rPr').where((p) => p.name.prefix != 'm').firstOrNull;
-    props.apply(rPr, _themeFonts);
+    props.apply(rPr, this);
     props.font = 'Cambria Math';
     return DocxMath(_mathRow(e), props.toStyle(), display: display, align: align);
   }

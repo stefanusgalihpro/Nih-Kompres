@@ -9,6 +9,16 @@ import 'custom_app_bar.dart';
 /// Catatan per versi. Versi terbaru di atas. Tambah entri tiap rilis.
 const List<({String version, String title, List<String> items})> kChangelog = [
   (
+    version: '1.4.2',
+    title: 'Word ke PDF lebih rapi',
+    items: [
+      'Rumus bertingkat, akar yang tinggi, integral, dan pecahan di dalam pangkat kini diletakkan lebih tepat seperti di Word.',
+      'Huruf bergaris luar, berbayang, timbul, dan berwarna isi khusus dari Word kini ikut tampil.',
+      'Teks di samping simbol centang, bintang, dan kotak kini selebar aslinya di Word.',
+      'Layar Word ke PDF kini mengingatkan Anda untuk memeriksa hasil sebelum digunakan.',
+    ],
+  ),
+  (
     version: '1.4.1',
     title: 'Word ke PDF lebih lengkap',
     items: [

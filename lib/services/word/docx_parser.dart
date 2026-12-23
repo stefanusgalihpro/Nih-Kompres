@@ -277,7 +277,7 @@ class DocxParser {
     if (every < 1) return null;
     final r = _defRun.copy();
     for (final s in [..._chain(_defParaStyle), ..._chain('LineNumber')]) {
-      r.apply(s.rPr, _themeFonts);
+      r.apply(s.rPr, this);
     }
     return DocxLineNumbers(
       every: every,
@@ -439,7 +439,7 @@ class DocxParser {
     final styles = _xml('word/styles.xml');
     if (styles == null) return;
     final defaults = _child(styles, 'docDefaults');
-    _defRun = _RunProps()..apply(_child(_child(defaults, 'rPrDefault'), 'rPr'), _themeFonts);
+    _defRun = _RunProps()..apply(_child(_child(defaults, 'rPrDefault'), 'rPr'), this);
     _defPara = _ParaProps()..apply(_child(_child(defaults, 'pPrDefault'), 'pPr'));
     for (final s in _kids(styles, 'style')) {
       final id = _attr(s, 'styleId');
@@ -593,7 +593,7 @@ class DocxParser {
           if (sect == null &&
               e.descendantElements.any((d) => d.name.local == 'vanish') &&
               paras.every((b) => b is DocxParagraph && b.inlines.isEmpty) &&
-              (_paraRunBase(e, tableStyle)..apply(_child(_child(e, 'pPr'), 'rPr'), _themeFonts)).hidden) {
+              (_paraRunBase(e, tableStyle)..apply(_child(_child(e, 'pPr'), 'rPr'), this)).hidden) {
             continue;
           }
           // Paragraf kosong yang hanya memuat pemisah bagian tidak tampil di Word.
@@ -703,11 +703,11 @@ class DocxParser {
     final r = _defRun.copy();
     if (_boxColor != null) r.color = _boxColor;
     for (final s in _chain(tableStyle)) {
-      r.apply(s.rPr, _themeFonts);
+      r.apply(s.rPr, this);
     }
     final styleId = _attr(_child(_child(p, 'pPr'), 'pStyle'), 'val') ?? _defParaStyle;
     for (final s in _chain(styleId)) {
-      r.apply(s.rPr, _themeFonts);
+      r.apply(s.rPr, this);
     }
     return r;
   }
@@ -733,12 +733,12 @@ class DocxParser {
         labelImage = lvl.picture == null ? null : _bulletImages[lvl.picture];
         labelSymbol = labelImage == null && lvl.format == 'bullet' && lvl.symbolFont.contains('symbol');
         // Nomor mengikuti gaya tanda paragraf, lalu gaya tingkatnya.
-        final r = base.copy()..apply(_child(_child(p, 'pPr'), 'rPr'), _themeFonts);
+        final r = base.copy()..apply(_child(_child(p, 'pPr'), 'rPr'), this);
         r
           ..underline = false
           ..hidden = false
           ..vertical = 0
-          ..apply(lvl.rPr, _themeFonts);
+          ..apply(lvl.rPr, this);
         labelStyle = r.toStyle();
       }
     }
@@ -901,9 +901,9 @@ class DocxParser {
     final props = base.copy();
     final rStyle = _attr(_child(rPr, 'rStyle'), 'val');
     for (final s in _chain(rStyle)) {
-      props.apply(s.rPr, _themeFonts);
+      props.apply(s.rPr, this);
     }
-    props.apply(rPr, _themeFonts);
+    props.apply(rPr, this);
     return props;
   }
 
@@ -1239,6 +1239,10 @@ class _RunProps {
   String? underlineKind;
   DocxBorder? border;
   double raise = 0, stretch = 1;
+  /// Garis luar gaya lama, efek lama, lalu garis luar dan isi gaya baru.
+  bool hollow = false, filled = true;
+  String? effect;
+  (int, double)? outline;
   /// Warna latar (shading) teks; stabilo menang atasnya.
   int? shade;
   double size = 10;
@@ -1260,6 +1264,10 @@ class _RunProps {
     ..border = border
     ..raise = raise
     ..stretch = stretch
+    ..hollow = hollow
+    ..filled = filled
+    ..effect = effect
+    ..outline = outline
     ..shade = shade
     ..bold = bold
     ..italic = italic
@@ -1272,7 +1280,7 @@ class _RunProps {
     ..font = font
     ..vertical = vertical;
 
-  void apply(XmlElement? rPr, Map<String, String> theme) {
+  void apply(XmlElement? rPr, DocxParser parser) {
     if (rPr == null) return;
     for (final e in rPr.childElements) {
       switch (e.name.local) {
@@ -1308,6 +1316,23 @@ class _RunProps {
           caps = DocxParser._on(e);
         case 'smallCaps':
           smallCaps = DocxParser._on(e);
+        case 'outline':
+          hollow = DocxParser._on(e);
+        case 'shadow' || 'emboss' || 'imprint' when e.name.namespaceUri?.contains('2010') != true:
+          final name = e.name.local;
+          if (DocxParser._on(e)) {
+            effect = name;
+          } else if (effect == name) {
+            effect = null;
+          }
+        case 'textOutline':
+          final tone = parser._tone(DocxParser._child(e, 'solidFill'));
+          outline = tone == null ? null : (tone.$1, math.max(0.14, (DocxParser._num(e, 'w') ?? 0) / 12700));
+        case 'textFill':
+          filled = DocxParser._child(e, 'noFill') == null;
+          final tone = parser._tone(DocxParser._child(e, 'solidFill')) ??
+              parser._tone(DocxParser._child(DocxParser._child(e, 'gradFill'), 'gsLst')?.childElements.firstOrNull);
+          if (tone != null) color = tone.$1;
         case 'vanish':
           hidden = DocxParser._on(e);
         case 'position':
@@ -1336,7 +1361,7 @@ class _RunProps {
           if (direct != null) {
             font = direct;
           } else if (themed != null) {
-            font = theme[themed.startsWith('major') ? 'major' : 'minor'] ?? font;
+            font = parser._themeFonts[themed.startsWith('major') ? 'major' : 'minor'] ?? font;
           }
       }
     }
@@ -1393,6 +1418,9 @@ class _RunProps {
       border: border,
       raise: raise,
       stretch: stretch,
+      effect: effect,
+      outline: outline ?? (hollow ? (color ?? 0xFF000000, 0.35) : null),
+      filled: filled && !hollow,
     );
   }
 }

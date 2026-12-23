@@ -167,13 +167,15 @@ class _WordToPdfScreenState extends State<WordToPdfScreen> {
               Expanded(
                 child: Text(
                   context.tr(
-                      'Baris dan halaman terpotong sama seperti di Word, termasuk tabel, kolom, catatan kaki, rumus matematika, grafik, SmartArt, WordArt, dan tanda air.',
-                      'Lines and pages break just like in Word, including tables, columns, footnotes, math equations, charts, SmartArt, WordArt, and watermarks.'),
+                      'Susunan baris dan halaman mengikuti Word, termasuk tabel, kolom, catatan kaki, rumus matematika, grafik, SmartArt, WordArt, dan tanda air.',
+                      'Lines and pages follow Word, including tables, columns, footnotes, math equations, charts, SmartArt, WordArt, and watermarks.'),
                   style: context.text.bodySmall.copyWith(color: subColor),
                 ),
               ),
             ],
           ),
+          const SizedBox(height: AppDimensions.spaceM),
+          const _ReviewNotice(),
           const SizedBox(height: AppDimensions.spaceL),
           FilledButton.icon(
             onPressed: _path != null && !_busy ? _convert : null,
@@ -211,6 +213,44 @@ class _WordToPdfScreenState extends State<WordToPdfScreen> {
             ),
           ],
           const SizedBox(height: AppDimensions.spaceL),
+        ],
+      ),
+    );
+  }
+}
+
+/// Pengingat bahwa hasil konversi perlu diperiksa sebelum dipakai.
+class _ReviewNotice extends StatelessWidget {
+  const _ReviewNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    final textColor = AppColors.textPrimary(context);
+    return RoundedCard(
+      padding: const EdgeInsets.all(AppDimensions.spaceM),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.fact_check_outlined, size: AppDimensions.iconM, color: textColor),
+          const SizedBox(width: AppDimensions.spaceM),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  context.tr('Periksa hasil sebelum digunakan', 'Review the result before using it'),
+                  style: context.text.title.copyWith(fontSize: 14.0, color: textColor),
+                ),
+                const SizedBox(height: AppDimensions.spaceXS),
+                Text(
+                  context.tr(
+                      'Sebagian dokumen mungkin tampil sedikit berbeda dari aslinya, terutama yang memakai font khusus, rumus panjang, atau tata letak rumit. Fitur ini terus kami sempurnakan.',
+                      'Some documents may look slightly different from the original, especially those with custom fonts, long equations, or complex layouts. We are still improving this feature.'),
+                  style: context.text.bodySmall.copyWith(color: AppColors.textSub(context)),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );

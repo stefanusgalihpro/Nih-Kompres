@@ -322,6 +322,24 @@ void main() {
     expect(fn.footnoteSeparator, isNotNull);
   });
 
+  test('Efek huruf Word: garis luar, bayangan, timbul, dan warna isi', () {
+    final styles = {
+      for (final p in DocxParser.parse(File('test/fixtures/efek.docx').readAsBytesSync()).blocks.whereType<DocxParagraph>())
+        for (final t in p.inlines.whereType<DocxText>()) t.text.trim(): t.style,
+    };
+    expect(styles['outline']!.filled, isFalse);
+    expect(styles['outline']!.outline, isNotNull);
+    expect(styles['shadow']!.effect, 'shadow');
+    expect(styles['emboss']!.effect, 'emboss');
+    expect(styles['imprint']!.effect, 'imprint');
+    expect(styles['garis tipis']!.outline, (0xFFFF0000, 0.75));
+    expect(styles['garis tipis']!.filled, isTrue);
+    expect(styles['tanpa isi']!.filled, isFalse);
+    expect(styles['isi saja']!.color, 0xFFFFC000);
+    expect(styles['biasa']!.effect, isNull);
+    expect(styles['biasa']!.outline, isNull);
+  });
+
   DocxDocument fixture(String name) => DocxParser.parse(File('test/fixtures/$name.docx').readAsBytesSync());
   List<DocxAnchor> anchorsOf(DocxDocument d) =>
       _paras(d).expand((p) => p.inlines.whereType<DocxAnchor>()).toList();

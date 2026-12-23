@@ -109,6 +109,17 @@ class TextDecoration {
   }
 }
 
+/// Nih Kompress: satu lapis huruf untuk efek garis luar, bayangan, dan
+/// timbul. Lapis dengan [stroke] digambar sebagai garis setebal itu.
+@immutable
+class TextLayer {
+  const TextLayer(this.color, {this.dx = 0, this.dy = 0, this.stroke});
+
+  final PdfColor color;
+  final double dx, dy;
+  final double? stroke;
+}
+
 @immutable
 class TextStyle {
   const TextStyle({
@@ -133,6 +144,7 @@ class TextStyle {
     this.decorationStyle,
     this.decorationThickness,
     this.renderingMode,
+    this.layers,
   }) : assert(inherit || color != null),
        assert(inherit || fontNormal != null),
        assert(inherit || fontBold != null),
@@ -243,6 +255,9 @@ class TextStyle {
 
   final PdfTextRenderingMode? renderingMode;
 
+  /// Nih Kompress: bila diisi, menggantikan huruf biasa.
+  final List<TextLayer>? layers;
+
   TextStyle copyWith({
     PdfColor? color,
     Font? font,
@@ -264,8 +279,10 @@ class TextStyle {
     TextDecorationStyle? decorationStyle,
     double? decorationThickness,
     PdfTextRenderingMode? renderingMode,
+    List<TextLayer>? layers,
   }) {
     return TextStyle(
+      layers: layers ?? this.layers,
       inherit: inherit,
       color: color ?? this.color,
       font: font ?? this.font,
@@ -379,6 +396,7 @@ class TextStyle {
       decorationStyle: other.decorationStyle,
       decorationThickness: other.decorationThickness,
       renderingMode: other.renderingMode,
+      layers: other.layers,
     );
   }
 

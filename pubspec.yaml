@@ -1,7 +1,7 @@
 name: nih_kompress
 description: "Nih Kompress - Premium Minimalist Android App for Image & PDF Compression and Conversion"
 publish_to: "none"
-version: 1.4.0+8
+version: 1.4.1+9
 
 environment:
   sdk: ">=3.0.0 <4.0.0"
@@ -31,6 +31,11 @@ dependencies:
   package_info_plus: ^10.2.2
   flutter_svg: ^2.6.0
   crypto: ^3.0.8
+
+# Salinan paket pdf dengan perapatan spasi ala Word (lihat THIRD_PARTY.md).
+dependency_overrides:
+  pdf:
+    path: third_party/pdf
 
 dev_dependencies:
   integration_test:

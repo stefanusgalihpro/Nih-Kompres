@@ -86,7 +86,8 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
     Isolate.run(() => detectFromLuma(bytes, w, h, stride, rotation)).then((c) {
       if (!mounted) return;
       final prev = _corners;
-      final found = !c.isFull;
+      // Kertas yang masih keluar bingkai tidak dijepret otomatis: tulisannya bisa terpotong.
+      final found = !c.isFull && !c.touchesFrame;
       _stable = found && prev != null && !prev.isFull && _moved(prev, c) < 0.025 ? _stable + 1 : 0;
       setState(() => _corners = c);
       if (_auto && _stable >= 3) _capture();
@@ -202,6 +203,8 @@ class _LiveScanScreenState extends State<LiveScanScreen> with WidgetsBindingObse
               child: Text(
                 _corners == null || _corners!.isFull
                     ? context.tr('Arahkan kamera ke kertas, taruh di permukaan gelap', 'Point the camera at the paper, on a dark surface')
+                    : _corners!.touchesFrame
+                        ? context.tr('Mundurkan kamera sampai seluruh kertas terlihat', 'Move back until the whole page is visible')
                     : _auto
                         ? context.tr('Tahan sebentar…', 'Hold still…')
                         : context.tr('Kertas terdeteksi, tekan tombol untuk jepret', 'Paper detected. Tap the button to capture'),

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
@@ -54,5 +55,22 @@ void main() {
     final ink = out.getPixel(200, 145);
     expect(ink.r, lessThan(90), reason: 'tinta tetap gelap');
     expect(ink.b, greaterThan(ink.r), reason: 'warna tinta tetap biru');
+  });
+
+  test('Ajaib menjaga bidang berwarna dan meja gelap, hanya kertas yang diputihkan', () {
+    final im = img.Image(width: 640, height: 800);
+    img.fill(im, color: img.ColorRgb8(18, 16, 17));
+    img.fillRect(im, x1: 40, y1: 40, x2: 600, y2: 640, color: img.ColorRgb8(30, 75, 45));
+    img.fillRect(im, x1: 180, y1: 160, x2: 460, y2: 520, color: img.ColorRgb8(205, 200, 185));
+    final out = ScanPageProcessor.magicClean(im);
+    final paper = out.getPixel(320, 340);
+    expect(math.min(paper.r, paper.b), greaterThan(240), reason: 'kertas putih');
+    // Hijau dekat kertas dan jauh dari kertas harus sama, bukan belang.
+    final near = out.getPixel(165, 340), far = out.getPixel(60, 60);
+    expect((near.g - far.g).abs(), lessThan(20));
+    expect(far.g, inInclusiveRange(50, 140), reason: 'tetap hijau tua');
+    expect(far.g, greaterThan(far.r + 25));
+    final desk = out.getPixel(320, 760);
+    expect(math.max(desk.r, desk.g), lessThan(40), reason: 'meja hitam tetap gelap');
   });
 }

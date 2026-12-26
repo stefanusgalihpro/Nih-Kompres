@@ -51,7 +51,8 @@ class DocumentCorners {
 /// Bidangnya harus benar-benar segi empat. Bila tidak (misalnya terbelah
 /// bayangan), dicoba ambang lebih rendah supaya bagian yang teduh ikut.
 /// Hasilnya hanya dipakai bila keempat sisinya tepi yang nyata; bila tidak,
-/// kertas dicari dari garis tepinya ([PaperLineFinder]). Bila tetap
+/// kertas dicari dari garis tepinya ([PaperLineFinder]). Kartu atau label
+/// yang bentuknya tidak persegi dicari dari latarnya. Bila tetap
 /// meragukan, kembali ke seluruh foto: lebih baik tidak dipotong daripada
 /// tulisan hilang, dan pengguna bisa menggeser sudutnya sendiri.
 abstract final class DocumentEdgeDetector {
@@ -95,9 +96,16 @@ abstract final class DocumentEdgeDetector {
       if (s.min >= 0.6 && s.mean >= 0.75) return byLight;
     }
     final byLines = finder.find();
-    if (byLines == null) return DocumentCorners.full;
+    final outline = finder.outline();
+    // Garis lemah yang memotong bendanya berarti bentuknya bukan segi empat.
+    bool wrong(List<math.Point<double>> q) =>
+        finder.support(q).mean < 0.6 && outline!.isCutBy(q, math.max(w, h) * 0.02);
+    final quad = outline != null && (byLines == null || wrong(byLines))
+        ? outline.box()
+        : byLines;
+    if (quad == null) return DocumentCorners.full;
     return DocumentCorners([
-      for (final p in byLines) math.Point((p.x / (w - 1)).clamp(0.0, 1.0), (p.y / (h - 1)).clamp(0.0, 1.0)),
+      for (final p in quad) math.Point((p.x / (w - 1)).clamp(0.0, 1.0), (p.y / (h - 1)).clamp(0.0, 1.0)),
     ]);
   }
 

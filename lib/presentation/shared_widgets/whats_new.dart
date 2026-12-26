@@ -9,6 +9,15 @@ import 'custom_app_bar.dart';
 /// Catatan per versi. Versi terbaru di atas. Tambah entri tiap rilis.
 const List<({String version, String title, List<String> items})> kChangelog = [
   (
+    version: '1.4.4',
+    title: 'Warna scan lebih alami',
+    items: [
+      'Filter Ajaib: warna gambar dan bidang gelap kini tetap seperti aslinya. Kertasnya saja yang diputihkan, sehingga belang dan bintik jauh berkurang.',
+      'Dokumen B&W: meja atau latar yang gelap tidak lagi berubah menjadi putih berbintik.',
+      'Scan Dokumen: kartu, label, dan kemasan yang bentuknya tidak persegi kini lebih sering dikenali tepinya.',
+    ],
+  ),
+  (
     version: '1.4.3',
     title: 'Scan lebih utuh',
     items: [

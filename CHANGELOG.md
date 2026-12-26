@@ -3,6 +3,12 @@
 Semua perubahan Nih Kompress per versi. Detail lengkap tiap rilis ada di `docs/releases/`.
 Di aplikasi: Pengaturan → Riwayat Versi.
 
+## v1.4.4
+Warna scan lebih alami.
+- Filter Ajaib: warna gambar dan bidang gelap kini tetap seperti aslinya. Kertasnya saja yang diputihkan, sehingga belang dan bintik jauh berkurang.
+- Dokumen B&W: meja atau latar yang gelap tidak lagi berubah menjadi putih berbintik.
+- Scan Dokumen: kartu, label, dan kemasan yang bentuknya tidak persegi kini lebih sering dikenali tepinya.
+
 ## v1.4.3
 Scan lebih utuh.
 - Scan Dokumen: kertas yang sebagian terkena bayangan kini terambil utuh, tidak lagi terpotong di batas bayangan.

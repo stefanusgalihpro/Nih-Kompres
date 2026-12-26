@@ -135,6 +135,38 @@ void main() {
     expect(DocumentEdgeDetector.detectImage(photo).isFull, isTrue);
   });
 
+  /// Label dengan bahu bertingkat dan sudut terpotong, tidak persegi.
+  img.Image label(img.Color back, {bool lightPrint = true}) {
+    final photo = img.Image(width: 480, height: 640);
+    img.fill(photo, color: back);
+    img.fillPolygon(photo, vertices: [
+      img.Point(110, 170), img.Point(150, 130), img.Point(190, 120), img.Point(230, 80), //
+      img.Point(270, 80), img.Point(370, 170), img.Point(370, 540), img.Point(340, 560),
+      img.Point(140, 560), img.Point(110, 540),
+    ], color: img.ColorRgb8(30, 80, 50));
+    if (lightPrint) {
+      img.fillCircle(photo, x: 240, y: 330, radius: 95, color: img.ColorRgb8(225, 220, 205));
+    }
+    return photo;
+  }
+
+  test('label yang tidak persegi: seluruh bendanya terambil', () {
+    for (final back in [img.ColorRgb8(70, 52, 40), img.ColorRgb8(170, 130, 95), img.ColorRgb8(60, 85, 130)]) {
+      final found = DocumentEdgeDetector.detectImage(label(back));
+      expect(found.isFull, isFalse, reason: '$back');
+      final x = [for (final p in found.points) p.x * 479], y = [for (final p in found.points) p.y * 639];
+      expect(x.reduce(math.min), inInclusiveRange(80, 114));
+      expect(x.reduce(math.max), inInclusiveRange(366, 400));
+      expect(y.reduce(math.min), inInclusiveRange(50, 84));
+      expect(y.reduce(math.max), inInclusiveRange(556, 590));
+    }
+  });
+
+  test('gambar gelap di halaman putih: halamannya tidak dipotong', () {
+    final page = label(img.ColorRgb8(236, 234, 228), lightPrint: false);
+    expect(DocumentEdgeDetector.detectImage(page).isFull, isTrue);
+  });
+
   test('foto aslinya tidak ikut diubah saat mencari tepi', () {
     final photo = img.Image(width: 200, height: 150);
     img.fill(photo, color: img.ColorRgb8(200, 60, 40));

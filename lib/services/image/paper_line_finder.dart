@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:image/image.dart' as img;
+import 'object_outline.dart';
 
 /// Mencari kertas dari garis tepinya, bukan dari terangnya.
 ///
@@ -21,7 +22,10 @@ class PaperLineFinder {
   /// Tepi yang cukup jelas untuk ikut menentukan letak garis.
   final Uint8List _strong;
 
-  PaperLineFinder._(this.w, this.h, this._nx, this._ny, this._strong, this._planes);
+  /// Kuat perubahan di tiap piksel.
+  final Float32List _mag;
+
+  PaperLineFinder._(this.w, this.h, this._nx, this._ny, this._strong, this._planes, this._mag);
 
   /// Tepi samar (sebagian dari batas jelas) tetap dihitung saat menilai sisi.
   static const double _faint = 0.5;
@@ -81,8 +85,11 @@ class PaperLineFinder {
         if (m >= limit) strong[i] = 1;
       }
     }
-    return PaperLineFinder._(w, h, nx, ny, strong, planes);
+    return PaperLineFinder._(w, h, nx, ny, strong, planes, mag);
   }
+
+  /// Benda utuh di tengah foto, bila latarnya terlihat di sekelilingnya.
+  ObjectOutline? outline() => ObjectOutline.find(_mag, _planes[0], _planes[1], w, h);
 
   /// Bagian sisi a-b (0..1) yang benar-benar menempel pada garis tepi.
   double sideSupport(math.Point<double> a, math.Point<double> b) {

@@ -92,8 +92,9 @@ abstract final class DocumentEdgeDetector {
     // Bidang terang hanya dipercaya bila keempat sisinya memang tepi yang nyata.
     final finder = PaperLineFinder(small);
     if (byLight != null) {
-      final s = finder.support([for (final p in byLight.points) math.Point(p.x * (w - 1), p.y * (h - 1))]);
-      if (s.min >= 0.6 && s.mean >= 0.75) return byLight;
+      final q = [for (final p in byLight.points) math.Point(p.x * (w - 1), p.y * (h - 1))];
+      final s = finder.support(q);
+      if (s.min >= 0.6 && s.mean >= 0.75 && !finder.cutsSurface(q)) return byLight;
     }
     final byLines = finder.find();
     final outline = finder.outline();

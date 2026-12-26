@@ -1,7 +1,7 @@
 name: nih_kompress
 description: "Nih Kompress - Premium Minimalist Android App for Image & PDF Compression and Conversion"
 publish_to: "none"
-version: 1.4.4+12
+version: 1.4.5+13
 
 environment:
   sdk: ">=3.0.0 <4.0.0"

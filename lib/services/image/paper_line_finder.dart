@@ -37,6 +37,7 @@ class PaperLineFinder {
   static const double _sure = 0.75;
   static const double _margin = 0.03;
   static const int _linesPerAxis = 30;
+  static const int _maxTries = 200;
 
   /// [small] adalah foto yang sudah diperkecil.
   factory PaperLineFinder(img.Image small) {
@@ -86,6 +87,80 @@ class PaperLineFinder {
       }
     }
     return PaperLineFinder._(w, h, nx, ny, strong, planes, mag);
+  }
+
+  /// Nomor bidang rata tiap piksel: piksel bertetangga tanpa tepi di
+  /// antaranya bernomor sama. 0 berarti tepi.
+  late final Int32List _surfaces = _labelSurfaces();
+
+  /// Perubahan sekecil ini belum memisahkan dua permukaan.
+  static const double _seam = 0.3;
+
+  /// Bidang sekecil ini (terhadap foto) terlalu kecil untuk dijadikan bukti.
+  static const double _minSurface = 0.02;
+
+  /// Selisih warna yang masih wajar untuk satu lembar kertas.
+  static const double _sameTint = 0.04;
+
+  Int32List _labelSurfaces() {
+    final label = Int32List(w * h);
+    var next = 0;
+    final stack = <int>[];
+    void visit(int i) {
+      if (label[i] == 0 && _mag[i] < _seam) {
+        label[i] = next;
+        stack.add(i);
+      }
+    }
+
+    for (var y = 1; y < h - 1; y++) {
+      for (var x = 1; x < w - 1; x++) {
+        if (label[y * w + x] != 0 || _mag[y * w + x] >= _seam) continue;
+        next++;
+        visit(y * w + x);
+        while (stack.isNotEmpty) {
+          final i = stack.removeLast();
+          final cx = i % w, cy = i ~/ w;
+          if (cx > 1) visit(i - 1);
+          if (cx < w - 2) visit(i + 1);
+          if (cy > 1) visit(i - w);
+          if (cy < h - 2) visit(i + w);
+        }
+      }
+    }
+    return label;
+  }
+
+  /// True bila kertas di dalam [q] masih menyambung ke luar tanpa terputus
+  /// tepi. Contohnya garis yang jatuh di pinggir gambar pada kertas itu,
+  /// padahal pinggiran putihnya masih berlanjut di samping gambar.
+  bool cutsSurface(List<math.Point<double>> q) {
+    final slack = math.max(w, h) * 0.02;
+    final inside = <int, _Patch>{}, outside = <int, _Patch>{};
+    // Cukup satu dari sembilan piksel; yang dicari bidang yang luas.
+    for (var y = 1; y < h - 1; y += 3) {
+      for (var x = 1; x < w - 1; x += 3) {
+        final at = y * w + x;
+        final id = _surfaces[at];
+        if (id == 0) continue;
+        var depth = double.infinity;
+        for (var i = 0; i < 4; i++) {
+          final a = q[i], b = q[(i + 1) % 4];
+          final d = ((b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x)) / math.max(a.distanceTo(b), 1);
+          if (d < depth) depth = d;
+        }
+        if (depth > slack) {
+          (inside[id] ??= _Patch()).add(_planes, at);
+        } else if (depth < -slack) {
+          (outside[id] ??= _Patch()).add(_planes, at);
+        }
+      }
+    }
+    final enough = w * h * _minSurface / 9;
+    return inside.entries.any((e) {
+      final other = outside[e.key];
+      return other != null && e.value.count > enough && other.count > enough && e.value.tintGap(other) < _sameTint;
+    });
   }
 
   /// Benda utuh di tengah foto, bila latarnya terlihat di sekelilingnya.
@@ -151,8 +226,7 @@ class PaperLineFinder {
   List<math.Point<double>>? find() {
     final (rows, cols) = _lines();
     final rowHits = [for (final l in rows) _profile(l)], colHits = [for (final l in cols) _profile(l)];
-    List<int>? best;
-    var bestScore = 0.0;
+    final found = <({double score, List<int> pick, List<math.Point<double>> quad})>[];
     for (var a = 0; a < rows.length; a++) {
       for (var b = 0; b < rows.length; b++) {
         if (rows[a].mid(w, h) >= rows[b].mid(w, h)) continue;
@@ -168,21 +242,31 @@ class PaperLineFinder {
             final area = _areaIfSane(q);
             if (area < _minArea) continue;
             final weight = math.pow(area, 0.5).toDouble();
-            if (weight <= bestScore) continue;
             final top = _part(rowHits[a], q[0].x, q[1].x), bottom = _part(rowHits[b], q[3].x, q[2].x);
             final left = _part(colHits[c], q[0].y, q[3].y), right = _part(colHits[d], q[1].y, q[2].y);
             final low = math.min(math.min(top, bottom), math.min(left, right));
             final mean = (top + bottom + left + right) / 4;
             if (low < _minSide || mean < _minMean) continue;
             final score = weight * (mean + low) / 2;
-            if (score > bestScore) {
-              if (!_enclosesPaper(q)) continue;
-              bestScore = score;
-              best = [a, b, c, d];
-            }
+            found.add((score: score, pick: [a, b, c, d], quad: q));
           }
         }
       }
+    }
+    // Dari nilai tertinggi: yang pertama memuat kertas utuh yang dipakai.
+    found.sort((a, b) => b.score.compareTo(a.score));
+    final tooSmall = <List<math.Point<double>>>[];
+    List<int>? best;
+    for (final f in found.take(_maxTries)) {
+      // Bagian dari bidang yang sudah terbukti memotong kertas pasti juga memotong.
+      if (tooSmall.any((q) => _within(f.quad, q))) continue;
+      if (!_enclosesPaper(f.quad)) continue;
+      if (cutsSurface(f.quad)) {
+        tooSmall.add(f.quad);
+        continue;
+      }
+      best = f.pick;
+      break;
     }
     if (best == null) return null;
 
@@ -219,6 +303,16 @@ class PaperLineFinder {
       math.Point(q[2].x + east, q[2].y + down),
       math.Point(q[3].x - west, q[3].y + down),
     ];
+  }
+
+  /// True bila [q] seluruhnya berada di dalam [outer], dengan sedikit kelonggaran.
+  static bool _within(List<math.Point<double>> q, List<math.Point<double>> outer) {
+    for (var i = 0; i < 4; i++) {
+      final a = outer[i], b = outer[(i + 1) % 4];
+      final len = math.max(a.distanceTo(b), 1);
+      if (q.any((p) => ((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)) / len < -3)) return false;
+    }
+    return true;
   }
 
   /// Membedakan kertas dari tabel atau gambar yang tercetak di dalamnya.
@@ -325,6 +419,22 @@ class PaperLineFinder {
 
     return (strongest((t) => t > 50 && t < 130), strongest((t) => t < 40 || t > 140));
   }
+}
+
+/// Sebagian dari satu permukaan: jumlah piksel dan warna rata-ratanya.
+class _Patch {
+  int count = 0;
+  double _a = 0;
+  double _b = 0;
+
+  void add(List<Float32List> planes, int i) {
+    count++;
+    _a += planes[1][i];
+    _b += planes[2][i];
+  }
+
+  double tintGap(_Patch o) =>
+      math.max((_a / count - o._a / o.count).abs(), (_b / count - o._b / o.count).abs());
 }
 
 /// Garis x*c + y*s = r.

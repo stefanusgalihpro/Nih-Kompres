@@ -9,6 +9,14 @@ import 'custom_app_bar.dart';
 /// Catatan per versi. Versi terbaru di atas. Tambah entri tiap rilis.
 const List<({String version, String title, List<String> items})> kChangelog = [
   (
+    version: '1.4.5',
+    title: 'Kertas bergambar terambil utuh',
+    items: [
+      'Scan Dokumen: kertas yang berisi beberapa gambar, seperti lembar hasil USG, kini terambil sampai bawah dan tidak lagi berhenti di pinggir salah satu gambar.',
+      'Scan Dokumen: halaman yang memenuhi foto kini lebih jarang terpotong di tabel atau gambarnya.',
+    ],
+  ),
+  (
     version: '1.4.4',
     title: 'Warna scan lebih alami',
     items: [

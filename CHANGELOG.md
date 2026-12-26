@@ -3,6 +3,11 @@
 Semua perubahan Nih Kompress per versi. Detail lengkap tiap rilis ada di `docs/releases/`.
 Di aplikasi: Pengaturan → Riwayat Versi.
 
+## v1.4.5
+Kertas bergambar terambil utuh.
+- Scan Dokumen: kertas yang berisi beberapa gambar, seperti lembar hasil USG, kini terambil sampai bawah dan tidak lagi berhenti di pinggir salah satu gambar.
+- Scan Dokumen: halaman yang memenuhi foto kini lebih jarang terpotong di tabel atau gambarnya.
+
 ## v1.4.4
 Warna scan lebih alami.
 - Filter Ajaib: warna gambar dan bidang gelap kini tetap seperti aslinya. Kertasnya saja yang diputihkan, sehingga belang dan bintik jauh berkurang.

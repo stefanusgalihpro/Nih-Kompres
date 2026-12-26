@@ -167,6 +167,29 @@ void main() {
     expect(DocumentEdgeDetector.detectImage(page).isFull, isTrue);
   });
 
+  test('kertas selebar foto berisi beberapa gambar: tidak berhenti di pinggir gambar', () {
+    for (final pictures in [2, 3]) {
+      for (final ink in [img.ColorRgb8(14, 14, 16), img.ColorRgb8(60, 95, 160)]) {
+        final photo = img.Image(width: 360, height: 480);
+        img.fill(photo, color: img.ColorRgb8(52, 74, 60));
+        img.fillRect(photo, x1: 0, y1: 4, x2: 359, y2: 470, color: img.ColorRgb8(236, 235, 232));
+        final step = 460 ~/ pictures;
+        for (var k = 0; k < pictures; k++) {
+          final y = 20 + k * step;
+          img.fillRect(photo, x1: 16, y1: y, x2: 343, y2: y + step * 8 ~/ 10, color: ink);
+          img.fillCircle(photo, x: 180, y: y + step * 4 ~/ 10, radius: 30, color: img.ColorRgb8(170, 170, 170));
+        }
+        castShadow(photo, math.pi / 2, 0.6);
+        final found = DocumentEdgeDetector.detectImage(photo).points;
+        final reason = '$pictures gambar, $ink: $found';
+        expect(math.max(found[0].y, found[1].y), lessThan(0.04), reason: reason);
+        expect(math.min(found[2].y, found[3].y), greaterThan(0.95), reason: reason);
+        expect(math.max(found[0].x, found[3].x), lessThan(0.04), reason: reason);
+        expect(math.min(found[1].x, found[2].x), greaterThan(0.96), reason: reason);
+      }
+    }
+  });
+
   test('foto aslinya tidak ikut diubah saat mencari tepi', () {
     final photo = img.Image(width: 200, height: 150);
     img.fill(photo, color: img.ColorRgb8(200, 60, 40));
